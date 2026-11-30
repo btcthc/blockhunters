@@ -53,6 +53,7 @@ const T = {
     share: 'Отправить другу', copy: 'Скопировать ссылку', copied: 'Скопировано ✓',
     shareText: 'Охочусь за легендарными блоками Bitcoin в BLOCK HUNTERS. Побьёшь мой рекорд?',
     shareWinText: (b) => `Я победил босса «${b}» в BLOCK HUNTERS — значками Bitcoin, Trac, TAP и Gator. Твоя очередь:`,
+    haz: { car: '💥 Машинка! KAI оглушён', burn: '🔥 Лава! −2', fud: '✕ FUD-блок! −3', warn: '⚠ Лава закипает — беги!' },
     gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Билет в розыгрыш 10 USDT',
     legend: '⚡ ЛЕГЕНДАРНЫЙ БЛОК!', newBest: '🔥 Новый рекорд!',
     detail: (n, l) => `блоков ${n} · легендарных ${l}`, total: 'всего', best: 'рекорд', rounds: 'забегов',
@@ -89,6 +90,7 @@ const T = {
     share: 'Send to a friend', copy: 'Copy link', copied: 'Copied ✓',
     shareText: 'I hunt legendary Bitcoin blocks in BLOCK HUNTERS. Can you beat my best?',
     shareWinText: (b) => `I beat the “${b}” boss in BLOCK HUNTERS with Bitcoin, Trac, TAP and Gator tokens. Your turn:`,
+    haz: { car: '💥 Car! KAI is stunned', burn: '🔥 Lava! −2', fud: '✕ FUD block! −3', warn: '⚠ Lava is boiling — run!' },
     gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Free ticket · 10 USDT giveaway',
     legend: '⚡ LEGENDARY BLOCK!', newBest: '🔥 New best!',
     detail: (n, l) => `blocks ${n} · legendary ${l}`, total: 'total', best: 'best', rounds: 'runs',
@@ -193,7 +195,7 @@ function openMap(i = chIdx) {
   $('mapNodes').innerHTML = html;
   $('mapNodes').querySelectorAll('.node').forEach((b) => { b.onclick = () => nodeTap(+b.dataset.k); });
   const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
-  $('mapFoot').innerHTML = open ? `<b>${cur < 7 ? T.level(cur + 1) + ' · ' + T.goal(ch.goal[cur]) : T.bossLvl + ' · ' + L(BRAND.bosses[ch.boss])}</b><span>${T.bombs(bombs)}</span>`
+  $('mapFoot').innerHTML = open ? `<b>${cur < 7 ? T.level(cur + 1) + ' · ' + L(BRAND.levels[cur]) + ' · ' + T.goal(ch.goal[cur]) : T.bossLvl + ' · ' + L(BRAND.bosses[ch.boss])}</b><span>${T.bombs(bombs)}</span>`
     : `<b>${T.chLocked[ch.gate] || ''}</b>`;
 }
 function nodeTap(k) {
@@ -210,7 +212,10 @@ function startHunt(h) {
   hunt = h; live = 0; go('hud');
   $('hGoal').textContent = h ? T.goalHud(0, h.goal) : '';
   show('hGoal', !!h);
-  game.start(); haptic('medium');
+  const lv = h ? BRAND.levels[h.k] : null;
+  const time = lv ? Math.round((lv.time || 60) * (h.ch > 1 ? 0.85 : 1)) : 60;
+  game.start(lv ? { ...lv, time } : null); haptic('medium');
+  if (lv) setTimeout(() => toastMsg(`${T.level(h.k + 1)} · ${L(lv)} — ${L(lv.tip)}`, true), 250);
 }
 function starsFor(score, goal) { return score >= goal * 2 ? 3 : score >= Math.ceil(goal * 1.5) ? 2 : score >= goal ? 1 : 0; }
 function finishHunt() {
@@ -404,6 +409,10 @@ function hud() {
   for (const ev of game.takeEvents()) {
     if (ev.type === 'collect') { toastMsg(`+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend ? 'heavy' : 'light'); }
     else if (ev.type === 'legend') { toastMsg(T.legend, true); haptic('medium'); }
+    else if (ev.type === 'car') { toastMsg(T.haz.car); haptic('heavy'); }
+    else if (ev.type === 'burn') { toastMsg(T.haz.burn, true); haptic('heavy'); }
+    else if (ev.type === 'fud') { toastMsg(T.haz.fud, true); haptic('heavy'); }
+    else if (ev.type === 'lavawarn') { toastMsg(T.haz.warn, true); haptic('medium'); }
     else if (ev.type === 'over') finishHunt();
   }
   if (G.state === 'play' && screen === 'hud') {
@@ -413,7 +422,7 @@ function hud() {
     const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
     $('arrows').innerHTML = game.markers().filter((m) => m.off).map((m) => {
       const a = Math.atan2(-m.y, m.x); const k = Math.min((cx - 26) / Math.abs(Math.cos(a) || 1e-6), (cy - 90) / Math.abs(Math.sin(a) || 1e-6));
-      return `<i class="${m.legend ? 'lg' : ''}" style="left:${cx + Math.cos(a) * k}px;top:${cy + Math.sin(a) * k}px;transform:rotate(${a * 180 / Math.PI + 90}deg)"></i>`;
+      return `<i class="${m.fud ? 'fud' : m.legend ? 'lg' : ''}" style="left:${cx + Math.cos(a) * k}px;top:${cy + Math.sin(a) * k}px;transform:rotate(${a * 180 / Math.PI + 90}deg)"></i>`;
     }).join('');
   }
   requestAnimationFrame(hud);

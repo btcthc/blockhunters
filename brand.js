@@ -48,6 +48,17 @@ export const BRAND = {
   },
 
   // Главы по эпохам Bitcoin. 7 островов-забегов + босс. gate: что открывает главу.
+  // Острова-забеги 1–7 (шаг 2): зона мира, опасности, время. В главе 2 те же острова быстрее (time × 0.85).
+  // haz: cars — машины на трассе оглушают; lava — извержение ямы (−2 очка); fud — красные FUD-блоки (−3); fast — блоки живут 7 с
+  levels: [
+    { zones: ['track'],          haz: { cars: 1 },                     ru: 'Трасса',        en: 'Race track',  tip: { ru: 'Не попади под машинки — оглушат.', en: 'Dodge the cars — they stun you.' } },
+    { zones: ['field'],          haz: { fud: 1 },                      ru: 'Поле кубов',    en: 'Cube field',  tip: { ru: 'Красные FUD-блоки не бери: −3.', en: 'Skip red FUD blocks: −3.' } },
+    { zones: ['mine', 'core'],   haz: { lava: 1 },                     ru: 'Шахта лавы',    en: 'Lava mine',   tip: { ru: 'Лава мигает — беги от ямы!', en: 'Lava flashes — run from the pit!' } },
+    { zones: ['portal'],         haz: { fast: 1 },                     ru: 'Портал',        en: 'Portal',      tip: { ru: 'Блоки живут 7 секунд — спеши.', en: 'Blocks last 7 seconds — hurry.' } },
+    { zones: ['core', 'field'],  haz: { fud: 1 }, legendEvery: 8,      ru: 'Ядро',          en: 'Core',        tip: { ru: 'Легендарные чаще, но и FUD рядом.', en: 'More legendaries, more FUD.' } },
+    { zones: null,               haz: { cars: 1, lava: 1 },            ru: 'Весь мир',      en: 'Whole world', tip: { ru: 'Машинки и лава сразу.', en: 'Cars and lava at once.' } },
+    { zones: null,               haz: { cars: 1, lava: 1, fud: 1, fast: 1 }, time: 50, ru: 'Финал главы', en: 'Chapter finale', tip: { ru: '50 секунд, всё сразу.', en: '50 seconds, everything at once.' } },
+  ],
   chapters: [
     { id: 1, ru: 'Генезис',        en: 'Genesis',      boss: 'bear',  gate: null,  goal: [6, 8, 10, 12, 14, 16, 18] },
     { id: 2, ru: '1-й халвинг',    en: '1st Halving',  boss: 'whale', gate: 'tg',  goal: [10, 12, 14, 16, 18, 20, 22] },

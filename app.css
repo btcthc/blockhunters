@@ -170,3 +170,4 @@ ol li .s{font-family:JBM,monospace;color:var(--sun);font-weight:700}
 #loading .bar{width:160px;height:4px;background:#2c1d5c;overflow:hidden;border-radius:2px}
 #loading .bar i{display:block;height:100%;width:40%;background:var(--cy);animation:ld 1s infinite ease-in-out}
 @keyframes ld{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+#arrows i.fud{border-bottom-color:var(--live);filter:drop-shadow(0 0 6px var(--live))}

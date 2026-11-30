@@ -336,28 +336,68 @@ function findPath(sx, sz, tx, tz) {
 }
 function freeSpot() {
   const busy = G.blocks.map((b) => b.spot);
-  const cand = SPOTS.map((s, i) => i).filter((i) => !busy.includes(i) && Math.hypot(SPOTS[i][0] - kai.position.x, SPOTS[i][1] - kai.position.z) > 5);
+  const pool = LV?.spots || SPOTS.map((s, i) => i);
+  let cand = pool.filter((i) => !busy.includes(i) && Math.hypot(SPOTS[i][0] - kai.position.x, SPOTS[i][1] - kai.position.z) > 5);
+  if (!cand.length) cand = pool.filter((i) => !busy.includes(i));
   return cand[(Math.random() * cand.length) | 0];
 }
-function spawn(legend = false) {
+function spawn(legend = false, fud = false) {
   const spot = freeSpot(); if (spot === undefined) return;
   const [x, z] = SPOTS[spot]; const y = islandTop(x, z) ?? 0;
   const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
-  const cube = new THREE.Mesh(blockGeo, legend ? mLegend : mBlock); cube.position.y = 1.4; if (legend) cube.scale.setScalar(1.25); g.add(cube);
+  const cube = new THREE.Mesh(blockGeo, fud ? mFud : legend ? mLegend : mBlock); cube.position.y = 1.4; if (legend) cube.scale.setScalar(1.25); g.add(cube);
   const ring = new THREE.Mesh(ringGeo, legend ? M.mg : M.cy); ring.position.y = 0.1; g.add(ring);
   const num = legend ? LEGEND[(Math.random() * LEGEND.length) | 0] : 870000 + ((Math.random() * 55000) | 0);
-  const lab = label(fmt(num), legend ? '#ff4fae' : '#5ff0ff'); lab.position.y = 3.3; g.add(lab);
+  const lab = label(fud ? 'FUD ✕' : fmt(num), fud ? '#ff2850' : legend ? '#ff4fae' : '#5ff0ff'); lab.position.y = 3.3; g.add(lab);
   if (legend) { const sky = new THREE.Mesh(skyGeo, mSky); sky.position.y = 15; g.add(sky); }
-  G.blocks.push({ g, cube, lab, spot, legend, num, born: G.time, life: legend ? 8 : 1e9 });
+  G.blocks.push({ g, cube, lab, spot, legend, fud, num, born: G.time, life: fud ? 9 : legend ? 8 : LV?.haz.fast ? 7 : 1e9 });
 }
 function removeBlock(b) {
   scene.remove(b.g); b.lab.material.map.dispose(); b.lab.material.dispose(); G.blocks.splice(G.blocks.indexOf(b), 1);
 }
-function start() {
+
+// ---------- уровни островов (шаг 2, 30.11): зона, опасности, FX ----------
+const ZONES = { track: [0, 8], field: [8, 16], portal: [16, 23], mine: [23, 29], core: [29, 33] };
+const zoneSpots = (zs) => zs.flatMap((z) => { const [a, b] = ZONES[z]; return Array.from({ length: b - a }, (_, i) => a + i); });
+let LV = null;   // текущий уровень: { zones, haz: { cars, lava, fud, fast }, time, legendEvery }
+const mFud = new THREE.MeshLambertMaterial({ color: 0x551018, emissive: new THREE.Color(0xff2850), emissiveIntensity: 1.2 });
+// частицы: пул кубиков (вспышка при сборе, пыль ховерборда, брызги лавы)
+const PN = 160; const parts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshBasicMaterial({ color: 0xffffff }), PN);
+parts.frustumCulled = false; scene.add(parts);
+const P = Array.from({ length: PN }, () => ({ life: 0, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, s: 1 }));
+let pI = 0;
+function burst(x, y, z, n, color, speed = 6, up = 6, size = 1) {
+  for (let i = 0; i < n; i++) {
+    const p = P[pI = (pI + 1) % PN]; const a = Math.random() * Math.PI * 2, r = Math.random() * speed;
+    Object.assign(p, { life: 0.6 + Math.random() * 0.5, x, y, z, vx: Math.cos(a) * r, vy: up * (0.5 + Math.random()), vz: Math.sin(a) * r, s: size * (0.6 + Math.random() * 0.7) });
+    parts.setColorAt(pI, col.set(color).multiplyScalar(1.6));
+  }
+  parts.instanceColor.needsUpdate = true;
+}
+burst(0, -99, 0, 1, 0xffffff);
+function stepParts(dt) {
+  for (let i = 0; i < PN; i++) {
+    const p = P[i];
+    if (p.life > 0) { p.life -= dt; p.vy -= 18 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
+    o.position.set(p.x, p.life > 0 ? p.y : -99, p.z); o.rotation.set(p.life * 6, p.life * 4, 0); o.scale.setScalar(p.life > 0 ? p.s * Math.min(1, p.life * 2.5) : 0.0001); o.updateMatrix(); parts.setMatrixAt(i, o.matrix);
+  }
+  parts.instanceMatrix.needsUpdate = true;
+}
+// тень KAI (пятно)
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
+shadow.rotation.x = -Math.PI / 2; scene.add(shadow);
+// лава шахты: извержение (предупреждение 1.2 с, выброс 0.8 с) — центр ямы в мировых координатах
+const LAVA_C = [mine.position.x - 2, mine.position.z + 1];
+const lavaS = { t: 0, phase: 'calm' };
+const carWorld = (c) => [trackIs.position.x + c.car.position.x, trackIs.position.z + c.car.position.z];
+function start(level = null) {
   while (G.blocks.length) removeBlock(G.blocks[0]);
-  Object.assign(G, { state: 'play', time: 0, left: 60, score: 0, n: 0, l: 0, target: null, path: null, pathFor: null, nextLegend: 9 + Math.random() * 4, events: [] });
-  kai.position.set(4.2, 0, 4.6);
-  for (let i = 0; i < 5; i++) spawn(false);
+  LV = level ? { zones: level.zones || null, haz: level.haz || {}, time: level.time || 60, legendEvery: level.legendEvery || 13 } : { zones: null, haz: {}, time: 60, legendEvery: 13 };
+  LV.spots = LV.zones ? zoneSpots(LV.zones) : null;
+  Object.assign(G, { state: 'play', time: 0, left: LV.time, score: 0, n: 0, l: 0, fud: 0, hits: 0, stun: 0, target: null, path: null, pathFor: null, nextLegend: LV.legendEvery * 0.7 + Math.random() * 4, nextFud: 4, events: [] });
+  if (LV.spots) { const [x, z] = SPOTS[LV.spots[(Math.random() * LV.spots.length) | 0]]; kai.position.set(x + 1.5, 0, z + 1.5); collide(kai.position); } else kai.position.set(4.2, 0, 4.6);
+  lavaS.t = 0; lavaS.phase = 'calm';
+  for (let i = 0; i < (LV.spots ? Math.min(5, LV.spots.length - 2) : 5); i++) spawn(false);
 }
 function tap(clientX, clientY) {
   if (G.state !== 'play') return;
@@ -383,7 +423,8 @@ function gameStep(dt) {
   beamMat.opacity = 0.22 + 0.1 * Math.sin(t * 3); cr1.rotation.y = t; cr2.rotation.y = -t * 1.3;
   // KAI
   let moving = false;
-  if (G.state === 'play' && G.target) {
+  if (G.stun > 0) { G.stun -= dt; kai.rotation.y += dt * 14; }
+  else if (G.state === 'play' && G.target) {
     // новая цель — строим путь в обход зданий
     if (G.pathFor !== G.target) { G.pathFor = G.target; G.path = findPath(kai.position.x, kai.position.z, G.target.x, G.target.z); }
     const wp = G.path[0], last = G.path.length === 1;
@@ -392,6 +433,7 @@ function gameStep(dt) {
       const sp = Math.min(d, 11 * dt); tmp.normalize();
       kai.position.addScaledVector(tmp, sp); collide(kai.position);
       kai.rotation.y = Math.atan2(tmp.x, tmp.z); moving = true;
+      if (Math.random() < dt * 30) burst(kai.position.x - tmp.x * 0.8, kai.position.y + 0.15, kai.position.z - tmp.z * 0.8, 1, 0x00f0ff, 0.6, 1.2, 0.6);
     } else if (last) { G.target = null; G.path = null; G.pathFor = null; } else G.path.shift();
   }
   const top = islandTop(kai.position.x, kai.position.z);
@@ -407,15 +449,33 @@ function gameStep(dt) {
     b.cube.rotation.y += dt * (b.legend ? 2.2 : 1.1); b.cube.position.y = 1.4 + Math.sin(t * 3 + b.spot) * 0.15;
     if (G.state !== 'play') continue;
     if (Math.hypot(b.g.position.x - kai.position.x, b.g.position.z - kai.position.z) < 1.7) {
+      const bx = b.g.position.x, by = b.g.position.y + 1.4, bz = b.g.position.z;
+      if (b.fud) { G.score = Math.max(0, G.score - 3); G.fud++; G.events.push({ type: 'fud', pts: -3 }); burst(bx, by, bz, 14, 0xff2850, 5, 5); removeBlock(b); continue; }
       const pts = b.legend ? 10 : 1; G.score += pts; if (b.legend) G.l++; else G.n++;
+      burst(bx, by, bz, b.legend ? 26 : 12, b.legend ? 0xff2bd6 : 0xff9a1f, b.legend ? 7 : 5, b.legend ? 9 : 6);
       G.events.push({ type: 'collect', legend: b.legend, pts, num: fmt(b.num) }); removeBlock(b); if (!b.legend) spawn(false);
-    } else if (G.time - b.born > b.life) { G.events.push({ type: 'miss', num: fmt(b.num) }); removeBlock(b); }
+    } else if (G.time - b.born > b.life) { const wasN = !b.legend && !b.fud; G.events.push({ type: 'miss', num: fmt(b.num) }); removeBlock(b); if (wasN) spawn(false); }
   }
   if (G.state === 'play') {
-    if (G.time >= G.nextLegend) { spawn(true); G.events.push({ type: 'legend' }); G.nextLegend = G.time + 11 + Math.random() * 5; }
-    G.left = Math.max(0, 60 - G.time);
+    if (G.time >= G.nextLegend) { spawn(true); G.events.push({ type: 'legend' }); G.nextLegend = G.time + LV.legendEvery - 2 + Math.random() * 5; }
+    if (LV.haz.fud && G.time >= G.nextFud) { spawn(false, true); G.nextFud = G.time + 5 + Math.random() * 4; }
+    if (LV.haz.cars && G.stun <= 0) for (const c of cars) { const [cx, cz] = carWorld(c); if (Math.hypot(cx - kai.position.x, cz - kai.position.z) < 1.1) { G.stun = 0.9; G.hits++; G.target = null; G.events.push({ type: 'car' }); burst(kai.position.x, 1, kai.position.z, 12, 0xffffff, 5, 4); break; } }
+    if (LV.haz.lava) {
+      lavaS.t += dt; const cyc = lavaS.t % 7;
+      const ph = cyc < 5 ? 'calm' : cyc < 6.2 ? 'warn' : 'boom';
+      if (ph !== lavaS.phase) { lavaS.phase = ph; if (ph === 'warn') G.events.push({ type: 'lavawarn' }); }
+      if (ph === 'warn') pit.material.color.setRGB(2.4, 0.9 + Math.sin(t * 30) * 0.5, 0.2);
+      if (ph === 'boom') {
+        if (Math.random() < dt * 40) burst(LAVA_C[0] + (Math.random() - 0.5) * 6, 0.5, LAVA_C[1] + (Math.random() - 0.5) * 5, 2, Math.random() < 0.5 ? 0xff7a1a : 0xffd35a, 3, 14);
+        if (G.stun <= 0 && Math.hypot(kai.position.x - LAVA_C[0], kai.position.z - LAVA_C[1]) < 7.5) { G.stun = 0.8; G.hits++; G.score = Math.max(0, G.score - 2); G.target = null; G.events.push({ type: 'burn', pts: -2 }); }
+      }
+      if (ph === 'calm') pit.material.color.setRGB(1.2, 0.35, 0.05);
+    }
+    G.left = Math.max(0, LV.time - G.time);
     if (G.left <= 0) { G.state = 'over'; G.target = null; G.events.push({ type: 'over' }); }
   }
+  shadow.position.set(kai.position.x, kai.position.y + 0.04, kai.position.z); shadow.scale.setScalar(board.visible ? 0.8 : 1);
+  stepParts(dt);
   // камера: в игре — за KAI, в меню — общий план с медленным облётом
   const focus = G.state === 'menu' ? tmp2.set(0, 0, -1) : kai.position;
   G.camPos.lerp(focus, Math.min(1, dt * 4));
@@ -426,7 +486,7 @@ function gameStep(dt) {
 }
 // метки блоков на экране (для стрелок интерфейса к блокам за краем)
 function markers() {
-  return G.blocks.map((b) => { tmp.copy(b.g.position); tmp.y += 1.4; tmp.project(camera); return { x: tmp.x, y: tmp.y, legend: b.legend, off: Math.abs(tmp.x) > 0.9 || Math.abs(tmp.y) > 0.85 }; });
+  return G.blocks.map((b) => { tmp.copy(b.g.position); tmp.y += 1.4; tmp.project(camera); return { x: tmp.x, y: tmp.y, legend: b.legend, fud: b.fud, off: Math.abs(tmp.x) > 0.9 || Math.abs(tmp.y) > 0.85 }; });
 }
 // авто-качество: если меньше ~40 кадров/с за 2 с — снижаем разрешение (до 0.6)
 let fpsN = 0, fpsT = 0;
