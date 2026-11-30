@@ -184,7 +184,7 @@ let chIdx = 0;
 const chOpen = (i) => { const ch = BRAND.chapters[i]; if (!ch || ch.soon) return false; if (!ch.gate) return true; if (ch.gate === 'tg') return !!me.q.tg; if (ch.gate === 'ch2') return !!me.ch[2]?.boss; return false; };
 const chState = (id) => (me.ch[id] ||= { s: [0, 0, 0, 0, 0, 0, 0], boss: 0 });
 // точки на карте (в % от экрана): змейка снизу вверх, 8-я — арена босса
-const NODES = [[50, 86], [26, 76], [56, 67], [78, 57], [48, 48], [22, 39], [52, 30], [50, 15]];
+const NODES = [[84, 84], [49, 78], [33, 67], [66, 65], [49, 54], [14, 50], [43, 40], [49, 21]];   // под острова арта map-ch1 (FLUX, 30.11)
 function openMap(i = chIdx) {
   chIdx = i; go('map');
   const ch = BRAND.chapters[chIdx], st = chState(ch.id);
