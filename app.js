@@ -53,6 +53,7 @@ const T = {
     share: 'Отправить другу', copy: 'Скопировать ссылку', copied: 'Скопировано ✓',
     shareText: 'Охочусь за легендарными блоками Bitcoin в BLOCK HUNTERS. Побьёшь мой рекорд?',
     shareWinText: (b) => `Я победил босса «${b}» в BLOCK HUNTERS — значками Bitcoin, Trac, TAP и Gator. Твоя очередь:`,
+    quizKick: '// вопрос перед боем · верно = щит 🛡 20', quizOk: '✅ Верно! KAI начинает бой со щитом 🛡 20', quizNo: (a) => `Не совсем: ${a}. В бой без щита.`, chest: '🎁 СУНДУК ГЛАВЫ', chestTxt: (b, s) => `+${b} ₿-бомбы на следующий бой · суперудар заряжен на ${s}%`,
     day: '⚔ Босс дня', dayWhy: { gas: (f) => `комиссии сети высокие (${f} sat/vB)`, bear: (p) => `рынок падает (${p}% за сутки)`, pump: (p) => `рынок растёт (+${p}% за сутки)`, rot: 'по расписанию дня' }, dayLeft: (n) => `боёв сегодня: ${n}`, dayNone: 'Бои на сегодня кончились — приходи завтра', dayWin: (p) => `+${p} ₿P за первую победу дня`,
     haz: { car: '💥 Машинка! KAI оглушён', burn: '🔥 Лава! −2', fud: '✕ FUD-блок! −3', warn: '⚠ Лава закипает — беги!' },
     gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Билет в розыгрыш 10 USDT',
@@ -91,6 +92,7 @@ const T = {
     share: 'Send to a friend', copy: 'Copy link', copied: 'Copied ✓',
     shareText: 'I hunt legendary Bitcoin blocks in BLOCK HUNTERS. Can you beat my best?',
     shareWinText: (b) => `I beat the “${b}” boss in BLOCK HUNTERS with Bitcoin, Trac, TAP and Gator tokens. Your turn:`,
+    quizKick: '// question before the fight · right = 🛡 20 shield', quizOk: '✅ Correct! KAI starts with a 🛡 20 shield', quizNo: (a) => `Not quite: ${a}. No shield this time.`, chest: '🎁 CHAPTER CHEST', chestTxt: (b, s) => `+${b} ₿ bombs for the next fight · super charged to ${s}%`,
     day: '⚔ Boss of the day', dayWhy: { gas: (f) => `network fees are high (${f} sat/vB)`, bear: (p) => `market is down (${p}% in 24h)`, pump: (p) => `market is up (+${p}% in 24h)`, rot: 'by the daily rotation' }, dayLeft: (n) => `fights today: ${n}`, dayNone: 'No fights left today — come back tomorrow', dayWin: (p) => `+${p} ₿P for the first win of the day`,
     haz: { car: '💥 Car! KAI is stunned', burn: '🔥 Lava! −2', fud: '✕ FUD block! −3', warn: '⚠ Lava is boiling — run!' },
     gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Free ticket · 10 USDT giveaway',
@@ -248,7 +250,8 @@ $('bToMap').onclick = () => openMap();
 
 // ---------- бой с боссом ----------
 let battle = null, fightCh = null;
-function startBattle(ch) {
+function startBattle(ch, pre = {}) {
+  if (!pre.asked && !ch.test) return askQuiz((shield) => startBattle(ch, { asked: 1, shield }));
   fightCh = ch; go('battle');
   const b = BRAND.bosses[ch.boss];
   const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
@@ -258,7 +261,7 @@ function startBattle(ch) {
   const cv = $('board');
   battle?.stop();
   battle = createBattle(cv, {
-    boss: ch.boss, bombs,
+    boss: ch.boss, bombs, shield: pre.shield || 0, superStart: me.superNext ? BRAND.chest.superStart : 0,
     onState: renderBattle,
     onHit: (d, cascade) => { const im = $('bossImg'); im.classList.remove('hit'); void im.offsetWidth; im.classList.add('hit'); haptic(cascade ? 'heavy' : 'light'); },
     onBoss: (k) => { if (k === 'attack') { document.body.classList.add('quake'); setTimeout(() => document.body.classList.remove('quake'), 400); haptic('heavy'); } else toastMsg(T.toast[k]); },
@@ -268,6 +271,7 @@ function startBattle(ch) {
   });
   // ₿-бомбы из забегов потрачены
   me.charge = Math.max(0, me.charge - Math.max(0, bombs - me.bombs) * BRAND.charge.per); me.bombs = Math.max(0, me.bombs - bombs); save();
+  me.superNext = 0;
   window.__battle = battle;
   const fr = me.friends || 0; show('bFriend', fr > 0); $('bFriend').classList.remove('used');
   $('bFriend').onclick = () => { if (battle?.S.assisted) return; battle?.assist(20 + 5 * Math.min(fr, 6)); $('bFriend').classList.add('used'); toastMsg(lang === 'ru' ? '👥 Друг пришёл на помощь!' : '👥 Your friend jumps in!'); haptic('heavy'); };
@@ -302,11 +306,13 @@ function endBattle(kind, S) {
       }
       const first = !st.boss; st.boss = 1;
       award(first ? BRAND.reward.boss + BRAND.reward.chapter : BRAND.reward.bossRepeat, 'boss');
+      if (first) { me.bombs += BRAND.chest.bombs; me.superNext = 1; $('boChest').innerHTML = `<i class="cube big"></i><b>${T.chest} +${BRAND.reward.boss + BRAND.reward.chapter} ₿P</b><span>${T.chestTxt(BRAND.chest.bombs, BRAND.chest.superStart)}</span>`; show('boChest', true); }
       const nextOpen = chOpen(chIdx + 1);
       $('boMain').textContent = nextOpen ? T.nextCh : T.fight;
       $('boMain').onclick = () => nextOpen ? openMap(chIdx + 1) : startBattle(fightCh);
       haptic('ok');
     } else { $('boMain').textContent = T.fight; $('boMain').onclick = () => fightCh.daily ? openDay() : startBattle(fightCh); }
+    if (!win || fightCh.daily) show('boChest', false);
     show('boShare', win); $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
     $('boShare').onclick = () => shareLink(T.shareWinText(L(b)));
     save();
@@ -347,6 +353,21 @@ async function openDay() {
   toastMsg(`${T.day}: ${L(BRAND.bosses[info.boss])} — ${info.why} · ${T.dayLeft(left - 1)}`, true);
 }
 $('bDay').onclick = openDay;
+
+// ---------- викторина перед боем ----------
+function askQuiz(done) {
+  const list = BRAND.quiz[lang]; const n = Math.floor(Math.random() * list.length); const [q, opts, right] = list[n];
+  const order = opts.map((o, i) => i).sort(() => Math.random() - 0.5);
+  $('qzQ').textContent = q; $('qzR').textContent = '';
+  $('qzO').innerHTML = order.map((i) => `<button class="btn alt" data-i="${i}">${opts[i]}</button>`).join('');
+  show('quiz'); window.__quizRight = right;
+  $('qzO').querySelectorAll('button').forEach((b) => { b.onclick = () => {
+    const ok = +b.dataset.i === right; b.classList.add(ok ? 'right' : 'wrong'); haptic(ok ? 'ok' : 'heavy');
+    $('qzO').querySelectorAll('button').forEach((x) => { x.disabled = true; if (+x.dataset.i === right) x.classList.add('right'); });
+    $('qzR').textContent = ok ? T.quizOk : T.quizNo(opts[right]);
+    setTimeout(() => { show('quiz', false); done(ok ? BRAND.quiz.shield : 0); }, 1300);
+  }; });
+}
 
 // ---------- задания ----------
 function dailyInfo() {
@@ -469,7 +490,7 @@ function hud() {
 }
 requestAnimationFrame(hud);
 window.__game = game; window.__stars = STARS.enabled;
-window.__app = { openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true }), openDay, startHunt, openQuests, openColl, me: () => me, go };
+window.__app = { openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go };
 void HERO_IDS; void ONLINE; void API; void initData;
 
 // код задания от бота: ?qv=<base64 JSON>.<подпись r||s> — проверяем подпись открытым ключом и что код наш и свежий

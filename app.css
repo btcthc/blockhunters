@@ -173,3 +173,14 @@ ol li .s{font-family:JBM,monospace;color:var(--sun);font-weight:700}
 #arrows i.fud{border-bottom-color:var(--live);filter:drop-shadow(0 0 6px var(--live))}
 .btn.alt.day{color:#fff;border-color:var(--mg);background:linear-gradient(90deg,#3a0f5e,#140A2E);box-shadow:3px 3px 0 var(--cy)}
 .superb.friend{width:40px;color:var(--cy);border-color:var(--cy);background:var(--deep);font-size:16px;animation:beat 1.2s infinite}.superb.friend.used{opacity:.35;animation:none}
+#quiz{z-index:8;align-items:center}
+#quiz .qq{margin:4px 0;font:900 18px/1.25 Unbounded,system-ui;color:#fff;text-shadow:2px 2px 0 var(--mg)}
+.qopts{display:flex;flex-direction:column;gap:8px}
+.qopts .btn{font:600 15px/1.3 InterK,Grotesk,system-ui;text-transform:none;letter-spacing:0;text-align:left;color:#fff;border-color:var(--vi)}
+.qopts .btn.right{background:#1a3b2a;border-color:var(--green);color:var(--green)}
+.qopts .btn.wrong{background:#3b0f1e;border-color:var(--live);color:#ff8fa5}
+.chestbox{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:12px;border-radius:14px;background:radial-gradient(#ff9a1f33,transparent 70%);border:2px dashed var(--sun);animation:pop .5s}
+.chestbox .cube.big{font-size:54px;animation:chest 1.2s ease-out}
+.chestbox b{font:900 15px Unbounded;color:var(--sun);text-shadow:2px 2px 0 var(--deep)}
+.chestbox span{font-size:12px;color:#E4DBFF}
+@keyframes chest{0%{transform:scale(.3) rotate(-30deg)}40%{transform:scale(1.25) rotate(8deg)}60%{transform:rotate(-6deg)}100%{transform:none}}

@@ -75,6 +75,40 @@ export const BRAND = {
 
   // Очки (черновик концепта, раздел 5)
   reward: { star: 20, boss: 100, bossRepeat: 10, chapter: 300, tg: 200, x: 100, daily: [10, 15, 20, 25, 30, 40, 50], invite: 50 },
+  // Викторина перед боем (шаг 8): верно — щит на старте боя. [вопрос, варианты, номер верного]
+  quiz: {
+    shield: 20,
+    ru: [
+      ['Сколько всего будет биткоинов?', ['21 миллион', '100 миллионов', 'бесконечно'], 0],
+      ['Как называется первый блок Bitcoin?', ['Генезис', 'Сатоши', 'Халвинг'], 0],
+      ['Как часто в среднем находят блок?', ['раз в 10 минут', 'раз в час', 'раз в секунду'], 0],
+      ['Что происходит на халвинге?', ['награда за блок делится пополам', 'цена делится пополам', 'сеть останавливается'], 0],
+      ['Что такое сатоши?', ['самая маленькая часть биткоина', 'кошелёк', 'майнер'], 0],
+      ['Что делают Ordinals?', ['нумеруют сатоши и записывают на них данные', 'ускоряют блоки', 'хранят пароли'], 0],
+      ['Сколько сатоши в одном биткоине?', ['100 000 000', '1 000 000', '1000'], 0],
+      ['Кто подтверждает блоки в Bitcoin?', ['майнеры', 'банк', 'одна компания'], 0],
+      ['Что такое мемпул?', ['очередь транзакций, ждущих блока', 'биржа', 'вид кошелька'], 0],
+      ['Как называется блок № 840 000?', ['блок 4-го халвинга', 'первый блок', 'последний блок'], 0],
+      ['Что нужно, чтобы владеть биткоином?', ['ключи от кошелька', 'паспорт', 'банковский счёт'], 0],
+      ['TAP и Trac работают поверх…', ['Bitcoin', 'почты', 'облака'], 0],
+    ],
+    en: [
+      ['How many bitcoins will ever exist?', ['21 million', '100 million', 'unlimited'], 0],
+      ['What is the first Bitcoin block called?', ['Genesis', 'Satoshi', 'Halving'], 0],
+      ['How often is a block found on average?', ['every 10 minutes', 'every hour', 'every second'], 0],
+      ['What happens at a halving?', ['block reward is cut in half', 'price is cut in half', 'the network stops'], 0],
+      ['What is a satoshi?', ['the smallest unit of bitcoin', 'a wallet', 'a miner'], 0],
+      ['What do Ordinals do?', ['number sats and inscribe data on them', 'speed up blocks', 'store passwords'], 0],
+      ['How many sats in one bitcoin?', ['100,000,000', '1,000,000', '1,000'], 0],
+      ['Who confirms Bitcoin blocks?', ['miners', 'a bank', 'one company'], 0],
+      ['What is the mempool?', ['the queue of transactions waiting for a block', 'an exchange', 'a wallet type'], 0],
+      ['What is block 840,000?', ['the 4th halving block', 'the first block', 'the last block'], 0],
+      ['What do you need to own bitcoin?', ['your wallet keys', 'a passport', 'a bank account'], 0],
+      ['TAP and Trac are built on top of…', ['Bitcoin', 'email', 'the cloud'], 0],
+    ],
+  },
+  // Сундук главы: за первую победу над боссом главы (сверх очков главы)
+  chest: { bombs: 2, superStart: 50 },
   // Босс дня: зависит от сети и рынка (mempool.space комиссии, CoinGecko 24 ч); 5 бесплатных боёв в день
   daily: { fights: 5, win: 50, gasFee: 25, bearPct: -3, pumpPct: 5, rotate: ['rug', 'reg', 'whale', 'twin51', 'laser'] },
   // каждые N ₿-блоков из забегов = +1 ₿-бомба в начале боя (максимум max)

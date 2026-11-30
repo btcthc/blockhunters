@@ -13,7 +13,7 @@ const ease = (x) => 1 - (1 - x) * (1 - x);
 export function createBattle(canvas, opt) {
   const boss = BRAND.bosses[opt.boss];
   const S = {
-    bossHp: boss.hp, bossMax: boss.hp, kaiHp: 100, kaiMax: 100, shield: 0, superP: 0,
+    bossHp: boss.hp, bossMax: boss.hp, kaiHp: 100, kaiMax: 100, shield: opt.shield || 0, superP: opt.superStart || 0,
     moves: 0, toBoss: boss.every, over: null, combo: 0, dealt: 0, popped: {}, made: {},
   };
   const g = canvas.getContext('2d');
