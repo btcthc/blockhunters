@@ -6,7 +6,7 @@ export const BRAND = {
   points: { ru: 'очки', en: 'points', icon: '₿P' },
   hero: { id: 'kai', name: 'KAI', colors: ['#00F0FF', '#FF9A1F'] },
   rival: 'RUST', drone: 'PING',
-  bot: 'kai_chain_bot',          // бот игры по умолчанию; свой бот игры передаёт имя в ссылке (?bot=)
+  bot: 'blockhuntersgame_bot',   // бот игры (kai/gamebot.py, 30.11); ?bot= в ссылке переопределяет
   giveawayBot: 'kai_chain_bot',  // розыгрыш KAI (kai/tggrow.py): /start gwplay
   tg: { ru: 'kai_chain_ru', en: 'kai_blockchain' },
   x: 'KAI_blockchain',

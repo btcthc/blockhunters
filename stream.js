@@ -11,11 +11,11 @@ const BRIDGE = Q.get('bridge') || 'http://localhost:8788';
 const VOTE_S = +(Q.get('vote') || 8);
 const ru = (document.documentElement.lang || 'ru') === 'ru';
 const TX = ru ? {
-  play: 'ИГРАЙ В TELEGRAM', bot: '@kai_chain_bot', cmds: 'КОМАНДЫ ЧАТА', c1: '!ход 1 · 2 · 3 — выбрать ход в бою', c2: '!помощь — дать KAI щит', c3: 'помощникам +10 очков эфира за победу',
+  play: 'ИГРАЙ В TELEGRAM', bot: '@blockhuntersgame_bot', cmds: 'КОМАНДЫ ЧАТА', c1: '!ход 1 · 2 · 3 — выбрать ход в бою', c2: '!помощь — дать KAI щит', c3: 'помощникам +10 очков эфира за победу',
   vote: 'ЧАТ ВЫБИРАЕТ ХОД', votes: 'голосов', left: 'с', kai: 'KAI выбирает сам', helpers: 'ПОМОЩНИКИ БОЯ', none: 'пока никого — пиши !помощь', top: 'ТОП НЕДЕЛИ ЭФИРА',
   chat: (t, k) => `чат: Twitch ${t} · Kick ${k}`,
 } : {
-  play: 'PLAY IN TELEGRAM', bot: '@kai_chain_bot', cmds: 'CHAT COMMANDS', c1: '!move 1 · 2 · 3 — pick the fight move', c2: '!help — give KAI a shield', c3: 'helpers get +10 stream points per win',
+  play: 'PLAY IN TELEGRAM', bot: '@blockhuntersgame_bot', cmds: 'CHAT COMMANDS', c1: '!move 1 · 2 · 3 — pick the fight move', c2: '!help — give KAI a shield', c3: 'helpers get +10 stream points per win',
   vote: 'CHAT PICKS THE MOVE', votes: 'votes', left: 's', kai: 'KAI picks', helpers: 'FIGHT HELPERS', none: 'nobody yet — type !help', top: 'STREAM TOP OF THE WEEK',
   chat: (t, k) => `chat: Twitch ${t} · Kick ${k}`,
 };
