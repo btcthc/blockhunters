@@ -86,6 +86,7 @@ export function createBattle(canvas, opt) {
       for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const y = grid[r + dr]?.[c + dc]; if (y?.ice) y.ice = 0; }
     }
     dmg = Math.round(dmg * mult);
+    if (boss.trick === 'twin' && S.bossHp > S.bossMax * 0.51) dmg = Math.round(dmg * 0.5);   // 51%: пока у близнецов больше половины — урон вдвое меньше
     S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg;
     S.kaiHp = Math.min(S.kaiMax, S.kaiHp + heal); S.shield = Math.min(40, S.shield + sh); S.superP = Math.min(100, S.superP + sup);
     if (dmg) { shake = Math.min(14, 4 + dmg / 6); opt.onHit?.(dmg, cascade); fx.push({ txt: '-' + dmg, x: W / 2, y: 0, t: 0, col: cascade ? '#FF2BD6' : '#FF9A1F', big: cascade > 0 }); }
@@ -185,7 +186,9 @@ export function createBattle(canvas, opt) {
     S.toBoss = boss.every;
     opt.onBoss?.('attack');
     await anim(380, () => {});
-    let hit = boss.hit; const blocked = Math.min(S.shield, hit); S.shield -= blocked; hit -= blocked;
+    S.turns = (S.turns || 0) + 1;
+    let hit = boss.trick === 'pump' ? (S.turns % 2 ? 6 : boss.hit + 12) : boss.hit;   // памп-н-дамп: слабый / сильный удар по очереди
+    const blocked = Math.min(S.shield, hit); S.shield -= blocked; hit -= blocked;
     S.kaiHp = Math.max(0, S.kaiHp - hit); flash = 1;
     fx.push({ txt: hit ? `-${hit} KAI` : '🛡 0', x: W / 2, y: W * 0.5, t: 0, col: hit ? '#FF2850' : '#00F0FF', big: true });
     if (boss.trick === 'freeze') {
@@ -202,10 +205,40 @@ export function createBattle(canvas, opt) {
         fx.push({ txt: `+${h}`, x: W / 2, y: 0, t: 0, col: '#3CFF8A' }); opt.onBoss?.('eat');
         await resolve(null);
       }
+    } else if (boss.trick === 'gas' || boss.trick === 'lock') {
+      // газ-гоблин: 2 значка в облаке газа; регулятор: опечатывает 4 значка в одном ряду (снимается, если лопнуть рядом)
+      const cells = [];
+      if (boss.trick === 'lock') { const r = 1 + rnd(N - 2), c0 = rnd(N - 3); for (let c = c0; c < c0 + 4; c++) if (!SPECIAL[grid[r][c].t]) cells.push([r, c]); }
+      else { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c].ice && !SPECIAL[grid[r][c].t]) cells.push([r, c]); cells.sort(() => Math.random() - 0.5).splice(2); }
+      for (const [r, c] of cells) grid[r][c].ice = boss.trick === 'gas' ? 2 : 3;
+      opt.onBoss?.(boss.trick);
+    } else if (boss.trick === 'shuffle') {
+      // раг-пуллер выдёргивает ковёр: один ряд перемешан и сдвинут
+      const r = rnd(N); const row = grid[r].slice().sort(() => Math.random() - 0.5);
+      await anim(260, (k) => { for (const x of grid[r]) x.sx = Math.sin(k * Math.PI) * 0.4; });
+      grid[r] = row.map((x) => { x.sx = 0; return x; }); opt.onBoss?.('rug');
+      await resolve(null);
+    } else if (boss.trick === 'laser') {
+      // лазерные глаза выжигают столбец значков
+      const c = rnd(N); const set = []; for (let r = 0; r < N; r++) set.push([r, c]);
+      await anim(300, (k) => { for (const [r] of set) grid[r][c].pop = k; });
+      for (const [r] of set) grid[r][c] = null; await gravity(); opt.onBoss?.('laser'); await resolve(null);
+    } else if (boss.trick === 'pump') {
+      if (S.turns % 2) { const h = 20; S.bossHp = Math.min(S.bossMax, S.bossHp + h); fx.push({ txt: `+${h}`, x: W / 2, y: 0, t: 0, col: '#3CFF8A' }); opt.onBoss?.('pump'); }
+      else opt.onBoss?.('dump');
     }
     opt.onState?.(S);
   }
   function end(kind) { S.over = kind; busy = false; opt.onState?.(S); opt.onEnd?.(kind, S); }
+  // друг-помощник: его KAI выходит раз за бой и бьёт (шаг 6)
+  async function assist(dmg) {
+    if (busy || S.over || S.assisted) return;
+    busy = true; S.assisted = 1; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 14;
+    fx.push({ txt: '👥-' + dmg, x: W / 2, y: 0, t: 0, col: '#00F0FF', big: true }); opt.onHit?.(dmg, 2);
+    await anim(450, () => {});
+    busy = false; opt.onState?.(S);
+    if (S.bossHp <= 0) end('win');
+  }
   async function superHit() {
     if (busy || S.over || S.superP < 100) return;
     busy = true; S.superP = 0; const dmg = 70; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 18;
@@ -259,7 +292,7 @@ export function createBattle(canvas, opt) {
       const img = x.t === 'bomb' ? tile('btc', ts, { bomb: true }) : tile(x.t, ts);
       const d = cell * s; g.drawImage(img, px + (cell - d) / 2, py + (cell - d) / 2, d, d);
       g.globalAlpha = 1;
-      if (x.ice) { g.fillStyle = 'rgba(170,230,255,.42)'; g.strokeStyle = '#cdf6ff'; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(px + 4, py + 4, cell - 8, cell - 8, 8) : g.rect(px + 4, py + 4, cell - 8, cell - 8); g.fill(); g.stroke();
+      if (x.ice) { const IC = { 1: ['rgba(170,230,255,.42)', '#cdf6ff'], 2: ['rgba(120,255,90,.40)', '#b8ff7a'], 3: ['rgba(255,40,80,.38)', '#ff6a86'] }[x.ice]; g.fillStyle = IC[0]; g.strokeStyle = IC[1]; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(px + 4, py + 4, cell - 8, cell - 8, 8) : g.rect(px + 4, py + 4, cell - 8, cell - 8); g.fill(); g.stroke();
         g.beginPath(); g.moveTo(px + cell * 0.3, py + cell * 0.25); g.lineTo(px + cell * 0.5, py + cell * 0.5); g.lineTo(px + cell * 0.42, py + cell * 0.75); g.stroke(); }
       if (isSel || isHint) { g.strokeStyle = isSel ? '#FFFFFF' : 'rgba(255,255,255,.6)'; g.lineWidth = 2.5; g.strokeRect(px + 2, py + 2, cell - 4, cell - 4); }
     }
@@ -280,7 +313,7 @@ export function createBattle(canvas, opt) {
   raf = requestAnimationFrame(frame);
   addEventListener('resize', resize);
   return {
-    S, superHit, resize,
+    S, superHit, assist, resize,
     stop() { cancelAnimationFrame(raf); removeEventListener('resize', resize); },
     // для автопроверок: сделать подсказанный ход
     async auto() { const m = findMove(); if (m) await tryMove(m[0], m[1]); return S; },

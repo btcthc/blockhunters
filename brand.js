@@ -17,6 +17,8 @@ export const BRAND = {
     en: 'Future airdrop for active players — terms will be announced separately.',
   },
   stars: { on: false },
+  // открытый ключ проверки заданий ботом (kai/gamequest.py): код ?qv=… подписан закрытым ключом на ПК
+  questKey: {"kty": "EC", "crv": "P-256", "x": "2CBZsqzKbbbzzzf-J0NFixq-TJ7oEU_VwjiSJ_xb5U4", "y": "2bUC28_59z96ho6vnuNrtdby7wtQkxq6OjsnLKCRu8A"},
 
   // Значки движухи на поле боя: цвет, сила, подпись. Рисунки — tokens.js (ключ = id).
   tokens: [
@@ -35,16 +37,22 @@ export const BRAND = {
 
   // Боссы: hp, ход раз в N ходов, удар, фишка. Арт — media/art/boss-<id>.webp (FLUX в стиле xworld).
   bosses: {
-    bear:   { ru: 'Медвежий рынок', en: 'Bear Market', hp: 400, every: 3, hit: 15, trick: 'freeze',
+    bear:   { ru: 'Медвежий рынок', en: 'Bear Market', hp: 400, every: 3, hit: 19, trick: 'freeze',
               tip: { ru: 'Замораживает 3 значка. Лопни рядом — лёд треснет.', en: 'Freezes 3 tokens. Pop next to them to crack the ice.' } },
-    whale:  { ru: 'Кит',            en: 'Whale',       hp: 420, every: 3, hit: 16, trick: 'eat',
+    whale:  { ru: 'Кит',            en: 'Whale',       hp: 420, every: 3, hit: 20, trick: 'eat',
               tip: { ru: 'Глотает ₿-значки и лечится ими. Не копи ₿ — бей сразу.', en: 'Swallows ₿ tokens to heal. Don’t hoard ₿ — strike fast.' } },
-    rug:    { ru: 'Раг-пуллер',     en: 'Rug Puller',  hp: 380, every: 3, hit: 15, trick: 'shuffle', soon: true },
-    gas:    { ru: 'Газ-гоблин',     en: 'Gas Goblin',  hp: 360, every: 2, hit: 9,  trick: 'gas', soon: true },
-    reg:    { ru: 'Регулятор',      en: 'Regulator',   hp: 450, every: 3, hit: 17, trick: 'lock', soon: true },
-    laser:  { ru: 'Лазерные глаза', en: 'Laser Eyes',  hp: 400, every: 3, hit: 18, trick: 'laser', soon: true },
-    pump:   { ru: 'Памп-н-дамп',    en: 'Pump & Dump', hp: 380, every: 3, hit: 15, trick: 'pump', soon: true },
-    twin51: { ru: 'Близнецы 51%',   en: '51% Twins',   hp: 520, every: 3, hit: 20, trick: 'twin', soon: true },
+    rug:    { ru: 'Раг-пуллер',     en: 'Rug Puller',  hp: 380, every: 3, hit: 19, trick: 'shuffle',
+              tip: { ru: 'Выдёргивает ковёр: перемешивает ряд значков.', en: 'Pulls the rug: shuffles a row of tokens.' } },
+    gas:    { ru: 'Газ-гоблин',     en: 'Gas Goblin',  hp: 360, every: 2, hit: 12,  trick: 'gas',
+              tip: { ru: 'Бьёт часто, но слабо. Окутывает значки газом — лопни рядом.', en: 'Hits often but weak. Gasses tokens — pop next to them.' } },
+    reg:    { ru: 'Регулятор',      en: 'Regulator',   hp: 450, every: 3, hit: 21, trick: 'lock',
+              tip: { ru: 'Опечатывает 4 значка в ряд красной лентой. Лопай рядом.', en: 'Seals 4 tokens with red tape. Pop next to them.' } },
+    laser:  { ru: 'Лазерные глаза', en: 'Laser Eyes',  hp: 400, every: 3, hit: 22, trick: 'laser',
+              tip: { ru: 'Выжигает целый столбец значков.', en: 'Burns a whole column of tokens.' } },
+    pump:   { ru: 'Памп-н-дамп',    en: 'Pump & Dump', hp: 380, every: 3, hit: 16, trick: 'pump',
+              tip: { ru: 'Памп: лечится. Дамп: бьёт сильно. По очереди — держи щит TAP к дампу.', en: 'Pump: heals. Dump: hits hard. Keep TAP shield for the dump.' } },
+    twin51: { ru: 'Близнецы 51%',   en: '51% Twins',   hp: 520, every: 3, hit: 24, trick: 'twin',
+              tip: { ru: 'Пока у близнецов больше 51% — урон вдвое меньше. Копи суперудар.', en: 'Above 51% the twins take half damage. Save your super.' } },
   },
 
   // Главы по эпохам Bitcoin. 7 островов-забегов + босс. gate: что открывает главу.
@@ -62,11 +70,13 @@ export const BRAND = {
   chapters: [
     { id: 1, ru: 'Генезис',        en: 'Genesis',      boss: 'bear',  gate: null,  goal: [6, 8, 10, 12, 14, 16, 18] },
     { id: 2, ru: '1-й халвинг',    en: '1st Halving',  boss: 'whale', gate: 'tg',  goal: [10, 12, 14, 16, 18, 20, 22] },
-    { id: 3, ru: 'Bitmap-город',   en: 'Bitmap City',  boss: 'rug',   gate: 'ch2', goal: [12, 14, 16, 18, 20, 22, 24], soon: true },
+    { id: 3, ru: 'Bitmap-город',   en: 'Bitmap City',  boss: 'rug',   gate: 'ch2', goal: [12, 14, 16, 18, 20, 22, 24] },
   ],
 
   // Очки (черновик концепта, раздел 5)
   reward: { star: 20, boss: 100, bossRepeat: 10, chapter: 300, tg: 200, x: 100, daily: [10, 15, 20, 25, 30, 40, 50], invite: 50 },
+  // Босс дня: зависит от сети и рынка (mempool.space комиссии, CoinGecko 24 ч); 5 бесплатных боёв в день
+  daily: { fights: 5, win: 50, gasFee: 25, bearPct: -3, pumpPct: 5, rotate: ['rug', 'reg', 'whale', 'twin51', 'laser'] },
   // каждые N ₿-блоков из забегов = +1 ₿-бомба в начале боя (максимум max)
   charge: { per: 5, max: 3 },
 };

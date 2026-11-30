@@ -34,7 +34,7 @@ const T = {
     win: 'ПОБЕДА', lose: 'KAI упал', winKick: '// босс повержен', loseKick: '// попробуй ещё',
     winDetail: (d, m) => `урон ${d} · ходов ${m}`, loseDetail: 'Собирай Trac — лечит, TAP — щит. Пробеги острова ещё раз: больше ₿-бомб на старте.',
     nextCh: '▶ Глава 2', fight: '⚔ Ещё бой', shareWin: '📣 Поделиться победой',
-    toast: { ice: '❄ Значок во льду — лопни рядом', nomatch: 'Нужно 3 в ряд', shuffle: '🔀 Ходов нет — перемешал', freeze: '❄ Медведь заморозил значки', eat: '🐋 Кит проглотил ₿ и лечится', made: (n) => `✨ ${n}!` },
+    toast: { ice: '❄ Значок во льду — лопни рядом', nomatch: 'Нужно 3 в ряд', shuffle: '🔀 Ходов нет — перемешал', freeze: '❄ Медведь заморозил значки', eat: '🐋 Кит проглотил ₿ и лечится', gas: '☁ Газ-гоблин надул газа', lock: '📛 Регулятор опечатал ряд', rug: '🧞 Ковёр выдернут!', laser: '🔴 Лазер выжег столбец', pump: '📈 Памп — босс лечится', dump: '📉 Дамп — сильный удар', made: (n) => `✨ ${n}!` },
     questsTitle: 'Задания и подарки', collTitle: 'Коллекция значков', collText: 'Лопай значки в боях — растут уровни карточек. Персонажи Ordinals появляются за 4, 5 и углы.',
     lvl: ['новичок', 'бронза', 'серебро', 'золото'],
     q: {
@@ -43,16 +43,17 @@ const T = {
       bot: ['Поделиться игрой в чат', '+50 ₿P'],
       home: ['Игра на главный экран', '+50 ₿P'],
       daily: ['Вход дня', (d, p) => `день ${d} из 7 · +${p} ₿P`],
-      friend: ['Позвать друга', '+50 ₿P за каждого — когда заработает общий сервер'],
+      friend: ['Друзья-помощники', 'Позови друга — его KAI выходит в бой с боссом. Проверка — ботом'],
     },
     go: 'Открыть', check: 'Проверить', take: 'Забрать', done: '✓', wait: (s) => `${s} с…`,
-    qNote: 'Подписку в Telegram бот проверит сам, когда станет админом канала. X проверить нельзя — бонус без проверки.',
+    qNote: 'Подписку на канал и друзей проверяет бот: «Проверить» → бот → «Вернуться в игру». X проверить нельзя — бонус без проверки.',
     topTitle: 'Лидеры Block Hunters', myTitle: 'Мои лучшие забеги', empty: 'Пока никого — будь первым!',
     soon: 'Общий топ охотников — скоро. Твой прогресс уже сохранён в Telegram.',
     inviteTitle: 'Позови друга', inviteText: 'Отправь другу ссылку — посоревнуйтесь, кто дальше пройдёт карту и победит босса.',
     share: 'Отправить другу', copy: 'Скопировать ссылку', copied: 'Скопировано ✓',
     shareText: 'Охочусь за легендарными блоками Bitcoin в BLOCK HUNTERS. Побьёшь мой рекорд?',
     shareWinText: (b) => `Я победил босса «${b}» в BLOCK HUNTERS — значками Bitcoin, Trac, TAP и Gator. Твоя очередь:`,
+    day: '⚔ Босс дня', dayWhy: { gas: (f) => `комиссии сети высокие (${f} sat/vB)`, bear: (p) => `рынок падает (${p}% за сутки)`, pump: (p) => `рынок растёт (+${p}% за сутки)`, rot: 'по расписанию дня' }, dayLeft: (n) => `боёв сегодня: ${n}`, dayNone: 'Бои на сегодня кончились — приходи завтра', dayWin: (p) => `+${p} ₿P за первую победу дня`,
     haz: { car: '💥 Машинка! KAI оглушён', burn: '🔥 Лава! −2', fud: '✕ FUD-блок! −3', warn: '⚠ Лава закипает — беги!' },
     gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Билет в розыгрыш 10 USDT',
     legend: '⚡ ЛЕГЕНДАРНЫЙ БЛОК!', newBest: '🔥 Новый рекорд!',
@@ -71,7 +72,7 @@ const T = {
     win: 'VICTORY', lose: 'KAI is down', winKick: '// boss defeated', loseKick: '// try again',
     winDetail: (d, m) => `damage ${d} · moves ${m}`, loseDetail: 'Trac heals, TAP shields. Run the islands again for more ₿ bombs at the start.',
     nextCh: '▶ Chapter 2', fight: '⚔ Fight again', shareWin: '📣 Share the win',
-    toast: { ice: '❄ Frozen — pop next to it', nomatch: 'Need 3 in a row', shuffle: '🔀 No moves — shuffled', freeze: '❄ The Bear froze tokens', eat: '🐋 The Whale ate ₿ to heal', made: (n) => `✨ ${n}!` },
+    toast: { ice: '❄ Frozen — pop next to it', nomatch: 'Need 3 in a row', shuffle: '🔀 No moves — shuffled', freeze: '❄ The Bear froze tokens', eat: '🐋 The Whale ate ₿ to heal', gas: '☁ Gas Goblin gassed tokens', lock: '📛 Regulator sealed a row', rug: '🧞 Rug pulled!', laser: '🔴 Laser burned a column', pump: '📈 Pump — boss heals', dump: '📉 Dump — heavy hit', made: (n) => `✨ ${n}!` },
     questsTitle: 'Quests & gifts', collTitle: 'Token collection', collText: 'Pop tokens in fights to level up the cards. Ordinals characters appear for 4, 5 and corners.',
     lvl: ['rookie', 'bronze', 'silver', 'gold'],
     q: {
@@ -80,16 +81,17 @@ const T = {
       bot: ['Share the game to a chat', '+50 ₿P'],
       home: ['Add the game to home screen', '+50 ₿P'],
       daily: ['Daily check-in', (d, p) => `day ${d} of 7 · +${p} ₿P`],
-      friend: ['Invite a friend', '+50 ₿P each — once the shared server is live'],
+      friend: ['Friend helpers', 'Invite a friend — their KAI joins your boss fights. Checked by the bot'],
     },
     go: 'Open', check: 'Check', take: 'Claim', done: '✓', wait: (s) => `${s} s…`,
-    qNote: 'The bot will verify Telegram follows itself once it is a channel admin. X can’t be verified — bonus is unverified.',
+    qNote: 'The bot checks your channel follow and friends: «Check» → bot → «Back to the game». X can’t be verified — bonus is unverified.',
     topTitle: 'Block Hunters leaderboard', myTitle: 'My best runs', empty: 'Nobody yet — be the first!',
     soon: 'Global hunters leaderboard is coming. Your progress is already saved in Telegram.',
     inviteTitle: 'Invite a friend', inviteText: 'Send a friend your link — see who gets further on the map and beats the boss.',
     share: 'Send to a friend', copy: 'Copy link', copied: 'Copied ✓',
     shareText: 'I hunt legendary Bitcoin blocks in BLOCK HUNTERS. Can you beat my best?',
     shareWinText: (b) => `I beat the “${b}” boss in BLOCK HUNTERS with Bitcoin, Trac, TAP and Gator tokens. Your turn:`,
+    day: '⚔ Boss of the day', dayWhy: { gas: (f) => `network fees are high (${f} sat/vB)`, bear: (p) => `market is down (${p}% in 24h)`, pump: (p) => `market is up (+${p}% in 24h)`, rot: 'by the daily rotation' }, dayLeft: (n) => `fights today: ${n}`, dayNone: 'No fights left today — come back tomorrow', dayWin: (p) => `+${p} ₿P for the first win of the day`,
     haz: { car: '💥 Car! KAI is stunned', burn: '🔥 Lava! −2', fud: '✕ FUD block! −3', warn: '⚠ Lava is boiling — run!' },
     gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Free ticket · 10 USDT giveaway',
     legend: '⚡ LEGENDARY BLOCK!', newBest: '🔥 New best!',
@@ -171,7 +173,7 @@ document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => { c
 
 // ---------- карта главы ----------
 let chIdx = 0;
-const chOpen = (i) => { const ch = BRAND.chapters[i]; if (!ch || ch.soon) return false; if (!ch.gate) return true; if (ch.gate === 'tg') return !!me.q.tg; return false; };
+const chOpen = (i) => { const ch = BRAND.chapters[i]; if (!ch || ch.soon) return false; if (!ch.gate) return true; if (ch.gate === 'tg') return !!me.q.tg; if (ch.gate === 'ch2') return !!me.ch[2]?.boss; return false; };
 const chState = (id) => (me.ch[id] ||= { s: [0, 0, 0, 0, 0, 0, 0], boss: 0 });
 // точки на карте (в % от экрана): змейка снизу вверх, 8-я — арена босса
 const NODES = [[50, 86], [26, 76], [56, 67], [78, 57], [48, 48], [22, 39], [52, 30], [50, 15]];
@@ -267,6 +269,8 @@ function startBattle(ch) {
   // ₿-бомбы из забегов потрачены
   me.charge = Math.max(0, me.charge - Math.max(0, bombs - me.bombs) * BRAND.charge.per); me.bombs = Math.max(0, me.bombs - bombs); save();
   window.__battle = battle;
+  const fr = me.friends || 0; show('bFriend', fr > 0); $('bFriend').classList.remove('used');
+  $('bFriend').onclick = () => { if (battle?.S.assisted) return; battle?.assist(20 + 5 * Math.min(fr, 6)); $('bFriend').classList.add('used'); toastMsg(lang === 'ru' ? '👥 Друг пришёл на помощь!' : '👥 Your friend jumps in!'); haptic('heavy'); };
 }
 function renderBattle(S) {
   const b = BRAND.bosses[fightCh.boss];
@@ -282,7 +286,7 @@ $('bSuper').onclick = () => { battle?.superHit(); haptic('heavy'); };
 function endBattle(kind, S) {
   for (const [t, n] of Object.entries(S.popped)) me.coll[t] = (me.coll[t] || 0) + n;
   for (const [t, n] of Object.entries(S.made)) me.coll[t] = (me.coll[t] || 0) + n;
-  const st = chState(fightCh.id); const b = BRAND.bosses[fightCh.boss];
+  const st = fightCh.daily ? {} : chState(fightCh.id); const b = BRAND.bosses[fightCh.boss];
   setTimeout(() => {
     battle?.stop(); battle = null; go('bover');
     const win = kind === 'win';
@@ -291,13 +295,18 @@ function endBattle(kind, S) {
     $('boDetail').textContent = win ? T.winDetail(S.dealt, S.moves) : T.loseDetail;
     $('boStats').innerHTML = Object.entries(S.popped).filter(([t]) => TOKEN_IDS.includes(t)).map(([t, n]) => `<span><img src="${icon(t, 40)}" alt="">${n}</span>`).join('');
     if (win) {
+      if (fightCh.daily) {
+        const d = (me.day ||= { date: today(), fights: 0, won: 0 }); const firstWin = !d.won; d.won = 1; if (firstWin) award(BRAND.daily.win, 'daily-boss');
+        $('boMain').textContent = T.fight; $('boMain').onclick = () => openDay(); $('boDetail').textContent += firstWin ? ' · ' + T.dayWin(BRAND.daily.win) : '';
+        show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); haptic('ok'); save(); return;
+      }
       const first = !st.boss; st.boss = 1;
       award(first ? BRAND.reward.boss + BRAND.reward.chapter : BRAND.reward.bossRepeat, 'boss');
       const nextOpen = chOpen(chIdx + 1);
       $('boMain').textContent = nextOpen ? T.nextCh : T.fight;
       $('boMain').onclick = () => nextOpen ? openMap(chIdx + 1) : startBattle(fightCh);
       haptic('ok');
-    } else { $('boMain').textContent = T.fight; $('boMain').onclick = () => startBattle(fightCh); }
+    } else { $('boMain').textContent = T.fight; $('boMain').onclick = () => fightCh.daily ? openDay() : startBattle(fightCh); }
     show('boShare', win); $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
     $('boShare').onclick = () => shareLink(T.shareWinText(L(b)));
     save();
@@ -313,6 +322,32 @@ function claimTicket() {
 }
 $('bGw').onclick = claimTicket; $('boGw').onclick = claimTicket;
 
+// ---------- босс дня: от сети и рынка (комиссии mempool.space, цена за 24 ч CoinGecko) ----------
+let dayInfo = null;
+async function bossOfDay() {
+  if (dayInfo?.date === today()) return dayInfo;
+  const D = BRAND.daily; let boss = null, why = T.dayWhy.rot;
+  const get = (u) => Promise.race([fetch(u).then((r) => r.json()), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))]);
+  try { const f = await get('https://mempool.space/api/v1/fees/recommended'); if (f.fastestFee >= D.gasFee) { boss = 'gas'; why = T.dayWhy.gas(f.fastestFee); } } catch {}
+  if (!boss) try {
+    const c = await get('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true');
+    const ch = +(c.bitcoin?.usd_24h_change || 0).toFixed(1);
+    if (ch <= D.bearPct) { boss = 'bear'; why = T.dayWhy.bear(ch); } else if (ch >= D.pumpPct) { boss = 'pump'; why = T.dayWhy.pump(ch); }
+  } catch {}
+  if (!boss) { const n = Math.floor(Date.now() / 864e5); boss = D.rotate[n % D.rotate.length]; }
+  dayInfo = { date: today(), boss, why }; return dayInfo;
+}
+async function openDay() {
+  if (me.day?.date !== today()) me.day = { date: today(), fights: 0, won: 0 };
+  const left = BRAND.daily.fights - me.day.fights;
+  if (left <= 0) { toastMsg(T.dayNone); return go('menu'); }
+  const info = await bossOfDay();
+  me.day.fights++; save();
+  startBattle({ id: 'day', boss: info.boss, daily: true });
+  toastMsg(`${T.day}: ${L(BRAND.bosses[info.boss])} — ${info.why} · ${T.dayLeft(left - 1)}`, true);
+}
+$('bDay').onclick = openDay;
+
 // ---------- задания ----------
 function dailyInfo() {
   const d = me.daily; const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
@@ -324,7 +359,7 @@ const qWait = {};   // задание → когда можно «Провери
 const chan = () => BRAND.tg[lang];
 const QUESTS = () => [
   { id: 'daily', d: dailyInfo() },
-  { id: 'tg', url: `https://t.me/${chan()}`, wait: 8, pts: BRAND.reward.tg, gift: () => { me.bombs += 2; } },
+  { id: 'tg', url: `https://t.me/${chan()}`, wait: 3, bot: true, pts: BRAND.reward.tg, gift: () => { me.bombs += 2; } },
   { id: 'x', url: `https://x.com/${BRAND.x}`, wait: 30, pts: BRAND.reward.x, ext: true },
   { id: 'bot', share: true, pts: 50 },
   { id: 'home', home: true, pts: 50 },
@@ -349,13 +384,18 @@ setInterval(() => { if (!$('quests').classList.contains('hidden')) renderQuests(
 function questTap(id) {
   const q = QUESTS().find((x) => x.id === id); haptic('light');
   if (id === 'daily') { const d = dailyInfo(); if (!d.can) return; me.daily = { last: today(), streak: d.streak }; award(d.pts, 'daily'); return renderQuests(); }
-  if (id === 'friend') { closeSheets(); return openInvite(); }
+  if (id === 'friend') { if (me.friendsAt && Date.now() - me.friendsAt < 3e5) { closeSheets(); return openInvite(); } const url = `https://t.me/${BOT}?start=qchk`; if (tg?.openTelegramLink) { tg.openTelegramLink(url); setTimeout(() => { try { tg.close(); } catch {} }, 400); } else open(url, '_blank'); return; }
   if (q.share) { shareLink(T.shareText); me.q[id] = 1; award(q.pts, id); return renderQuests(); }
   if (q.home) {
     if (tg?.addToHomeScreen) { try { tg.addToHomeScreen(); } catch {} }
     me.q[id] = 1; award(q.pts, id); return renderQuests();
   }
-  if (qWait[id] && Date.now() >= qWait[id]) {   // «Проверить»: пока без сервера — засчитываем (в учёте помечено «не проверено»)
+  if (q.bot && qWait[id] && Date.now() >= qWait[id]) {   // «Проверить» — бот смотрит подписку и выдаёт подписанный код (kai/gamequest.py)
+    const url = `https://t.me/${BOT}?start=qchk`;
+    if (tg?.openTelegramLink) { tg.openTelegramLink(url); setTimeout(() => { try { tg.close(); } catch {} }, 400); } else open(url, '_blank');
+    return;
+  }
+  if (qWait[id] && Date.now() >= qWait[id]) {   // X: проверить нельзя — бонус без проверки (в учёте verified: false)
     me.q[id] = { at: Date.now(), verified: false }; q.gift?.(); award(q.pts, id); delete qWait[id];
     if (id === 'tg') toastMsg(lang === 'ru' ? '🔓 Глава 2 открыта · +2 ₿-бомбы' : '🔓 Chapter 2 unlocked · +2 ₿ bombs');
     return renderQuests();
@@ -429,11 +469,32 @@ function hud() {
 }
 requestAnimationFrame(hud);
 window.__game = game; window.__stars = STARS.enabled;
-window.__app = { openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), startHunt, openQuests, openColl, me: () => me, go };
+window.__app = { openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true }), openDay, startHunt, openQuests, openColl, me: () => me, go };
 void HERO_IDS; void ONLINE; void API; void initData;
+
+// код задания от бота: ?qv=<base64 JSON>.<подпись r||s> — проверяем подпись открытым ключом и что код наш и свежий
+async function applyQuestCode(code) {
+  try {
+    const [body, sig] = code.split('.'); const un = (x) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('jwk', { ...BRAND.questKey, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, un(sig), new TextEncoder().encode(body));
+    const d = JSON.parse(new TextDecoder().decode(un(body)));
+    if (!ok || String(d.u) !== String(tgUser?.id) || Date.now() / 1000 - d.t > 3600) return false;
+    me.friends = Math.max(me.friends || 0, d.f || 0); me.friendsAt = Date.now();
+    if (d.tg) {
+      const was = me.q.tg;
+      me.q.tg = { at: Date.now(), verified: true };
+      if (!was) { me.bombs += 2; award(BRAND.reward.tg, 'tg-verified'); }
+      toastMsg(lang === 'ru' ? '✅ Подписка проверена ботом · глава 2 открыта' : '✅ Follow verified by the bot · chapter 2 unlocked', true);
+    } else toastMsg(lang === 'ru' ? 'Бот не видит подписку на канал KAI' : 'The bot doesn’t see your KAI follow', true);
+    save(); return true;
+  } catch (e) { console.warn('qv', e); return false; }
+}
+window.__applyQuestCode = applyQuestCode;
 
 (async () => {
   me = await loadLocal(); renderPts();
+  if (Q.get('qv')) { await applyQuestCode(Q.get('qv')); openQuests(); }
   // приглашение по ссылке ?startapp=play / map — сразу на карту
   const sp = tg?.initDataUnsafe?.start_param || Q.get('start') || '';
   if (sp === 'map' || sp === 'play') openMap();

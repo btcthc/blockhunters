@@ -171,3 +171,5 @@ ol li .s{font-family:JBM,monospace;color:var(--sun);font-weight:700}
 #loading .bar i{display:block;height:100%;width:40%;background:var(--cy);animation:ld 1s infinite ease-in-out}
 @keyframes ld{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
 #arrows i.fud{border-bottom-color:var(--live);filter:drop-shadow(0 0 6px var(--live))}
+.btn.alt.day{color:#fff;border-color:var(--mg);background:linear-gradient(90deg,#3a0f5e,#140A2E);box-shadow:3px 3px 0 var(--cy)}
+.superb.friend{width:40px;color:var(--cy);border-color:var(--cy);background:var(--deep);font-size:16px;animation:beat 1.2s infinite}.superb.friend.used{opacity:.35;animation:none}
