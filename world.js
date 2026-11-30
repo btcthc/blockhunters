@@ -238,9 +238,9 @@ field.remove(coins); scene.add(coins);
 // точки, где появляются блоки (верх островов, без зданий)
 const SPOTS = [
   [-13, 6], [-13, 16], [1, 16], [1, 6], [-6, 16.5], [-6, 5.5], [-10, 11], [-2, 11],          // трасса
-  [4.5, 11], [8, 1.5], [11, 11], [18, 11], [7.7, 4.6], [11.1, 7.8], [14.5, 4.6], [18, 1.5],   // поле
+  [4.5, 11], [8, 1.2], [11, 11.1], [18, 11], [4.2, 6.2], [11.1, 1.2], [18, 7.8], [18, 1.5],   // поле
   [13, -5], [17, -5], [22, -5], [27, -13], [27, -5], [17, -13], [22, -13],                    // портал
-  [-15, -6], [-15, 4], [-27, -6], [-27.5, 4.5], [-16, 0], [-28, 0],                          // шахта
+  [-15, -6], [-15, 4], [-24, -6], [-27.5, 4.5], [-16, 0], [-28, 0],                          // шахта
   [-8, -2], [0, -2], [0, -10], [-8, -10],                                                     // ядро
 ];
 const LEGEND = [0, 9, 170, 57043, 100000, 210000, 420000, 481824, 500000, 630000, 709632, 767430, 777777, 840000];
@@ -270,6 +270,70 @@ function islandTop(x, z) {
   for (const g of islands) { const [w, d] = g.userData.size; if (Math.abs(x - g.position.x) <= w / 2 && Math.abs(z - g.position.z) <= d / 2) y = Math.max(y ?? -99, g.position.y); }
   return y;
 }
+// ---------- стены: KAI не проходит сквозь здания (прямоугольники в мировых координатах: x, z, полуширина, полуглубина) ----------
+const SOLIDS = [
+  [-4, -6, 3.5, 3.5],                                            // куб ядра
+  ...tw.map(([x, z]) => [-8 + x, -19 + z, 0.9, 0.9]),             // башни города
+  [-21, -12, 1.7, 1.7],                                          // куб ₿ на башне
+  [-17.2, -2.5, 1.4, 1.1], [-26.5, -5.2, 1.3, 1], [-20.5, 3.8, 1.3, 1],   // машины шахты
+  [-6, 11, 1.3, 1.1],                                            // гараж
+  ...fc.map(([x, z]) => [11 + x, 6 + z, 1.2, 1.2]),               // поле кубов ₿
+  [16.5, 2.5, 0.9, 0.9],                                         // мельница
+  [14.8, -10, 1.3, 1.3], [19.2, -10, 1.3, 1.3], [25, -8, 2.75, 1], // колонны портала и рамка
+];
+const KR = 0.45;   // «толщина» KAI
+function collide(p) {
+  for (let it = 0; it < 2; it++) for (const [x, z, hw, hd] of SOLIDS) {
+    const dx = p.x - x, dz = p.z - z, ox = hw + KR - Math.abs(dx), oz = hd + KR - Math.abs(dz);
+    if (ox > 0 && oz > 0) { if (ox < oz) p.x += Math.sign(dx || 1) * ox; else p.z += Math.sign(dz || 1) * oz; }
+  }
+}
+// сетка 0.5 м и поиск пути (A*): KAI обходит здания, а не упирается в них
+const GC = 0.5, GX0 = -32, GZ0 = -24, GNX = 128, GNZ = 92, wall = new Uint8Array(GNX * GNZ);
+for (let i = 0; i < GNX; i++) for (let j = 0; j < GNZ; j++) {
+  const x = GX0 + (i + 0.5) * GC, z = GZ0 + (j + 0.5) * GC;
+  wall[i * GNZ + j] = SOLIDS.some(([sx, sz, hw, hd]) => Math.abs(x - sx) < hw + KR && Math.abs(z - sz) < hd + KR) ? 1 : 0;
+}
+const cellOf = (x, z) => Math.min(GNX - 1, Math.max(0, Math.floor((x - GX0) / GC))) * GNZ + Math.min(GNZ - 1, Math.max(0, Math.floor((z - GZ0) / GC)));
+const cellXZ = (k) => [GX0 + (Math.floor(k / GNZ) + 0.5) * GC, GZ0 + (k % GNZ + 0.5) * GC];
+function nearestFree(k) {
+  if (!wall[k]) return k; const ci = Math.floor(k / GNZ), cj = k % GNZ;
+  for (let r = 1; r < 20; r++) { let best = -1, bd = 1e9; for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) { if (i < 0 || j < 0 || i >= GNX || j >= GNZ || wall[i * GNZ + j]) continue; const d = (i - ci) ** 2 + (j - cj) ** 2; if (d < bd) { bd = d; best = i * GNZ + j; } } if (best >= 0) return best; }
+  return k;
+}
+function clear(ax, az, bx, bz) {   // прямая без стен?
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (GC * 0.5));
+  for (let s = 1; s <= n; s++) if (wall[cellOf(ax + (bx - ax) * s / n, az + (bz - az) * s / n)]) return false;
+  return true;
+}
+const gScore = new Float32Array(GNX * GNZ), from = new Int32Array(GNX * GNZ), seen = new Uint8Array(GNX * GNZ);
+function findPath(sx, sz, tx, tz) {
+  const s = nearestFree(cellOf(sx, sz)), goal = nearestFree(cellOf(tx, tz));
+  const [gx, gz] = wall[cellOf(tx, tz)] ? cellXZ(goal) : [tx, tz];
+  if (clear(sx, sz, gx, gz)) return [[gx, gz]];
+  seen.fill(0); gScore.fill(1e9); gScore[s] = 0; from[s] = -1;
+  const gi = Math.floor(goal / GNZ), gj = goal % GNZ, h = (k) => Math.hypot(Math.floor(k / GNZ) - gi, k % GNZ - gj);
+  const heap = [[h(s), s]];
+  const push = (e) => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  let found = false;
+  while (heap.length) {
+    const [, k] = pop(); if (seen[k]) continue; seen[k] = 1; if (k === goal) { found = true; break; }
+    const i = Math.floor(k / GNZ), j = k % GNZ;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      if (!di && !dj) continue; const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= GNX || nj >= GNZ) continue;
+      const n = ni * GNZ + nj; if (wall[n] || seen[n]) continue; if (di && dj && (wall[ni * GNZ + j] || wall[i * GNZ + nj])) continue;
+      const g = gScore[k] + (di && dj ? 1.414 : 1); if (g < gScore[n]) { gScore[n] = g; from[n] = k; push([g + h(n), n]); }
+    }
+  }
+  if (!found) return [[gx, gz]];
+  const cells = []; for (let k = goal; k !== -1 && k !== s; k = from[k]) cells.unshift(cellXZ(k));
+  cells[cells.length - 1] = [gx, gz];
+  // сглаживание: пропускаем точки, до которых видно по прямой
+  const out = []; let cx = sx, cz = sz, i = 0;
+  while (i < cells.length) { let j = cells.length - 1; while (j > i && !clear(cx, cz, cells[j][0], cells[j][1])) j--; out.push(cells[j]); [cx, cz] = cells[j]; i = j + 1; }
+  return out;
+}
 function freeSpot() {
   const busy = G.blocks.map((b) => b.spot);
   const cand = SPOTS.map((s, i) => i).filter((i) => !busy.includes(i) && Math.hypot(SPOTS[i][0] - kai.position.x, SPOTS[i][1] - kai.position.z) > 5);
@@ -291,8 +355,8 @@ function removeBlock(b) {
 }
 function start() {
   while (G.blocks.length) removeBlock(G.blocks[0]);
-  Object.assign(G, { state: 'play', time: 0, left: 60, score: 0, n: 0, l: 0, target: null, nextLegend: 9 + Math.random() * 4, events: [] });
-  kai.position.set(7.7, 0, 4.6);
+  Object.assign(G, { state: 'play', time: 0, left: 60, score: 0, n: 0, l: 0, target: null, path: null, pathFor: null, nextLegend: 9 + Math.random() * 4, events: [] });
+  kai.position.set(4.2, 0, 4.6);
   for (let i = 0; i < 5; i++) spawn(false);
 }
 function tap(clientX, clientY) {
@@ -320,8 +384,15 @@ function gameStep(dt) {
   // KAI
   let moving = false;
   if (G.state === 'play' && G.target) {
-    tmp.copy(G.target).sub(kai.position); tmp.y = 0; const d = tmp.length();
-    if (d > 0.15) { const sp = Math.min(d, 11 * dt); tmp.normalize(); kai.position.addScaledVector(tmp, sp); kai.rotation.y = Math.atan2(tmp.x, tmp.z); moving = true; } else G.target = null;
+    // новая цель — строим путь в обход зданий
+    if (G.pathFor !== G.target) { G.pathFor = G.target; G.path = findPath(kai.position.x, kai.position.z, G.target.x, G.target.z); }
+    const wp = G.path[0], last = G.path.length === 1;
+    tmp.set(wp[0] - kai.position.x, 0, wp[1] - kai.position.z); const d = tmp.length();
+    if (d > (last ? 0.15 : 0.3)) {
+      const sp = Math.min(d, 11 * dt); tmp.normalize();
+      kai.position.addScaledVector(tmp, sp); collide(kai.position);
+      kai.rotation.y = Math.atan2(tmp.x, tmp.z); moving = true;
+    } else if (last) { G.target = null; G.path = null; G.pathFor = null; } else G.path.shift();
   }
   const top = islandTop(kai.position.x, kai.position.z);
   kai.position.y += ((top === null ? 0.6 : top) - kai.position.y) * Math.min(1, dt * 10);
@@ -375,6 +446,7 @@ window.__frame = (n = 1) => { for (let i = 0; i < n; i++) gameStep(1 / 30); retu
 gameStep(0.01); requestAnimationFrame(loop);
 
 export const game = {
-  G, start, tap, markers, takeEvents: () => G.events.splice(0),
+  G, start, tap, markers, takeEvents: () => G.events.splice(0), solids: SOLIDS,
+  kaiPos: () => ({ x: kai.position.x, z: kai.position.z }), goTo: (x, z) => { G.target = new THREE.Vector3(x, 0, z); },
   toMenu: () => { G.state = 'menu'; G.target = null; while (G.blocks.length) removeBlock(G.blocks[0]); },
 };
