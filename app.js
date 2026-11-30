@@ -501,7 +501,7 @@ function hud() {
 requestAnimationFrame(hud);
 window.__bg = bg;
 window.__game = game; window.__stars = STARS.enabled;
-window.__app = { openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go };
+window.__app = { screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go };
 void HERO_IDS; void ONLINE; void API; void initData;
 
 // код задания от бота: ?qv=<base64 JSON>.<подпись r||s> — проверяем подпись открытым ключом и что код наш и свежий
@@ -526,6 +526,7 @@ window.__applyQuestCode = applyQuestCode;
 
 (async () => {
   me = await loadLocal(); renderPts();
+  if (Q.get('stream') === '1') import('./stream.js').then((m) => m.startStream(window.__app, game));
   if (Q.get('qv')) { await applyQuestCode(Q.get('qv')); openQuests(); }
   // приглашение по ссылке ?startapp=play / map — сразу на карту
   const sp = tg?.initDataUnsafe?.start_param || Q.get('start') || '';

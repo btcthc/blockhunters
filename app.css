@@ -200,3 +200,22 @@ body[data-scr=bover] #bgfx{display:block;opacity:1;mix-blend-mode:normal}
 .qhero.ok{border-color:var(--green);box-shadow:none}.qhero.ok b{color:var(--green);font-size:13px}
 .gifts{display:flex;gap:6px;flex-wrap:wrap}
 .gifts span{font:600 11px JBM,monospace;color:var(--deep);background:var(--sun);border-radius:6px;padding:4px 7px;border:2px solid var(--deep)}
+/* ---- режим эфира ?stream=1: телефонная колонка по центру 16:9, панели по бокам ---- */
+body.stream{font-size:18px}
+body.stream .screen,body.stream #bar,body.stream .sheet{left:calc(50% - 300px);right:auto;width:600px}
+body.stream #bar{padding-top:16px}
+body.stream #toast{font-size:20px}
+body.stream #board{max-width:560px;align-self:center}
+body.stream .arena{height:300px}
+.spanel{position:fixed;top:40px;bottom:40px;width:calc(50% - 360px);max-width:520px;z-index:5;display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:22px;background:rgba(20,10,46,.88);border:3px solid var(--vi);box-shadow:6px 6px 0 var(--deep)}
+.spanel.left{left:40px;align-items:center;text-align:center}.spanel.right{right:40px}
+.spanel .qr{width:min(100%,300px);border-radius:14px;border:6px solid var(--cy);box-shadow:5px 5px 0 var(--mg)}
+.spanel .bot{font:900 28px Unbounded;color:var(--sun);text-shadow:3px 3px 0 var(--deep)}
+.spanel .sh{font:900 20px Unbounded;color:#fff;text-shadow:3px 3px 0 var(--mg);margin-top:8px}
+.spanel p{margin:0;font-size:20px}.spanel .dim,.dim{color:var(--dim);font-size:16px}
+.vote .vrow{position:relative;display:flex;align-items:center;gap:10px;height:52px;margin:6px 0;padding:0 12px;border-radius:12px;background:var(--deep);border:2px solid #3a2a6e;overflow:hidden}
+.vote .vrow span{position:absolute;inset:0 auto 0 0;background:#ff2bd655;transition:width .3s}
+.vote .vrow i{position:relative;font:900 26px Unbounded;font-style:normal;color:#fff;background:var(--mg);border-radius:50%;width:40px;height:40px;display:grid;place-items:center;border:3px solid var(--deep)}
+.vote .vrow b{position:relative;margin-left:auto;font:600 24px JBM,monospace}
+.helpers{display:flex;flex-wrap:wrap;gap:8px}.helpers span{font:600 16px JBM,monospace;background:var(--deep);border:2px solid var(--cy);border-radius:8px;padding:4px 10px;color:var(--cy)}
+#sTop{font-size:18px}#sTop li{display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid #2c1d5c}#sTop b{color:var(--sun);font-family:JBM,monospace}

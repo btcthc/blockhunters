@@ -71,6 +71,20 @@ export function createBattle(canvas, opt) {
     return null;
   }
 
+  // все допустимые ходы с оценкой (сколько значков лопнет сразу) — для эфира: чат выбирает из 3
+  function allMoves() {
+    const out = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of [[0, 1], [1, 0]]) {
+      const r2 = r + dr, c2 = c + dc; if (r2 >= N || c2 >= N) continue;
+      if (grid[r][c].ice || grid[r2][c2].ice) continue;
+      if (SPECIAL[grid[r][c].t] || SPECIAL[grid[r2][c2].t]) { out.push({ m: [[r, c], [r2, c2]], v: 9 }); continue; }
+      swap([r, c], [r2, c2]); const rs = runs(); swap([r, c], [r2, c2]);
+      if (rs.length) out.push({ m: [[r, c], [r2, c2]], v: rs.reduce((a, x) => a + x.cells.length, 0), t: rs[0].t });
+    }
+    return out;
+  }
+  let marks = [];   // [{ m, n }] — подсвеченные варианты с номерами
+
   // ---------- удары ----------
   function popCells(set, cascade) {
     // set: Map key→[r,c]; считаем силу по значкам
@@ -296,6 +310,12 @@ export function createBattle(canvas, opt) {
         g.beginPath(); g.moveTo(px + cell * 0.3, py + cell * 0.25); g.lineTo(px + cell * 0.5, py + cell * 0.5); g.lineTo(px + cell * 0.42, py + cell * 0.75); g.stroke(); }
       if (isSel || isHint) { g.strokeStyle = isSel ? '#FFFFFF' : 'rgba(255,255,255,.6)'; g.lineWidth = 2.5; g.strokeRect(px + 2, py + 2, cell - 4, cell - 4); }
     }
+    for (const mk of marks) {
+      const [[r1, c1], [r2, c2]] = mk.m; const x = ((c1 + c2) / 2 + 0.5) * cell, y = ((r1 + r2) / 2 + 0.5) * cell;
+      g.strokeStyle = '#FFFFFF'; g.lineWidth = 3; g.strokeRect(Math.min(c1, c2) * cell + 2, Math.min(r1, r2) * cell + 2, (Math.abs(c2 - c1) + 1) * cell - 4, (Math.abs(r2 - r1) + 1) * cell - 4);
+      g.fillStyle = '#FF2BD6'; g.beginPath(); g.arc(x, y, cell * 0.32, 0, Math.PI * 2); g.fill(); g.lineWidth = 3; g.strokeStyle = '#0B0620'; g.stroke();
+      g.fillStyle = '#fff'; g.font = `900 ${Math.round(cell * 0.38)}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(mk.n), x, y + 1); g.textBaseline = 'alphabetic';
+    }
     if (flash > 0.02) { g.fillStyle = `rgba(255,40,80,${flash * 0.35})`; g.fillRect(0, 0, W, W); }
     // всплывающие числа
     fx = fx.filter((f) => (f.t += dt) < 1.1);
@@ -314,6 +334,12 @@ export function createBattle(canvas, opt) {
   addEventListener('resize', resize);
   return {
     S, superHit, assist, resize,
+    get busy() { return busy; },
+    // эфир: 3 разных варианта хода (лучший, средний, случайный), подсветка с номерами, сделать выбранный
+    options() { const all = allMoves().sort((a, b) => b.v - a.v); if (!all.length) return []; const pick = [all[0]]; const rest = all.slice(1).sort(() => Math.random() - 0.5); for (const x of rest) { if (pick.length >= 3) break; if (!pick.some((p) => p.m[0][0] === x.m[0][0] && p.m[0][1] === x.m[0][1])) pick.push(x); } return pick.sort(() => Math.random() - 0.5).map((x, i) => ({ m: x.m, n: i + 1, v: x.v })); },
+    mark(list) { marks = list || []; },
+    async play(m) { marks = []; await tryMove(m[0], m[1]); return S; },
+    addShield(n) { S.shield = Math.min(40, S.shield + n); opt.onState?.(S); },
     stop() { cancelAnimationFrame(raf); removeEventListener('resize', resize); },
     // для автопроверок: сделать подсказанный ход
     async auto() { const m = findMove(); if (m) await tryMove(m[0], m[1]); return S; },
