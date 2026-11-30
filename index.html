@@ -5,55 +5,128 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>BLOCK HUNTERS</title>
 <link rel="icon" href="data:,">
-<!-- адрес бэкенда (Cloudflare Worker). Пусто = тот же сайт (/api), как у локального dev-сервера -->
+<!-- адрес бэкенда (Cloudflare Worker). Пусто = прогресс в Telegram CloudStorage -->
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="app.css">
+<link rel="preload" href="fonts/unbounded-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css?v=6">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
 <div id="world"></div>
-<div id="loading"><div class="logo">BLOCK <b>HUNTERS</b></div><div class="bar"><i></i></div></div>
+<div id="loading"><div class="logo"><i class="cube"></i><span>BLOCK<br>HUNTERS</span></div><div class="bar"><i></i></div></div>
+
+<!-- всегда на экране: очки и кнопка назад -->
+<header id="bar">
+  <button id="bBack" class="back hidden" aria-label="back">‹</button>
+  <div id="pts" class="pts"><i>₿P</i><b id="ptsN">0</b><em id="ptsPlus"></em></div>
+  <div class="barR" id="barR"></div>
+</header>
 
 <!-- меню -->
 <section id="menu" class="screen">
   <div class="top">
-    <div class="kicker">// KAI · LEGENDARY BLOCK HUNTER</div>
-    <h1>BLOCK <b>HUNTERS</b></h1>
+    <div class="sticker">// LEGENDARY BLOCK HUNTER</div>
+    <h1 class="logo"><i class="cube"></i><span>BLOCK<br>HUNTERS</span></h1>
     <p class="tag" data-t="tag"></p>
   </div>
   <div class="bottom">
-    <div class="stats" id="mestats"></div>
     <button class="btn main" id="bPlay" data-t="play"></button>
-    <div class="row">
+    <div class="grid2">
+      <button class="btn alt" id="bQuests"><span data-t="quests"></span><i class="dot hidden" id="qDot"></i></button>
+      <button class="btn alt" id="bColl" data-t="coll"></button>
       <button class="btn alt" id="bTop" data-t="top"></button>
       <button class="btn alt" id="bInvite" data-t="invite"></button>
     </div>
-    <p class="how" data-t="how"></p>
+    <button class="btn ghost" id="bFree" data-t="free"></button>
   </div>
 </section>
 
-<!-- игра -->
+<!-- карта главы -->
+<section id="map" class="screen hidden">
+  <div id="mapBg"></div>
+  <div class="maphead">
+    <div class="sticker" id="chName"></div>
+    <div class="chtabs" id="chTabs"></div>
+  </div>
+  <div id="mapNodes"></div>
+  <div class="mapfoot card thin" id="mapFoot"></div>
+</section>
+
+<!-- забег -->
 <section id="hud" class="screen hidden">
-  <div class="hudbar"><div class="chip" id="hScore">0</div><div class="chip time" id="hTime">60</div></div>
+  <div class="hudbar"><div class="goal" id="hGoal"></div><div class="chip time" id="hTime">60</div></div>
   <div id="toast"></div>
   <div id="arrows"></div>
 </section>
 
-<!-- итог -->
+<!-- итог забега -->
 <section id="over" class="screen hidden">
   <div class="card">
-    <div class="kicker" data-t="result"></div>
+    <div class="sticker sm" data-t="result"></div>
+    <div class="stars" id="oStars"></div>
     <div class="big" id="oScore">0</div>
     <div class="sub" id="oDetail"></div>
     <div class="stats" id="oStats"></div>
     <button class="btn gw" id="bGw"></button>
-    <button class="btn main" id="bAgain" data-t="again"></button>
+    <button class="btn main" id="bNext"></button>
     <div class="row">
-      <button class="btn alt" id="bTop2" data-t="top"></button>
-      <button class="btn alt" id="bInvite2" data-t="invite"></button>
+      <button class="btn alt" id="bAgain" data-t="again"></button>
+      <button class="btn alt" id="bToMap" data-t="map"></button>
     </div>
-    <button class="btn ghost" id="bMenu" data-t="menu"></button>
+  </div>
+</section>
+
+<!-- бой с боссом -->
+<section id="battle" class="screen hidden">
+  <div class="arena">
+    <div class="bossimg" id="bossImg"></div>
+    <div class="bossinfo">
+      <div class="bname" id="bName"></div>
+      <div class="hp boss"><i id="bHp"></i><span id="bHpN"></span></div>
+      <div class="btip" id="bTip"></div>
+    </div>
+    <div class="turn" id="bTurn"></div>
+  </div>
+  <div class="kaibar">
+    <div class="who">KAI</div>
+    <div class="hp kai"><i id="kHp"></i><span id="kHpN"></span></div>
+    <div class="shield" id="kSh">🛡 0</div>
+    <button class="superb" id="bSuper"><i id="kSup"></i><span data-t="super"></span></button>
+  </div>
+  <canvas id="board"></canvas>
+  <div class="legend" id="bLegend"></div>
+</section>
+
+<!-- итог боя -->
+<section id="bover" class="screen hidden">
+  <div class="card">
+    <div class="sticker sm" id="boKick"></div>
+    <div class="big" id="boTitle"></div>
+    <div class="sub" id="boDetail"></div>
+    <div class="stats" id="boStats"></div>
+    <button class="btn gw" id="boGw"></button>
+    <button class="btn main" id="boMain"></button>
+    <button class="btn alt" id="boShare" data-t="shareWin"></button>
+    <button class="btn ghost" id="boMap" data-t="map"></button>
+  </div>
+</section>
+
+<!-- задания -->
+<section id="quests" class="sheet hidden">
+  <div class="card">
+    <div class="sheethead"><h2 data-t="questsTitle"></h2><button class="x" data-close>✕</button></div>
+    <div id="qList"></div>
+    <p class="sub" id="qNote"></p>
+  </div>
+</section>
+
+<!-- коллекция значков -->
+<section id="coll" class="sheet hidden">
+  <div class="card">
+    <div class="sheethead"><h2 data-t="collTitle"></h2><button class="x" data-close>✕</button></div>
+    <p class="sub" data-t="collText"></p>
+    <div class="collgrid" id="collGrid"></div>
   </div>
 </section>
 
@@ -70,7 +143,7 @@
 <section id="invite" class="sheet hidden">
   <div class="card">
     <div class="sheethead"><h2 data-t="inviteTitle"></h2><button class="x" data-close>✕</button></div>
-    <p data-t="inviteText"></p>
+    <p id="inviteText" data-t="inviteText"></p>
     <div class="link" id="refLink"></div>
     <button class="btn main" id="bShare" data-t="share"></button>
     <button class="btn alt" id="bCopy" data-t="copy"></button>
@@ -78,6 +151,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

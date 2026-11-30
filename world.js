@@ -435,10 +435,10 @@ function autoQuality(dt) {
   const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; G.fps = Math.round(fps);
   if (fps < 40 && QUAL > 0.6) { QUAL = Math.max(0.6, QUAL - 0.2); PR = Math.min(devicePixelRatio, 1.5) * QUAL; renderer.setPixelRatio(PR); renderer.setSize(innerWidth, innerHeight); rtMain.setSize(W(), H()); rtA.setSize(W() >> 2, H() >> 2); rtB.setSize(W() >> 2, H() >> 2); }
 }
-let last = performance.now(), paused = false;
+let last = performance.now(), paused = false, sleeping = false;   // sleeping — мир под картой/боем, не рисуем (экономия батареи)
 function loop(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-  if (!paused && !window.__capture) { gameStep(dt); autoQuality(dt); }
+  if (!paused && !sleeping && !window.__capture) { gameStep(dt); autoQuality(dt); }
   requestAnimationFrame(loop);
 }
 document.addEventListener('visibilitychange', () => { paused = document.hidden; last = performance.now(); });
@@ -448,5 +448,6 @@ gameStep(0.01); requestAnimationFrame(loop);
 export const game = {
   G, start, tap, markers, takeEvents: () => G.events.splice(0), solids: SOLIDS,
   kaiPos: () => ({ x: kai.position.x, z: kai.position.z }), goTo: (x, z) => { G.target = new THREE.Vector3(x, 0, z); },
+  sleep: (on) => { sleeping = !!on; last = performance.now(); },
   toMenu: () => { G.state = 'menu'; G.target = null; while (G.blocks.length) removeBlock(G.blocks[0]); },
 };

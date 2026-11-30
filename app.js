@@ -1,53 +1,97 @@
-// BLOCK HUNTERS — мини-приложение Telegram: экраны, вход через initData, очки, лидеры, приглашение друга.
+// BLOCK HUNTERS — мини-приложение Telegram: меню → карта главы → забеги по островам → бой с боссом «значки».
+// Очки всегда в верхней плашке. Задания (подписки, друг, вход по дням) дают очки, ₿-бомбы и открывают главу 2.
+// Прогресс — Telegram CloudStorage (на пользователя), запасной — localStorage. Сервер (Worker) — позже.
 import { game } from './world.js';
 import { STARS } from './stars.js';   // платежи Stars выключены (STARS.enabled = false)
+import { BRAND } from './brand.js';
+import { createBattle } from './battle.js';
+import { icon, TOKEN_IDS, HERO_IDS } from './tokens.js';
 
 const tg = window.Telegram?.WebApp;
 const Q = new URLSearchParams(location.search);
 const API_META = (document.querySelector('meta[name=kai-api]')?.content || '').trim();
 const API = API_META.replace(/\/$/, '') + '/api';
-// Без адреса бэкенда (или на GitHub Pages до Cloudflare) — «локальный» режим: прогресс в Telegram CloudStorage, запасной — localStorage.
-// ?dev=Имя на локальном dev-сервере — старый режим с сервером (/api на том же сайте).
 const ONLINE = !!API_META || !!Q.get('dev');
-const BOT = 'kai_chain_bot';
+const BOT = (Q.get('bot') || '').replace(/[^A-Za-z0-9_]/g, '') || BRAND.bot;   // бот игры (kai/gamebot.py передаёт ?bot=)
 const initData = tg?.initData || '';
 const tgUser = tg?.initDataUnsafe?.user;
-// вне Telegram (локальная проверка): ?dev=Имя — сервер в dev-режиме примет без подписи
 const devUser = !initData && Q.get('dev') ? { id: 1000 + [...Q.get('dev')].reduce((a, c) => a + c.charCodeAt(0), 0), first_name: Q.get('dev') } : null;
 const lang = (Q.get('lang') || tgUser?.language_code || navigator.language || 'en').startsWith('ru') ? 'ru' : 'en';
+const L = (o) => o?.[lang] ?? o?.en ?? '';
+const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 const T = {
   ru: {
-    tag: 'Каждый остров — блок Bitcoin. Собирай блоки, лови легендарные — за них ×10.',
-    play: '▶ Играть', top: '🏆 Лидеры', invite: '👥 Позвать друга', menu: 'В меню', again: '▶ Ещё раз', result: '// раунд окончен',
-    how: 'Тапни — KAI летит туда. 60 секунд. Блок = 1 очко, легендарный = 10.',
-    topTitle: 'Лидеры Block Hunters', inviteTitle: 'Позови друга', share: 'Отправить другу', copy: 'Скопировать ссылку', copied: 'Скопировано ✓',
-    inviteText: 'Друг заходит по твоей ссылке и играет первый раунд — тебе +50 очков, другу +25 на старте.',
-    you: 'ты', pts: 'очков', best: 'рекорд', place: 'место', friends: 'друзей', total: 'всего',
-    legend: '⚡ ЛЕГЕНДАРНЫЙ БЛОК!', missed: 'Ушёл', offline: 'Нет связи — очки этого раунда не сохранены',
-    detail: (n, l) => `блоков ${n} · легендарных ${l}`, newBest: '🔥 Новый рекорд!',
-    shareText: 'Охочусь за легендарными блоками Bitcoin в BLOCK HUNTERS. Заходи — тебе +25 очков на старте:',
-    refs: (n) => `Пришло друзей: ${n}`, empty: 'Пока никого — будь первым!',
-    myTitle: 'Мои лучшие раунды', rounds: 'раундов', soon: 'Общий топ охотников — скоро. Твой прогресс уже сохранён в Telegram.',
-    inviteLocal: 'Отправь другу ссылку — посоревнуйтесь, кто поймает больше легендарных блоков.',
-    shareLocal: 'Охочусь за легендарными блоками Bitcoin в BLOCK HUNTERS. Побьёшь мой рекорд?',
+    tag: 'Каждый остров — блок Bitcoin. Пробеги главу, собери блоки и побей босса значками движухи.',
+    play: '▶ Играть', quests: '🎁 Задания', coll: '🧩 Коллекция', top: '🏆 Лидеры', invite: '👥 Друг', free: 'Свободная охота · 60 с',
+    map: 'Карта', again: '↻ Ещё раз', result: '// забег окончен', super: 'СУПЕР',
+    level: (n) => `Остров ${n}`, bossLvl: 'Босс', goal: (g) => `Цель: ${g} очков`, goalHud: (s, g) => `${s} / ${g}`,
+    next: '▶ Дальше', toBoss: '⚔ К боссу', retry: '↻ Ещё раз',
+    stars: (a, b, c) => `★ ${a} · ★★ ${b} · ★★★ ${c}`, locked: 'Сначала пройди прошлый остров',
+    chLocked: { tg: '🔒 Глава 2 — за подписку на канал KAI в Telegram (задание в 🎁)', ch2: '🔒 Скоро' },
+    bombs: (n) => `₿-бомбы на бой: ${n} (каждые ${BRAND.charge.per} ₿-блоков из забегов = 1)`,
+    bossTurn: (n) => n <= 1 ? 'удар на этом ходу!' : `удар через ${n}`,
+    win: 'ПОБЕДА', lose: 'KAI упал', winKick: '// босс повержен', loseKick: '// попробуй ещё',
+    winDetail: (d, m) => `урон ${d} · ходов ${m}`, loseDetail: 'Собирай Trac — лечит, TAP — щит. Пробеги острова ещё раз: больше ₿-бомб на старте.',
+    nextCh: '▶ Глава 2', fight: '⚔ Ещё бой', shareWin: '📣 Поделиться победой',
+    toast: { ice: '❄ Значок во льду — лопни рядом', nomatch: 'Нужно 3 в ряд', shuffle: '🔀 Ходов нет — перемешал', freeze: '❄ Медведь заморозил значки', eat: '🐋 Кит проглотил ₿ и лечится', made: (n) => `✨ ${n}!` },
+    questsTitle: 'Задания и подарки', collTitle: 'Коллекция значков', collText: 'Лопай значки в боях — растут уровни карточек. Персонажи Ordinals появляются за 4, 5 и углы.',
+    lvl: ['новичок', 'бронза', 'серебро', 'золото'],
+    q: {
+      tg: ['Подписка на KAI в Telegram', '+200 ₿P · 2 ₿-бомбы · открывает главу 2'],
+      x: ['Подписка на KAI в X', '+100 ₿P'],
+      bot: ['Поделиться игрой в чат', '+50 ₿P'],
+      home: ['Игра на главный экран', '+50 ₿P'],
+      daily: ['Вход дня', (d, p) => `день ${d} из 7 · +${p} ₿P`],
+      friend: ['Позвать друга', '+50 ₿P за каждого — когда заработает общий сервер'],
+    },
+    go: 'Открыть', check: 'Проверить', take: 'Забрать', done: '✓', wait: (s) => `${s} с…`,
+    qNote: 'Подписку в Telegram бот проверит сам, когда станет админом канала. X проверить нельзя — бонус без проверки.',
+    topTitle: 'Лидеры Block Hunters', myTitle: 'Мои лучшие забеги', empty: 'Пока никого — будь первым!',
+    soon: 'Общий топ охотников — скоро. Твой прогресс уже сохранён в Telegram.',
+    inviteTitle: 'Позови друга', inviteText: 'Отправь другу ссылку — посоревнуйтесь, кто дальше пройдёт карту и победит босса.',
+    share: 'Отправить другу', copy: 'Скопировать ссылку', copied: 'Скопировано ✓',
+    shareText: 'Охочусь за легендарными блоками Bitcoin в BLOCK HUNTERS. Побьёшь мой рекорд?',
+    shareWinText: (b) => `Я победил босса «${b}» в BLOCK HUNTERS — значками Bitcoin, Trac, TAP и Gator. Твоя очередь:`,
     gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Билет в розыгрыш 10 USDT',
+    legend: '⚡ ЛЕГЕНДАРНЫЙ БЛОК!', newBest: '🔥 Новый рекорд!',
+    detail: (n, l) => `блоков ${n} · легендарных ${l}`, total: 'всего', best: 'рекорд', rounds: 'забегов',
   },
   en: {
-    tag: 'Every island is a Bitcoin block. Grab blocks, catch the legendary ones — ×10.',
-    play: '▶ Play', top: '🏆 Leaders', invite: '👥 Invite', menu: 'Menu', again: '▶ Again', result: '// round over',
-    how: 'Tap — KAI flies there. 60 seconds. Block = 1 point, legendary = 10.',
-    topTitle: 'Block Hunters leaderboard', inviteTitle: 'Invite a friend', share: 'Send to a friend', copy: 'Copy link', copied: 'Copied ✓',
-    inviteText: 'Your friend opens your link and plays one round — you get +50 points, they start with +25.',
-    you: 'you', pts: 'pts', best: 'best', place: 'rank', friends: 'friends', total: 'total',
-    legend: '⚡ LEGENDARY BLOCK!', missed: 'Gone', offline: 'Offline — this round was not saved',
-    detail: (n, l) => `blocks ${n} · legendary ${l}`, newBest: '🔥 New best!',
-    shareText: 'I hunt legendary Bitcoin blocks in BLOCK HUNTERS. Join — you start with +25 points:',
-    refs: (n) => `Friends joined: ${n}`, empty: 'Nobody yet — be the first!',
-    myTitle: 'My best rounds', rounds: 'rounds', soon: 'Global hunters leaderboard is coming. Your progress is already saved in Telegram.',
-    inviteLocal: 'Send a friend your link — see who catches more legendary blocks.',
-    shareLocal: 'I hunt legendary Bitcoin blocks in BLOCK HUNTERS. Can you beat my best?',
+    tag: 'Every island is a Bitcoin block. Run the chapter, grab blocks and beat the boss with our movement’s tokens.',
+    play: '▶ Play', quests: '🎁 Quests', coll: '🧩 Collection', top: '🏆 Leaders', invite: '👥 Friend', free: 'Free hunt · 60 s',
+    map: 'Map', again: '↻ Again', result: '// run over', super: 'SUPER',
+    level: (n) => `Island ${n}`, bossLvl: 'Boss', goal: (g) => `Goal: ${g} points`, goalHud: (s, g) => `${s} / ${g}`,
+    next: '▶ Next', toBoss: '⚔ To the boss', retry: '↻ Retry',
+    stars: (a, b, c) => `★ ${a} · ★★ ${b} · ★★★ ${c}`, locked: 'Clear the previous island first',
+    chLocked: { tg: '🔒 Chapter 2 — subscribe to KAI on Telegram (quest in 🎁)', ch2: '🔒 Soon' },
+    bombs: (n) => `₿ bombs for the fight: ${n} (every ${BRAND.charge.per} ₿ blocks from runs = 1)`,
+    bossTurn: (n) => n <= 1 ? 'strikes this turn!' : `strikes in ${n}`,
+    win: 'VICTORY', lose: 'KAI is down', winKick: '// boss defeated', loseKick: '// try again',
+    winDetail: (d, m) => `damage ${d} · moves ${m}`, loseDetail: 'Trac heals, TAP shields. Run the islands again for more ₿ bombs at the start.',
+    nextCh: '▶ Chapter 2', fight: '⚔ Fight again', shareWin: '📣 Share the win',
+    toast: { ice: '❄ Frozen — pop next to it', nomatch: 'Need 3 in a row', shuffle: '🔀 No moves — shuffled', freeze: '❄ The Bear froze tokens', eat: '🐋 The Whale ate ₿ to heal', made: (n) => `✨ ${n}!` },
+    questsTitle: 'Quests & gifts', collTitle: 'Token collection', collText: 'Pop tokens in fights to level up the cards. Ordinals characters appear for 4, 5 and corners.',
+    lvl: ['rookie', 'bronze', 'silver', 'gold'],
+    q: {
+      tg: ['Follow KAI on Telegram', '+200 ₿P · 2 ₿ bombs · unlocks chapter 2'],
+      x: ['Follow KAI on X', '+100 ₿P'],
+      bot: ['Share the game to a chat', '+50 ₿P'],
+      home: ['Add the game to home screen', '+50 ₿P'],
+      daily: ['Daily check-in', (d, p) => `day ${d} of 7 · +${p} ₿P`],
+      friend: ['Invite a friend', '+50 ₿P each — once the shared server is live'],
+    },
+    go: 'Open', check: 'Check', take: 'Claim', done: '✓', wait: (s) => `${s} s…`,
+    qNote: 'The bot will verify Telegram follows itself once it is a channel admin. X can’t be verified — bonus is unverified.',
+    topTitle: 'Block Hunters leaderboard', myTitle: 'My best runs', empty: 'Nobody yet — be the first!',
+    soon: 'Global hunters leaderboard is coming. Your progress is already saved in Telegram.',
+    inviteTitle: 'Invite a friend', inviteText: 'Send a friend your link — see who gets further on the map and beats the boss.',
+    share: 'Send to a friend', copy: 'Copy link', copied: 'Copied ✓',
+    shareText: 'I hunt legendary Bitcoin blocks in BLOCK HUNTERS. Can you beat my best?',
+    shareWinText: (b) => `I beat the “${b}” boss in BLOCK HUNTERS with Bitcoin, Trac, TAP and Gator tokens. Your turn:`,
     gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Free ticket · 10 USDT giveaway',
+    legend: '⚡ LEGENDARY BLOCK!', newBest: '🔥 New best!',
+    detail: (n, l) => `blocks ${n} · legendary ${l}`, total: 'total', best: 'best', rounds: 'runs',
   },
 }[lang];
 document.documentElement.lang = lang;
@@ -56,17 +100,16 @@ document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = T[e.datas
 const $ = (id) => document.getElementById(id);
 const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
 const haptic = (k) => { try { tg?.HapticFeedback?.[k === 'ok' ? 'notificationOccurred' : 'impactOccurred'](k === 'ok' ? 'success' : k); } catch {} };
+const today = () => new Date().toISOString().slice(0, 10);
 
 // ---------- Telegram ----------
 if (tg) {
   tg.ready(); tg.expand();
-  try { tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#05060a'); tg.setBackgroundColor?.('#05060a'); tg.setBottomBarColor?.('#05060a'); } catch {}
-  tg.BackButton?.onClick(() => closeSheets() || toMenu());
+  try { tg.disableVerticalSwipes?.(); tg.setHeaderColor?.('#07090D'); tg.setBackgroundColor?.('#07090D'); tg.setBottomBarColor?.('#07090D'); } catch {}
+  tg.BackButton?.onClick(back);
 }
 
-// ---------- API ----------
-let me = null, run = null;
-// ---------- хранилище: Telegram CloudStorage (на пользователя, бесплатно) → localStorage ----------
+// ---------- хранилище ----------
 const KEY = 'bh_me_v1';
 const cloud = tg?.CloudStorage && tg.isVersionAtLeast?.('6.9') ? tg.CloudStorage : null;
 const lsGet = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
@@ -74,110 +117,299 @@ const lsSet = (v) => { try { localStorage.setItem(KEY, v); } catch {} };
 function cloudGet() { return new Promise((res) => { if (!cloud) return res(null); try { cloud.getItem(KEY, (err, v) => res(err ? null : (v || null))); } catch { res(null); } setTimeout(() => res(null), 4000); }); }
 function cloudSet(v) { return new Promise((res) => { if (!cloud) return res(false); try { cloud.setItem(KEY, v, (err, ok) => res(!err && ok !== false)); } catch { res(false); } setTimeout(() => res(false), 4000); }); }
 const parse = (v) => { try { const o = JSON.parse(v); return o && typeof o === 'object' ? o : null; } catch { return null; } };
-const blank = () => ({ total: 0, best: 0, rounds: 0, legend: 0, runs: [] });
+// pts — кошелёк (можно тратить), earned — заработано всего (под будущий учёт), ch — главы, coll — коллекция, q — задания
+const blank = () => ({ v: 2, pts: 0, earned: 0, total: 0, best: 0, rounds: 0, legend: 0, runs: [], ch: {}, coll: {}, q: {}, daily: { last: '', streak: 0 }, charge: 0, bombs: 0, upd: 0 });
+let me = blank();
 async function loadLocal() {
   const a = parse(await cloudGet()), b = parse(lsGet());
-  const pick = [a, b].filter(Boolean).sort((x, y) => (y.rounds || 0) - (x.rounds || 0))[0];   // где больше раундов — то свежее
-  return { ...blank(), ...(pick || {}) };
-}
-async function saveLocal(o) { const v = JSON.stringify(o); lsSet(v); const ok = await cloudSet(v); window.__saved = { cloud: ok, at: Date.now() }; return ok; }
-function addRound(o, G) {
-  o.rounds++; o.total += G.score; o.legend += G.l; o.best = Math.max(o.best, G.score);
-  o.runs = [...o.runs, { s: G.score, n: G.n, l: G.l, t: Math.floor(Date.now() / 1000) }].sort((x, y) => y.s - x.s).slice(0, 10);
+  const pick = [a, b].filter(Boolean).sort((x, y) => (y.upd || y.rounds || 0) - (x.upd || x.rounds || 0))[0];
+  const o = { ...blank(), ...(pick || {}) };
+  if (!pick?.v) { o.pts = o.earned = o.total || 0; o.v = 2; }   // переход со старой версии: очки забегов → кошелёк
   return o;
 }
-async function api(path, body = {}) {
-  const r = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ initData, dev: devUser, ...body }) });
-  if (!r.ok) throw new Error((await r.text()) || r.status);
-  return r.json();
-}
-function renderMe(box) {
-  if (!me) { box.innerHTML = ''; return; }
-  box.innerHTML = `<span>${T.total} <b>${me.total}</b></span><span>${T.best} <b>${me.best}</b></span>`
-    + (me.rank ? `<span>${T.place} <b>#${me.rank}</b></span>` : '')
-    + (ONLINE ? `<span>${T.friends} <b>${me.refs}</b></span>` : `<span>${T.rounds} <b>${me.rounds}</b></span>`);
-}
-async function login() {
-  if (!ONLINE) { me = await loadLocal(); renderMe($('mestats')); return; }
-  try { me = (await api('/login')).me; } catch (e) { me = null; console.warn('login', e); }
-  renderMe($('mestats'));
+let saveT = 0;
+function save() { me.upd = Date.now(); const v = JSON.stringify(me); lsSet(v); clearTimeout(saveT); saveT = setTimeout(() => cloudSet(v).then((ok) => { window.__saved = { cloud: ok, at: Date.now() }; }), 300); }
+function award(n, why) {
+  if (!n) return; me.pts += n; me.earned += n; save();
+  const p = $('ptsPlus'); p.textContent = '+' + fmt(n); p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
+  renderPts(); console.debug('award', n, why);
 }
 
-// ---------- экраны ----------
-function toMenu() { game.toMenu(); show('hud', false); show('over', false); show('menu'); tg?.BackButton?.hide(); renderMe($('mestats')); }
-function closeSheets() { const open = !$('top').classList.contains('hidden') || !$('invite').classList.contains('hidden'); show('top', false); show('invite', false); if (game.G.state === 'menu') tg?.BackButton?.hide(); return open; }
-async function play() {
-  closeSheets(); show('menu', false); show('over', false); show('hud'); tg?.BackButton?.show();
-  run = null; if (ONLINE) api('/start').then((r) => { run = r.run; }).catch(() => {});
+// ---------- очки всегда на экране ----------
+let live = 0;   // очки текущего забега — сразу видны в плашке
+function renderPts() { $('ptsN').textContent = fmt(me.pts + live); $('qDot').classList.toggle('hidden', !questsReady()); }
+
+// ---------- навигация ----------
+let screen = 'menu';
+const SCREENS = ['menu', 'map', 'hud', 'over', 'battle', 'bover'];
+function go(name) {
+  closeSheets(); screen = name;
+  SCREENS.forEach((s) => show(s, s === name));
+  const cover = name === 'map' || name === 'battle' || name === 'bover';
+  game.sleep(cover); $('world').style.visibility = cover ? 'hidden' : '';
+  const canBack = name !== 'menu' && name !== 'hud';
+  show('bBack', canBack); canBack ? tg?.BackButton?.show() : tg?.BackButton?.hide();
+  $('barR').innerHTML = '';
+  if (name === 'menu') { game.toMenu(); }
+  renderPts();
+}
+function back() {
+  if (closeSheets()) return;
+  if (screen === 'battle') { battle?.stop(); battle = null; return openMap(); }
+  if (screen === 'over' || screen === 'bover') return openMap();
+  if (screen === 'map') return go('menu');
+}
+$('bBack').onclick = back;
+function closeSheets() {
+  const open = ['top', 'invite', 'quests', 'coll'].some((s) => !$(s).classList.contains('hidden'));
+  ['top', 'invite', 'quests', 'coll'].forEach((s) => show(s, false)); return open;
+}
+function sheet(id) { show(id); tg?.BackButton?.show(); }
+document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => { closeSheets(); if (screen === 'menu') tg?.BackButton?.hide(); }; });
+
+// ---------- карта главы ----------
+let chIdx = 0;
+const chOpen = (i) => { const ch = BRAND.chapters[i]; if (!ch || ch.soon) return false; if (!ch.gate) return true; if (ch.gate === 'tg') return !!me.q.tg; return false; };
+const chState = (id) => (me.ch[id] ||= { s: [0, 0, 0, 0, 0, 0, 0], boss: 0 });
+// точки на карте (в % от экрана): змейка снизу вверх, 8-я — арена босса
+const NODES = [[50, 86], [26, 76], [56, 67], [78, 57], [48, 48], [22, 39], [52, 30], [50, 15]];
+function openMap(i = chIdx) {
+  chIdx = i; go('map');
+  const ch = BRAND.chapters[chIdx], st = chState(ch.id);
+  $('chName').textContent = `${lang === 'ru' ? 'ГЛАВА' : 'CHAPTER'} ${ch.id} · ${L(ch).toUpperCase()}`;
+  $('mapBg').style.backgroundImage = `url(media/art/map-ch${ch.id}.webp), url(media/art/map-ch1.webp)`;
+  $('chTabs').innerHTML = BRAND.chapters.map((c, k) => `<button class="${k === chIdx ? 'on' : ''} ${chOpen(k) ? '' : 'lock'}" data-ch="${k}">${chOpen(k) ? '' : '🔒'}${c.id}</button>`).join('');
+  $('chTabs').querySelectorAll('button').forEach((b) => { b.onclick = () => { const k = +b.dataset.ch; if (chOpen(k)) openMap(k); else { const c = BRAND.chapters[k]; toastMsg(T.chLocked[c.soon ? 'ch2' : c.gate] || T.chLocked.ch2); haptic('light'); } }; });
+  const open = chOpen(chIdx);
+  let cur = st.s.findIndex((s) => !s); if (cur < 0) cur = 7;
+  const pts = NODES.map(([x, y]) => `${x},${y}`).join(' ');
+  let html = `<svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}" /><polyline class="lit" points="${NODES.slice(0, cur + 1).map(([x, y]) => `${x},${y}`).join(' ')}" /></svg>`;
+  NODES.forEach(([x, y], k) => {
+    const boss = k === 7; const done = boss ? st.boss : st.s[k] > 0; const lock = !open || k > cur;
+    const stars = boss ? '' : `<span class="st">${'★'.repeat(st.s[k])}${'☆'.repeat(3 - st.s[k])}</span>`;
+    const face = boss ? `<span class="bface" style="background-image:url(media/art/boss-${ch.boss}.webp)"></span>` : `<span class="num">${k + 1}</span>`;
+    html += `<button class="node ${boss ? 'boss' : ''} ${done ? 'done' : ''} ${k === cur && open ? 'cur' : ''} ${lock ? 'lock' : ''}" data-k="${k}" style="left:${x}%;top:${y}%">${face}${stars}</button>`;
+  });
+  $('mapNodes').innerHTML = html;
+  $('mapNodes').querySelectorAll('.node').forEach((b) => { b.onclick = () => nodeTap(+b.dataset.k); });
+  const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
+  $('mapFoot').innerHTML = open ? `<b>${cur < 7 ? T.level(cur + 1) + ' · ' + T.goal(ch.goal[cur]) : T.bossLvl + ' · ' + L(BRAND.bosses[ch.boss])}</b><span>${T.bombs(bombs)}</span>`
+    : `<b>${T.chLocked[ch.gate] || ''}</b>`;
+}
+function nodeTap(k) {
+  const ch = BRAND.chapters[chIdx], st = chState(ch.id);
+  let cur = st.s.findIndex((s) => !s); if (cur < 0) cur = 7;
+  if (!chOpen(chIdx) || k > cur) { toastMsg(T.locked); haptic('light'); return; }
+  haptic('medium');
+  if (k === 7) startBattle(ch); else startHunt({ ch: ch.id, k, goal: ch.goal[k] });
+}
+
+// ---------- забег (остров) ----------
+let hunt = null;
+function startHunt(h) {
+  hunt = h; live = 0; go('hud');
+  $('hGoal').textContent = h ? T.goalHud(0, h.goal) : '';
+  show('hGoal', !!h);
   game.start(); haptic('medium');
 }
-async function finish() {
-  const G = game.G; show('hud', false); show('over'); $('arrows').innerHTML = '';
-  $('oScore').textContent = G.score; $('oDetail').textContent = T.detail(G.n, G.l); $('oStats').innerHTML = ''; haptic('ok');
+function starsFor(score, goal) { return score >= goal * 2 ? 3 : score >= Math.ceil(goal * 1.5) ? 2 : score >= goal ? 1 : 0; }
+function finishHunt() {
+  const G = game.G; go('over'); $('arrows').innerHTML = '';
+  live = 0;
+  const prevBest = me.best;
+  me.rounds++; me.total += G.score; me.legend += G.l; me.best = Math.max(me.best, G.score);
+  me.runs = [...me.runs, { s: G.score, n: G.n, l: G.l, t: Math.floor(Date.now() / 1000) }].sort((x, y) => y.s - x.s).slice(0, 10);
+  me.charge += G.n + G.l * 5;
+  award(G.score, 'hunt');
+  $('oScore').textContent = G.score; $('oDetail').textContent = T.detail(G.n, G.l) + (G.score > prevBest && G.score > 0 ? ' · ' + T.newBest : '');
+  $('oStars').innerHTML = ''; $('oStats').innerHTML = '';
+  if (hunt) {
+    const st = chState(hunt.ch); const s = starsFor(G.score, hunt.goal); const was = st.s[hunt.k];
+    $('oStars').innerHTML = [1, 2, 3].map((i) => `<i class="${i <= s ? 'on' : ''}" style="animation-delay:${i * 0.15}s">★</i>`).join('');
+    $('oStats').innerHTML = `<span>${T.stars(hunt.goal, Math.ceil(hunt.goal * 1.5), hunt.goal * 2)}</span>`;
+    if (s > was) { award((s - was) * BRAND.reward.star, 'stars'); st.s[hunt.k] = s; }
+    const passed = st.s[hunt.k] > 0;
+    $('bNext').textContent = !passed ? T.retry : hunt.k === 6 ? T.toBoss : T.next;
+    $('bNext').onclick = () => { if (!passed) return startHunt(hunt); const ch = BRAND.chapters.find((c) => c.id === hunt.ch); if (hunt.k === 6) startBattle(ch); else startHunt({ ch: hunt.ch, k: hunt.k + 1, goal: ch.goal[hunt.k + 1] }); };
+    show('bToMap', true);
+  } else { $('bNext').textContent = T.play; $('bNext').onclick = () => openMap(); }
   $('bGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
-  const prevBest = me?.best || 0;
-  if (!ONLINE) {
-    me = addRound(me || blank(), G); await saveLocal(me); renderMe($('oStats'));
-    if (G.score > prevBest && G.score > 0) $('oDetail').textContent += ' · ' + T.newBest;
-    return;
-  }
-  try {
-    if (!run) throw new Error('no run');
-    me = (await api('/finish', { run, score: G.score, n: G.n, l: G.l })).me;
-    renderMe($('oStats'));
-    if (G.score > prevBest && G.score > 0) $('oDetail').textContent += ' · ' + T.newBest;
-  } catch (e) { $('oStats').innerHTML = `<span>${T.offline}</span>`; console.warn('finish', e); }
+  $('bAgain').onclick = () => startHunt(hunt);
+  save(); haptic('ok');
 }
-async function openTop() {
-  show('top'); tg?.BackButton?.show(); $('topList').innerHTML = '<li>…</li>'; $('topMe').textContent = '';
-  if (!ONLINE) {
-    $('top').querySelector('h2').textContent = T.myTitle;
-    const runs = me?.runs || [];
-    $('topList').innerHTML = runs.length ? runs.map((r, i) => `<li><span class="r">${i + 1}</span><span class="n">${T.detail(r.n, r.l)}</span><span class="s">${r.s}</span></li>`).join('') : `<li>${T.empty}</li>`;
-    $('topMe').textContent = T.soon; return;
-  }
-  try {
-    const r = await api('/top');
-    $('topList').innerHTML = r.top.length ? r.top.map((u, i) => `<li class="${me && u.id === me.id ? 'mine' : ''}"><span class="r">${i + 1}</span><span class="n"></span><span class="s">${u.total}</span></li>`).join('') : `<li>${T.empty}</li>`;
-    [...$('topList').querySelectorAll('.n')].forEach((e, i) => { e.textContent = r.top[i].name + (me && r.top[i].id === me.id ? ` (${T.you})` : ''); });
-    if (r.me) $('topMe').textContent = `${T.place} #${r.me.rank} · ${r.me.total} ${T.pts}`;
-  } catch { $('topList').innerHTML = `<li>${T.offline}</li>`; }
+$('bToMap').onclick = () => openMap();
+
+// ---------- бой с боссом ----------
+let battle = null, fightCh = null;
+function startBattle(ch) {
+  fightCh = ch; go('battle');
+  const b = BRAND.bosses[ch.boss];
+  const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
+  $('bossImg').style.backgroundImage = `url(media/art/boss-${ch.boss}.webp)`;
+  $('bName').textContent = L(b).toUpperCase(); $('bTip').textContent = L(b.tip);
+  $('bLegend').innerHTML = BRAND.tokens.map((t) => `<span><img src="${icon(t.id, 48)}" alt="">${L(t).split(' · ')[1]}</span>`).join('');
+  const cv = $('board');
+  battle?.stop();
+  battle = createBattle(cv, {
+    boss: ch.boss, bombs,
+    onState: renderBattle,
+    onHit: (d, cascade) => { const im = $('bossImg'); im.classList.remove('hit'); void im.offsetWidth; im.classList.add('hit'); haptic(cascade ? 'heavy' : 'light'); },
+    onBoss: (k) => { if (k === 'attack') { document.body.classList.add('quake'); setTimeout(() => document.body.classList.remove('quake'), 400); haptic('heavy'); } else toastMsg(T.toast[k]); },
+    onToast: (k) => toastMsg(T.toast[k]),
+    onMake: (id) => { const h = BRAND.heroes.find((x) => x.id === id); if (h) toastMsg(T.toast.made(L(h))); haptic('medium'); },
+    onEnd: endBattle,
+  });
+  // ₿-бомбы из забегов потрачены
+  me.charge = Math.max(0, me.charge - Math.max(0, bombs - me.bombs) * BRAND.charge.per); me.bombs = Math.max(0, me.bombs - bombs); save();
+  window.__battle = battle;
 }
-function refLink() { const id = me?.id || tgUser?.id || devUser?.id || 0; return `https://t.me/${BOT}?startapp=r${id}`; }
-function openInvite() {
-  show('invite'); tg?.BackButton?.show(); $('refLink').textContent = refLink();
-  if (!ONLINE) { $('invite').querySelector('p').textContent = T.inviteLocal; $('refCount').textContent = ''; } else $('refCount').textContent = T.refs(me?.refs || 0);
+function renderBattle(S) {
+  const b = BRAND.bosses[fightCh.boss];
+  $('bHp').style.width = (100 * S.bossHp / S.bossMax) + '%'; $('bHpN').textContent = `${S.bossHp} / ${S.bossMax}`;
+  $('kHp').style.width = (100 * S.kaiHp / S.kaiMax) + '%'; $('kHpN').textContent = `${S.kaiHp}`;
+  $('kSh').textContent = '🛡 ' + S.shield; $('kSup').style.width = S.superP + '%';
+  $('bSuper').classList.toggle('ready', S.superP >= 100);
+  $('bTurn').textContent = T.bossTurn(S.toBoss); $('bTurn').classList.toggle('warn', S.toBoss <= 1);
+  live = 0; renderPts();
+  void b;
 }
+$('bSuper').onclick = () => { battle?.superHit(); haptic('heavy'); };
+function endBattle(kind, S) {
+  for (const [t, n] of Object.entries(S.popped)) me.coll[t] = (me.coll[t] || 0) + n;
+  for (const [t, n] of Object.entries(S.made)) me.coll[t] = (me.coll[t] || 0) + n;
+  const st = chState(fightCh.id); const b = BRAND.bosses[fightCh.boss];
+  setTimeout(() => {
+    battle?.stop(); battle = null; go('bover');
+    const win = kind === 'win';
+    $('boKick').textContent = win ? T.winKick : T.loseKick; $('boTitle').textContent = win ? T.win : T.lose;
+    $('boTitle').classList.toggle('lose', !win);
+    $('boDetail').textContent = win ? T.winDetail(S.dealt, S.moves) : T.loseDetail;
+    $('boStats').innerHTML = Object.entries(S.popped).filter(([t]) => TOKEN_IDS.includes(t)).map(([t, n]) => `<span><img src="${icon(t, 40)}" alt="">${n}</span>`).join('');
+    if (win) {
+      const first = !st.boss; st.boss = 1;
+      award(first ? BRAND.reward.boss + BRAND.reward.chapter : BRAND.reward.bossRepeat, 'boss');
+      const nextOpen = chOpen(chIdx + 1);
+      $('boMain').textContent = nextOpen ? T.nextCh : T.fight;
+      $('boMain').onclick = () => nextOpen ? openMap(chIdx + 1) : startBattle(fightCh);
+      haptic('ok');
+    } else { $('boMain').textContent = T.fight; $('boMain').onclick = () => startBattle(fightCh); }
+    show('boShare', win); $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
+    $('boShare').onclick = () => shareLink(T.shareWinText(L(b)));
+    save();
+  }, kind === 'win' ? 700 : 400);
+}
+$('boMap').onclick = () => openMap();
+
 // 30.11 розыгрыш KAI (kai/tggrow.py): сыграл раунд → «Забрать билет» → бот получает /start gwplay и даёт билет
 function claimTicket() {
-  const url = `https://t.me/${BOT}?start=gwplay`;
+  const url = `https://t.me/${BRAND.giveawayBot}?start=gwplay`;
   haptic('ok');
   if (tg?.openTelegramLink) { tg.openTelegramLink(url); setTimeout(() => { try { tg.close(); } catch {} }, 400); } else open(url, '_blank');
 }
-$('bGw').onclick = claimTicket;
-$('bPlay').onclick = play; $('bAgain').onclick = play; $('bMenu').onclick = toMenu;
-$('bTop').onclick = $('bTop2').onclick = openTop; $('bInvite').onclick = $('bInvite2').onclick = openInvite;
-document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = closeSheets; });
-$('bShare').onclick = () => {
-  const url = `https://t.me/share/url?url=${encodeURIComponent(refLink())}&text=${encodeURIComponent(ONLINE ? T.shareText : T.shareLocal)}`;
-  if (tg?.openTelegramLink) tg.openTelegramLink(url); else open(url, '_blank');
-};
-$('bCopy').onclick = async () => { try { await navigator.clipboard.writeText(refLink()); $('bCopy').textContent = T.copied; } catch {} };
+$('bGw').onclick = claimTicket; $('boGw').onclick = claimTicket;
 
-// ---------- управление и HUD ----------
+// ---------- задания ----------
+function dailyInfo() {
+  const d = me.daily; const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  const streak = d.last === today() ? d.streak : d.last === y ? d.streak + 1 : 1;
+  const day = ((streak - 1) % 7) + 1; return { can: d.last !== today(), day, streak, pts: BRAND.reward.daily[day - 1] };
+}
+function questsReady() { return dailyInfo().can || Object.values(qWait).some((t) => t && Date.now() >= t); }
+const qWait = {};   // задание → когда можно «Проверить»
+const chan = () => BRAND.tg[lang];
+const QUESTS = () => [
+  { id: 'daily', d: dailyInfo() },
+  { id: 'tg', url: `https://t.me/${chan()}`, wait: 8, pts: BRAND.reward.tg, gift: () => { me.bombs += 2; } },
+  { id: 'x', url: `https://x.com/${BRAND.x}`, wait: 30, pts: BRAND.reward.x, ext: true },
+  { id: 'bot', share: true, pts: 50 },
+  { id: 'home', home: true, pts: 50 },
+  { id: 'friend', info: true },
+];
+function openQuests() { sheet('quests'); renderQuests(); }
+function renderQuests() {
+  $('qNote').textContent = T.qNote;
+  $('qList').innerHTML = QUESTS().map((q) => {
+    const [title, sub] = T.q[q.id];
+    let btn = '';
+    if (q.id === 'daily') { btn = q.d.can ? `<button class="btn mini main" data-q="daily">${T.take}</button>` : `<button class="btn mini done">${T.done}</button>`; return `<div class="quest"><div><b>${title}</b><span>${sub(q.d.day, q.d.pts)}</span></div>${btn}</div>`; }
+    if (me.q[q.id]) btn = `<button class="btn mini done">${T.done}</button>`;
+    else if (q.info) btn = `<button class="btn mini alt" data-q="${q.id}">${T.go}</button>`;
+    else if (qWait[q.id]) { const s = Math.ceil((qWait[q.id] - Date.now()) / 1000); btn = s > 0 ? `<button class="btn mini alt" disabled>${T.wait(s)}</button>` : `<button class="btn mini main" data-q="${q.id}">${T.check}</button>`; }
+    else btn = `<button class="btn mini alt" data-q="${q.id}">${T.go}</button>`;
+    return `<div class="quest"><div><b>${title}</b><span>${sub}</span></div>${btn}</div>`;
+  }).join('');
+  $('qList').querySelectorAll('button[data-q]').forEach((b) => { b.onclick = () => questTap(b.dataset.q); });
+}
+setInterval(() => { if (!$('quests').classList.contains('hidden')) renderQuests(); renderPts(); }, 1000);
+function questTap(id) {
+  const q = QUESTS().find((x) => x.id === id); haptic('light');
+  if (id === 'daily') { const d = dailyInfo(); if (!d.can) return; me.daily = { last: today(), streak: d.streak }; award(d.pts, 'daily'); return renderQuests(); }
+  if (id === 'friend') { closeSheets(); return openInvite(); }
+  if (q.share) { shareLink(T.shareText); me.q[id] = 1; award(q.pts, id); return renderQuests(); }
+  if (q.home) {
+    if (tg?.addToHomeScreen) { try { tg.addToHomeScreen(); } catch {} }
+    me.q[id] = 1; award(q.pts, id); return renderQuests();
+  }
+  if (qWait[id] && Date.now() >= qWait[id]) {   // «Проверить»: пока без сервера — засчитываем (в учёте помечено «не проверено»)
+    me.q[id] = { at: Date.now(), verified: false }; q.gift?.(); award(q.pts, id); delete qWait[id];
+    if (id === 'tg') toastMsg(lang === 'ru' ? '🔓 Глава 2 открыта · +2 ₿-бомбы' : '🔓 Chapter 2 unlocked · +2 ₿ bombs');
+    return renderQuests();
+  }
+  qWait[id] = Date.now() + q.wait * 1000;
+  if (q.ext) { if (tg?.openLink) tg.openLink(q.url); else open(q.url, '_blank'); }
+  else if (tg?.openTelegramLink) tg.openTelegramLink(q.url); else open(q.url, '_blank');
+  renderQuests();
+}
+$('bQuests').onclick = openQuests;
+
+// ---------- коллекция ----------
+const LV = [0, 50, 200, 1000];
+function openColl() {
+  sheet('coll');
+  const items = [...BRAND.tokens.map((t) => ({ id: t.id, name: L(t).split(' · ')[0], sub: L(t).split(' · ')[1] })), ...BRAND.heroes.map((h) => ({ id: h.id, name: L(h), sub: L(h.did), hero: true }))];
+  $('collGrid').innerHTML = items.map((it) => {
+    const n = me.coll[it.id] || 0; const thr = it.hero ? [0, 1, 10, 50] : LV; const lv = thr.filter((x) => n >= x).length - 1; const nx = thr[lv + 1];
+    const got = n > 0 || !it.hero;
+    return `<div class="ccard lv${lv} ${got ? '' : 'none'} ${it.hero ? 'hero' : ''}"><img src="${icon(it.id, 96)}" alt=""><b>${it.name}</b><span>${it.sub}</span><em>${T.lvl[lv]} · ${n}${nx ? ' / ' + nx : ''}</em></div>`;
+  }).join('');
+}
+$('bColl').onclick = openColl;
+
+// ---------- лидеры и друг ----------
+function openTop() {
+  sheet('top'); $('top').querySelector('h2').textContent = T.myTitle;
+  const runs = me.runs || [];
+  $('topList').innerHTML = runs.length ? runs.map((r, i) => `<li><span class="r">${i + 1}</span><span class="n">${T.detail(r.n, r.l)}</span><span class="s">${r.s}</span></li>`).join('') : `<li>${T.empty}</li>`;
+  $('topMe').textContent = T.soon;
+}
+function refLink() { const id = tgUser?.id || devUser?.id || 0; return `https://t.me/${BOT}?start=r${id}`; }
+function shareLink(text) {
+  const url = `https://t.me/share/url?url=${encodeURIComponent(refLink())}&text=${encodeURIComponent(text)}`;
+  if (tg?.openTelegramLink) tg.openTelegramLink(url); else open(url, '_blank');
+}
+function openInvite() { sheet('invite'); $('refLink').textContent = refLink(); $('refCount').textContent = ''; }
+$('bTop').onclick = openTop; $('bInvite').onclick = openInvite;
+$('bShare').onclick = () => shareLink(T.shareText);
+$('bCopy').onclick = async () => { try { await navigator.clipboard.writeText(refLink()); $('bCopy').textContent = T.copied; } catch {} };
+$('bPlay').onclick = () => openMap(chOpen(1) && chState(1).boss ? 1 : 0);
+$('bFree').onclick = () => startHunt(null);
+
+// ---------- управление и HUD забега ----------
 $('world').addEventListener('pointerdown', (e) => { if (game.G.state === 'play') { game.tap(e.clientX, e.clientY); haptic('light'); } });
 let toastT = 0;
-function toast(text, lg) { const t = $('toast'); t.textContent = text; t.className = 'on' + (lg ? ' lg' : ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, lg ? 1600 : 700); }
+function toastMsg(text, lg) { const t = $('toast'); t.textContent = text; t.className = 'on' + (lg ? ' lg' : ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, lg ? 1600 : 1400); }
+document.body.appendChild($('toast'));   // тост виден на всех экранах
 function hud() {
   const G = game.G;
   for (const ev of game.takeEvents()) {
-    if (ev.type === 'collect') { toast(`+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend ? 'heavy' : 'light'); }
-    else if (ev.type === 'legend') { toast(T.legend, true); haptic('medium'); }
-    else if (ev.type === 'over') finish();
+    if (ev.type === 'collect') { toastMsg(`+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend ? 'heavy' : 'light'); }
+    else if (ev.type === 'legend') { toastMsg(T.legend, true); haptic('medium'); }
+    else if (ev.type === 'over') finishHunt();
   }
-  if (G.state === 'play') {
-    $('hScore').textContent = G.score; const s = Math.ceil(G.left); $('hTime').textContent = s; $('hTime').classList.toggle('low', s <= 10);
-    // стрелки к блокам за краем экрана
+  if (G.state === 'play' && screen === 'hud') {
+    if (live !== G.score) { live = G.score; renderPts(); }
+    if (hunt) { $('hGoal').textContent = T.goalHud(G.score, hunt.goal); $('hGoal').classList.toggle('ok', G.score >= hunt.goal); }
+    const s = Math.ceil(G.left); $('hTime').textContent = s; $('hTime').classList.toggle('low', s <= 10);
     const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
     $('arrows').innerHTML = game.markers().filter((m) => m.off).map((m) => {
       const a = Math.atan2(-m.y, m.x); const k = Math.min((cx - 26) / Math.abs(Math.cos(a) || 1e-6), (cy - 90) / Math.abs(Math.sin(a) || 1e-6));
@@ -187,6 +419,13 @@ function hud() {
   requestAnimationFrame(hud);
 }
 requestAnimationFrame(hud);
-window.__game = game; window.__stars = STARS.enabled;   // для автопроверок (кадры, замер fps)
+window.__game = game; window.__stars = STARS.enabled;
+window.__app = { openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), startHunt, openQuests, openColl, me: () => me, go };
+void HERO_IDS; void ONLINE; void API; void initData;
 
-login().finally(() => { $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 400); window.__ready = true; });
+(async () => {
+  me = await loadLocal(); renderPts();
+  // приглашение по ссылке ?startapp=play / map — сразу на карту
+  const sp = tg?.initDataUnsafe?.start_param || Q.get('start') || '';
+  if (sp === 'map' || sp === 'play') openMap();
+})().finally(() => { $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 400); window.__ready = true; });

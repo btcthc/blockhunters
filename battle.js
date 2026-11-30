@@ -1,0 +1,288 @@
+// Бой с боссом «значки» (три в ряд, 7×7) — шаг 3 концепта, 30.11.
+// Значки движухи (brand.js → tokens): ₿ урон ×2, TAP щит, Trac лечит, Gator укус ×1,5, Ordinal копит суперудар.
+// 4 в ряд → Мартышка-майнер (чистит ряд), 5 → Сат-кот (чистит цвет), угол L/T → Глитч-кукла (взрыв 3×3).
+// ₿-бомбы — заряды из забегов (каждые 5 блоков). Босс ходит раз в N ходов и включает свою фишку.
+import { BRAND } from './brand.js';
+import { tile, TOKEN_IDS } from './tokens.js';
+
+const N = 7;
+const SPECIAL = { ape: 1, cat: 1, puppet: 1, bomb: 1 };
+const rnd = (n) => (Math.random() * n) | 0;
+const ease = (x) => 1 - (1 - x) * (1 - x);
+
+export function createBattle(canvas, opt) {
+  const boss = BRAND.bosses[opt.boss];
+  const S = {
+    bossHp: boss.hp, bossMax: boss.hp, kaiHp: 100, kaiMax: 100, shield: 0, superP: 0,
+    moves: 0, toBoss: boss.every, over: null, combo: 0, dealt: 0, popped: {}, made: {},
+  };
+  const g = canvas.getContext('2d');
+  let W = 0, cell = 0, dpr = 1;
+  let grid = [];               // grid[r][c] = { t, ice, y (анимация падения), pop (0..1), id }
+  let sel = null, busy = false, hint = null, idle = 0, fx = [], shake = 0, flash = 0;
+  let uid = 0;
+  const cellOf = (t) => ({ t, ice: 0, y: 0, pop: 0, id: ++uid, sx: 0, sy: 0 });
+
+  function resize() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = canvas.clientWidth; cell = W / N;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(W * dpr);
+  }
+  // начальное поле без готовых троек
+  function fill() {
+    grid = [];
+    for (let r = 0; r < N; r++) {
+      grid.push([]);
+      for (let c = 0; c < N; c++) {
+        let t; do { t = TOKEN_IDS[rnd(TOKEN_IDS.length)]; } while (
+          (c >= 2 && grid[r][c - 1].t === t && grid[r][c - 2].t === t) || (r >= 2 && grid[r - 1][c].t === t && grid[r - 2][c].t === t));
+        const x = cellOf(t); x.y = -(N - r) - 2 - Math.random(); grid[r].push(x);
+      }
+    }
+    for (let i = 0; i < (opt.bombs || 0); i++) { const r = 2 + rnd(N - 2), c = rnd(N); grid[r][c].t = 'bomb'; }
+    if (!findMove()) fill();
+  }
+  const color = (r, c) => { const x = grid[r]?.[c]; return x && !SPECIAL[x.t] ? x.t : null; };
+
+  // все ряды 3+ (по горизонтали и вертикали)
+  function runs() {
+    const out = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N;) {
+      const t = color(r, c); let e = c + 1; while (t && e < N && color(r, e) === t) e++;
+      if (t && e - c >= 3) out.push({ t, cells: Array.from({ length: e - c }, (_, i) => [r, c + i]), h: 1 });
+      c = e;
+    }
+    for (let c = 0; c < N; c++) for (let r = 0; r < N;) {
+      const t = color(r, c); let e = r + 1; while (t && e < N && color(e, c) === t) e++;
+      if (t && e - r >= 3) out.push({ t, cells: Array.from({ length: e - r }, (_, i) => [r + i, c]), h: 0 });
+      r = e;
+    }
+    return out;
+  }
+  function swap(a, b) { const t = grid[a[0]][a[1]]; grid[a[0]][a[1]] = grid[b[0]][b[1]]; grid[b[0]][b[1]] = t; }
+  function findMove() {
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of [[0, 1], [1, 0]]) {
+      const r2 = r + dr, c2 = c + dc; if (r2 >= N || c2 >= N) continue;
+      if (grid[r][c].ice || grid[r2][c2].ice) continue;
+      if (SPECIAL[grid[r][c].t] || SPECIAL[grid[r2][c2].t]) return [[r, c], [r2, c2]];
+      swap([r, c], [r2, c2]); const ok = runs().length > 0; swap([r, c], [r2, c2]);
+      if (ok) return [[r, c], [r2, c2]];
+    }
+    return null;
+  }
+
+  // ---------- удары ----------
+  function popCells(set, cascade) {
+    // set: Map key→[r,c]; считаем силу по значкам
+    let dmg = 0, heal = 0, sh = 0, sup = 0;
+    const mult = 1 + cascade * 0.5;
+    for (const [r, c] of set.values()) {
+      const x = grid[r][c]; if (!x || x.pop) continue;
+      x.pop = 0.001;
+      const t = x.t; S.popped[t] = (S.popped[t] || 0) + 1;
+      if (t === 'btc' || t === 'bomb') dmg += 6; else if (t === 'gator') dmg += 4.5; else dmg += 3;
+      if (t === 'tap') sh += 3; if (t === 'trac') heal += 3; if (t === 'ord') sup += 7;
+      // лёд рядом трескается
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const y = grid[r + dr]?.[c + dc]; if (y?.ice) y.ice = 0; }
+    }
+    dmg = Math.round(dmg * mult);
+    S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg;
+    S.kaiHp = Math.min(S.kaiMax, S.kaiHp + heal); S.shield = Math.min(40, S.shield + sh); S.superP = Math.min(100, S.superP + sup);
+    if (dmg) { shake = Math.min(14, 4 + dmg / 6); opt.onHit?.(dmg, cascade); fx.push({ txt: '-' + dmg, x: W / 2, y: 0, t: 0, col: cascade ? '#FF2BD6' : '#FF9A1F', big: cascade > 0 }); }
+    if (heal) fx.push({ txt: '+' + heal + ' HP', x: W * 0.2, y: W * 0.95, t: 0, col: '#3CFF8A' });
+    if (sh) fx.push({ txt: '+' + sh + ' 🛡', x: W * 0.8, y: W * 0.95, t: 0, col: '#00F0FF' });
+  }
+  // действие спецфигуры: добавляет клетки в set
+  function trigger(r, c, set, partnerColor) {
+    const x = grid[r][c]; const k = (a, b) => a * N + b;
+    if (x.t === 'ape') { for (let i = 0; i < N; i++) set.set(k(r, i), [r, i]); }
+    else if (x.t === 'cat') { const col = partnerColor || TOKEN_IDS[rnd(TOKEN_IDS.length)]; for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) if (grid[a][b].t === col) set.set(k(a, b), [a, b]); set.set(k(r, c), [r, c]); }
+    else if (x.t === 'puppet' || x.t === 'bomb') { for (let a = r - 1; a <= r + 1; a++) for (let b = c - 1; b <= c + 1; b++) if (grid[a]?.[b]) set.set(k(a, b), [a, b]); }
+  }
+  // цепочка: спецфигуры, попавшие в set, тоже срабатывают
+  function expand(set) {
+    const done = new Set(); let more = true;
+    while (more) {
+      more = false;
+      for (const [key, [r, c]] of [...set]) if (SPECIAL[grid[r][c].t] && !done.has(key)) { done.add(key); trigger(r, c, set); more = true; }
+    }
+  }
+  async function resolve(swapAt) {
+    let cascade = 0;
+    for (;;) {
+      const rs = runs(); if (!rs.length) break;
+      const set = new Map(); const makes = [];
+      const count = new Map();
+      for (const run of rs) for (const [r, c] of run.cells) { set.set(r * N + c, [r, c]); count.set(r * N + c, (count.get(r * N + c) || 0) + 1); }
+      // спецфигуры: 5 → кот, 4 → мартышка, пересечение → кукла (рождаются на месте хода или в середине ряда)
+      const used = new Set();
+      for (const run of rs) {
+        let at = run.cells.find(([r, c]) => swapAt && swapAt.some(([a, b]) => a === r && b === c)) || run.cells[run.cells.length >> 1];
+        const cross = run.cells.find(([r, c]) => count.get(r * N + c) > 1);
+        if (cross) at = cross;
+        const key = at[0] * N + at[1]; if (used.has(key)) continue;
+        const t = run.cells.length >= 5 ? 'cat' : cross ? 'puppet' : run.cells.length === 4 ? 'ape' : null;
+        if (t) { used.add(key); makes.push([at, t]); }
+      }
+      expand(set);
+      popCells(set, cascade);
+      await anim(220, (k) => { for (const [r, c] of set.values()) if (grid[r][c].pop) grid[r][c].pop = k; });
+      for (const [r, c] of set.values()) grid[r][c] = null;
+      for (const [[r, c], t] of makes) { grid[r][c] = cellOf(t); S.made[t] = (S.made[t] || 0) + 1; opt.onMake?.(t); }
+      await gravity();
+      cascade++; S.combo = cascade; swapAt = null;
+      if (S.bossHp <= 0) break;
+    }
+    return cascade;
+  }
+  async function gravity() {
+    for (let c = 0; c < N; c++) {
+      let w = N - 1;
+      for (let r = N - 1; r >= 0; r--) if (grid[r][c]) { const x = grid[r][c]; if (w !== r) { x.y = r - w; grid[w][c] = x; grid[r][c] = null; } w--; }
+      for (let r = w, k = 1; r >= 0; r--, k++) { const x = cellOf(TOKEN_IDS[rnd(TOKEN_IDS.length)]); x.y = -(w + 1) - k * 0.2; grid[r][c] = x; }
+    }
+    const start = grid.map((row) => row.map((x) => x.y));
+    await anim(260, (k) => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) grid[r][c].y = start[r][c] * (1 - ease(k)); });
+    for (const row of grid) for (const x of row) x.y = 0;
+  }
+  function anim(ms, f) {
+    return new Promise((res) => { const t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / ms); f(k); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  }
+
+  // ---------- ход игрока ----------
+  async function tryMove(a, b) {
+    if (busy || S.over) return;
+    const A = grid[a[0]][a[1]], B = grid[b[0]][b[1]];
+    if (A.ice || B.ice) { opt.onToast?.('ice'); return; }
+    busy = true; hint = null; idle = 0; sel = null;
+    await slide(a, b); swap(a, b);
+    const spA = SPECIAL[A.t], spB = SPECIAL[B.t];
+    if (spA || spB) {
+      // спецфигура + сосед: срабатывает сразу (кот берёт цвет соседа)
+      const set = new Map();
+      if (spA) trigger(b[0], b[1], set, B.t); if (spB) trigger(a[0], a[1], set, A.t);
+      expand(set); popCells(set, 0);
+      await anim(220, (k) => { for (const [r, c] of set.values()) if (grid[r][c].pop) grid[r][c].pop = k; });
+      for (const [r, c] of set.values()) grid[r][c] = null;
+      await gravity(); await resolve(null);
+    } else if (!runs().length) {
+      await slide(a, b); swap(a, b); busy = false; opt.onToast?.('nomatch'); return;
+    } else await resolve([a, b]);
+    S.moves++; S.toBoss--;
+    if (S.bossHp <= 0) return end('win');
+    if (S.toBoss <= 0) await bossTurn();
+    if (S.kaiHp <= 0) return end('lose');
+    if (!findMove()) { opt.onToast?.('shuffle'); fill(); }
+    busy = false; opt.onState?.(S);
+  }
+  async function slide(a, b) {
+    const A = grid[a[0]][a[1]], B = grid[b[0]][b[1]];
+    const dx = b[1] - a[1], dy = b[0] - a[0];
+    await anim(140, (k) => { A.sx = dx * ease(k); A.sy = dy * ease(k); B.sx = -dx * ease(k); B.sy = -dy * ease(k); });
+    A.sx = A.sy = B.sx = B.sy = 0;
+  }
+  async function bossTurn() {
+    S.toBoss = boss.every;
+    opt.onBoss?.('attack');
+    await anim(380, () => {});
+    let hit = boss.hit; const blocked = Math.min(S.shield, hit); S.shield -= blocked; hit -= blocked;
+    S.kaiHp = Math.max(0, S.kaiHp - hit); flash = 1;
+    fx.push({ txt: hit ? `-${hit} KAI` : '🛡 0', x: W / 2, y: W * 0.5, t: 0, col: hit ? '#FF2850' : '#00F0FF', big: true });
+    if (boss.trick === 'freeze') {
+      const free = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c].ice && !SPECIAL[grid[r][c].t]) free.push([r, c]);
+      for (let i = 0; i < 3 && free.length; i++) { const [r, c] = free.splice(rnd(free.length), 1)[0]; grid[r][c].ice = 1; }
+      opt.onBoss?.('freeze');
+    } else if (boss.trick === 'eat') {
+      const btc = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (grid[r][c].t === 'btc') btc.push([r, c]);
+      const eat = btc.sort(() => Math.random() - 0.5).slice(0, 3);
+      if (eat.length) {
+        await anim(240, (k) => { for (const [r, c] of eat) grid[r][c].pop = k; });
+        for (const [r, c] of eat) grid[r][c] = null; await gravity();
+        const h = eat.length * 8; S.bossHp = Math.min(S.bossMax, S.bossHp + h);
+        fx.push({ txt: `+${h}`, x: W / 2, y: 0, t: 0, col: '#3CFF8A' }); opt.onBoss?.('eat');
+        await resolve(null);
+      }
+    }
+    opt.onState?.(S);
+  }
+  function end(kind) { S.over = kind; busy = false; opt.onState?.(S); opt.onEnd?.(kind, S); }
+  async function superHit() {
+    if (busy || S.over || S.superP < 100) return;
+    busy = true; S.superP = 0; const dmg = 70; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 18;
+    fx.push({ txt: '⚡-' + dmg, x: W / 2, y: 0, t: 0, col: '#FF2BD6', big: true }); opt.onHit?.(dmg, 3);
+    await anim(500, () => {});
+    busy = false; opt.onState?.(S);
+    if (S.bossHp <= 0) end('win');
+  }
+
+  // ---------- ввод: тап-тап или свайп ----------
+  let down = null;
+  const at = (e) => { const b = canvas.getBoundingClientRect(); const c = Math.floor((e.clientX - b.left) / cell), r = Math.floor((e.clientY - b.top) / cell); return r >= 0 && r < N && c >= 0 && c < N ? [r, c] : null; };
+  canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); down = { p: at(e), x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!down?.p) return; const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (Math.hypot(dx, dy) > cell * 0.45) {
+      const [r, c] = down.p; const b = Math.abs(dx) > Math.abs(dy) ? [r, c + Math.sign(dx)] : [r + Math.sign(dy), c];
+      down = null; sel = null; if (b[0] >= 0 && b[0] < N && b[1] >= 0 && b[1] < N) tryMove([r, c], b);
+    }
+  });
+  canvas.addEventListener('pointerup', () => {
+    if (!down?.p) { down = null; return; } const p = down.p; down = null;
+    if (sel && Math.abs(sel[0] - p[0]) + Math.abs(sel[1] - p[1]) === 1) { const a = sel; sel = null; tryMove(a, p); }
+    else { sel = sel && sel[0] === p[0] && sel[1] === p[1] ? null : p; opt.onSelect?.(); }
+  });
+
+  // ---------- рисование ----------
+  let raf = 0, last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    idle += dt; if (!busy && !S.over && idle > 6 && !hint) hint = findMove();
+    shake *= 0.86; flash *= 0.9;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, W);
+    // подложка поля: сетка с неоновой кромкой
+    g.fillStyle = 'rgba(11,6,32,.78)'; g.fillRect(0, 0, W, W);
+    g.strokeStyle = 'rgba(0,240,255,.09)'; g.lineWidth = 1;
+    for (let i = 1; i < N; i++) { g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, W); g.moveTo(0, i * cell); g.lineTo(W, i * cell); g.stroke(); }
+    const ox = (Math.random() - 0.5) * shake * 0.5, oy = (Math.random() - 0.5) * shake * 0.5;
+    const ts = Math.round(cell * dpr);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const x = grid[r][c]; if (!x) continue;
+      let px = (c + x.sx) * cell + ox, py = (r + x.sy - x.y) * cell + oy;
+      if (py < -cell) continue;
+      let s = 1;
+      if (x.pop) s = 1 + x.pop * 0.35;
+      const isSel = sel && sel[0] === r && sel[1] === c;
+      const isHint = hint && hint.some(([a, b]) => a === r && b === c);
+      if (isSel) s *= 1.08;
+      if (isHint) s *= 1 + Math.sin(now / 160) * 0.05;
+      g.globalAlpha = x.pop ? 1 - x.pop : 1;
+      const img = x.t === 'bomb' ? tile('btc', ts, { bomb: true }) : tile(x.t, ts);
+      const d = cell * s; g.drawImage(img, px + (cell - d) / 2, py + (cell - d) / 2, d, d);
+      g.globalAlpha = 1;
+      if (x.ice) { g.fillStyle = 'rgba(170,230,255,.42)'; g.strokeStyle = '#cdf6ff'; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(px + 4, py + 4, cell - 8, cell - 8, 8) : g.rect(px + 4, py + 4, cell - 8, cell - 8); g.fill(); g.stroke();
+        g.beginPath(); g.moveTo(px + cell * 0.3, py + cell * 0.25); g.lineTo(px + cell * 0.5, py + cell * 0.5); g.lineTo(px + cell * 0.42, py + cell * 0.75); g.stroke(); }
+      if (isSel || isHint) { g.strokeStyle = isSel ? '#FFFFFF' : 'rgba(255,255,255,.6)'; g.lineWidth = 2.5; g.strokeRect(px + 2, py + 2, cell - 4, cell - 4); }
+    }
+    if (flash > 0.02) { g.fillStyle = `rgba(255,40,80,${flash * 0.35})`; g.fillRect(0, 0, W, W); }
+    // всплывающие числа
+    fx = fx.filter((f) => (f.t += dt) < 1.1);
+    for (const f of fx) {
+      g.globalAlpha = 1 - f.t / 1.1; g.font = `900 ${f.big ? 30 : 20}px Unbounded, system-ui`; g.textAlign = 'center';
+      const y = (f.y || W * 0.12) - f.t * 50;
+      g.lineWidth = 5; g.strokeStyle = '#0B0620'; g.strokeText(f.txt, f.x, y); g.fillStyle = f.col; g.fillText(f.txt, f.x, y); g.globalAlpha = 1;
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  resize(); fill();
+  // стартовое падение значков
+  busy = true; anim(1, () => {}).then(gravityIn).then(() => { busy = false; opt.onState?.(S); });
+  async function gravityIn() { const start = grid.map((row) => row.map((x) => x.y)); await anim(520, (k) => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) grid[r][c].y = start[r][c] * (1 - ease(k)); }); for (const row of grid) for (const x of row) x.y = 0; }
+  raf = requestAnimationFrame(frame);
+  addEventListener('resize', resize);
+  return {
+    S, superHit, resize,
+    stop() { cancelAnimationFrame(raf); removeEventListener('resize', resize); },
+    // для автопроверок: сделать подсказанный ход
+    async auto() { const m = findMove(); if (m) await tryMove(m[0], m[1]); return S; },
+  };
+}
