@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>BLOCK HUNTERS</title>
+<link rel="icon" href="data:,">
+<!-- адрес бэкенда (Cloudflare Worker). Пусто = тот же сайт (/api), как у локального dev-сервера -->
+<meta name="kai-api" content="">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="world"></div>
+<div id="loading"><div class="logo">BLOCK <b>HUNTERS</b></div><div class="bar"><i></i></div></div>
+
+<!-- меню -->
+<section id="menu" class="screen">
+  <div class="top">
+    <div class="kicker">// KAI · LEGENDARY BLOCK HUNTER</div>
+    <h1>BLOCK <b>HUNTERS</b></h1>
+    <p class="tag" data-t="tag"></p>
+  </div>
+  <div class="bottom">
+    <div class="stats" id="mestats"></div>
+    <button class="btn main" id="bPlay" data-t="play"></button>
+    <div class="row">
+      <button class="btn alt" id="bTop" data-t="top"></button>
+      <button class="btn alt" id="bInvite" data-t="invite"></button>
+    </div>
+    <p class="how" data-t="how"></p>
+  </div>
+</section>
+
+<!-- игра -->
+<section id="hud" class="screen hidden">
+  <div class="hudbar"><div class="chip" id="hScore">0</div><div class="chip time" id="hTime">60</div></div>
+  <div id="toast"></div>
+  <div id="arrows"></div>
+</section>
+
+<!-- итог -->
+<section id="over" class="screen hidden">
+  <div class="card">
+    <div class="kicker" data-t="result"></div>
+    <div class="big" id="oScore">0</div>
+    <div class="sub" id="oDetail"></div>
+    <div class="stats" id="oStats"></div>
+    <button class="btn main" id="bAgain" data-t="again"></button>
+    <div class="row">
+      <button class="btn alt" id="bTop2" data-t="top"></button>
+      <button class="btn alt" id="bInvite2" data-t="invite"></button>
+    </div>
+    <button class="btn ghost" id="bMenu" data-t="menu"></button>
+  </div>
+</section>
+
+<!-- лидеры -->
+<section id="top" class="sheet hidden">
+  <div class="card">
+    <div class="sheethead"><h2 data-t="topTitle"></h2><button class="x" data-close>✕</button></div>
+    <ol id="topList"></ol>
+    <div class="me" id="topMe"></div>
+  </div>
+</section>
+
+<!-- друг -->
+<section id="invite" class="sheet hidden">
+  <div class="card">
+    <div class="sheethead"><h2 data-t="inviteTitle"></h2><button class="x" data-close>✕</button></div>
+    <p data-t="inviteText"></p>
+    <div class="link" id="refLink"></div>
+    <button class="btn main" id="bShare" data-t="share"></button>
+    <button class="btn alt" id="bCopy" data-t="copy"></button>
+    <p class="sub" id="refCount"></p>
+  </div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
