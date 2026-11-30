@@ -6,6 +6,7 @@ import { STARS } from './stars.js';   // платежи Stars выключены
 import { BRAND } from './brand.js';
 import { createBattle } from './battle.js';
 import { icon, TOKEN_IDS, HERO_IDS } from './tokens.js';
+import { createBg } from './bg.js';
 
 const tg = window.Telegram?.WebApp;
 const Q = new URLSearchParams(location.search);
@@ -56,7 +57,8 @@ const T = {
     quizKick: '// вопрос перед боем · верно = щит 🛡 20', quizOk: '✅ Верно! KAI начинает бой со щитом 🛡 20', quizNo: (a) => `Не совсем: ${a}. В бой без щита.`, chest: '🎁 СУНДУК ГЛАВЫ', chestTxt: (b, s) => `+${b} ₿-бомбы на следующий бой · суперудар заряжен на ${s}%`,
     day: '⚔ Босс дня', dayWhy: { gas: (f) => `комиссии сети высокие (${f} sat/vB)`, bear: (p) => `рынок падает (${p}% за сутки)`, pump: (p) => `рынок растёт (+${p}% за сутки)`, rot: 'по расписанию дня' }, dayLeft: (n) => `боёв сегодня: ${n}`, dayNone: 'Бои на сегодня кончились — приходи завтра', dayWin: (p) => `+${p} ₿P за первую победу дня`,
     haz: { car: '💥 Машинка! KAI оглушён', burn: '🔥 Лава! −2', fud: '✕ FUD-блок! −3', warn: '⚠ Лава закипает — беги!' },
-    gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Билет в розыгрыш 10 USDT',
+    gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Забрать билет', gwMicro: 'бесплатно · 1 тап · розыгрыш 10 USDT каждую неделю',
+    heroTitle: 'Подпишись на KAI — забери подарок', heroSub: '1 тап · бесплатно · подписку проверит бот', heroBtn: 'Подписаться', heroCheck: 'Проверить подписку', heroDone: 'Подписка есть ✓ — глава 2 открыта', gift: ['+200 ₿P', '2 ₿-бомбы', 'глава 2'],
     legend: '⚡ ЛЕГЕНДАРНЫЙ БЛОК!', newBest: '🔥 Новый рекорд!',
     detail: (n, l) => `блоков ${n} · легендарных ${l}`, total: 'всего', best: 'рекорд', rounds: 'забегов',
   },
@@ -95,7 +97,8 @@ const T = {
     quizKick: '// question before the fight · right = 🛡 20 shield', quizOk: '✅ Correct! KAI starts with a 🛡 20 shield', quizNo: (a) => `Not quite: ${a}. No shield this time.`, chest: '🎁 CHAPTER CHEST', chestTxt: (b, s) => `+${b} ₿ bombs for the next fight · super charged to ${s}%`,
     day: '⚔ Boss of the day', dayWhy: { gas: (f) => `network fees are high (${f} sat/vB)`, bear: (p) => `market is down (${p}% in 24h)`, pump: (p) => `market is up (+${p}% in 24h)`, rot: 'by the daily rotation' }, dayLeft: (n) => `fights today: ${n}`, dayNone: 'No fights left today — come back tomorrow', dayWin: (p) => `+${p} ₿P for the first win of the day`,
     haz: { car: '💥 Car! KAI is stunned', burn: '🔥 Lava! −2', fud: '✕ FUD block! −3', warn: '⚠ Lava is boiling — run!' },
-    gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Free ticket · 10 USDT giveaway',
+    gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Claim free ticket', gwMicro: 'free · 1 tap · 10 USDT giveaway every week',
+    heroTitle: 'Follow KAI — get a gift', heroSub: '1 tap · free · the bot checks your follow', heroBtn: 'Follow', heroCheck: 'Check follow', heroDone: 'Following ✓ — chapter 2 unlocked', gift: ['+200 ₿P', '2 ₿ bombs', 'chapter 2'],
     legend: '⚡ LEGENDARY BLOCK!', newBest: '🔥 New best!',
     detail: (n, l) => `blocks ${n} · legendary ${l}`, total: 'total', best: 'best', rounds: 'runs',
   },
@@ -104,6 +107,8 @@ document.documentElement.lang = lang;
 document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = T[e.dataset.t]; });
 
 const $ = (id) => document.getElementById(id);
+const bg = createBg(document.getElementById('bgfx'), { isSlow: () => game.G.fps && game.G.fps < 45 });
+document.body.dataset.scr = 'menu'; bg.start();
 const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
 const haptic = (k) => { try { tg?.HapticFeedback?.[k === 'ok' ? 'notificationOccurred' : 'impactOccurred'](k === 'ok' ? 'success' : k); } catch {} };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -150,6 +155,7 @@ let screen = 'menu';
 const SCREENS = ['menu', 'map', 'hud', 'over', 'battle', 'bover'];
 function go(name) {
   closeSheets(); screen = name;
+  const fx = name === 'menu' || name === 'bover'; document.body.dataset.scr = name; fx ? bg.start() : bg.stop();
   SCREENS.forEach((s) => show(s, s === name));
   const cover = name === 'map' || name === 'battle' || name === 'bover';
   game.sleep(cover); $('world').style.visibility = cover ? 'hidden' : '';
@@ -389,14 +395,18 @@ const QUESTS = () => [
 function openQuests() { sheet('quests'); renderQuests(); }
 function renderQuests() {
   $('qNote').textContent = T.qNote;
-  $('qList').innerHTML = QUESTS().map((q) => {
+  const tgDone = !!me.q.tg, tgCheck = qWait.tg && Date.now() >= qWait.tg;
+  $('qHero').innerHTML = `<div class="qhero ${tgDone ? 'ok' : ''}"><div class="gifts">${T.gift.map((g) => `<span>${g}</span>`).join('')}</div><b>${tgDone ? T.heroDone : T.heroTitle}</b>`
+    + (tgDone ? '' : `<button class="btn main cta" data-q="tg">${tgCheck ? T.heroCheck : T.heroBtn} <em>+200 ₿P</em> ›</button><p class="micro">${T.heroSub}</p>`) + '</div>';
+  $('qHero').querySelectorAll('button[data-q]').forEach((b) => { b.onclick = () => questTap(b.dataset.q); });
+  $('qList').innerHTML = QUESTS().filter((q) => q.id !== 'tg').map((q) => {
     const [title, sub] = T.q[q.id];
     let btn = '';
     if (q.id === 'daily') { btn = q.d.can ? `<button class="btn mini main" data-q="daily">${T.take}</button>` : `<button class="btn mini done">${T.done}</button>`; return `<div class="quest"><div><b>${title}</b><span>${sub(q.d.day, q.d.pts)}</span></div>${btn}</div>`; }
     if (me.q[q.id]) btn = `<button class="btn mini done">${T.done}</button>`;
     else if (q.info) btn = `<button class="btn mini alt" data-q="${q.id}">${T.go}</button>`;
     else if (qWait[q.id]) { const s = Math.ceil((qWait[q.id] - Date.now()) / 1000); btn = s > 0 ? `<button class="btn mini alt" disabled>${T.wait(s)}</button>` : `<button class="btn mini main" data-q="${q.id}">${T.check}</button>`; }
-    else btn = `<button class="btn mini alt" data-q="${q.id}">${T.go}</button>`;
+    else btn = `<button class="btn mini alt" data-q="${q.id}">${T.go} ›</button>`;
     return `<div class="quest"><div><b>${title}</b><span>${sub}</span></div>${btn}</div>`;
   }).join('');
   $('qList').querySelectorAll('button[data-q]').forEach((b) => { b.onclick = () => questTap(b.dataset.q); });
@@ -489,6 +499,7 @@ function hud() {
   requestAnimationFrame(hud);
 }
 requestAnimationFrame(hud);
+window.__bg = bg;
 window.__game = game; window.__stars = STARS.enabled;
 window.__app = { openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go };
 void HERO_IDS; void ONLINE; void API; void initData;

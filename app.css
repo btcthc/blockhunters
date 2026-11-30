@@ -184,3 +184,19 @@ ol li .s{font-family:JBM,monospace;color:var(--sun);font-weight:700}
 .chestbox b{font:900 15px Unbounded;color:var(--sun);text-shadow:2px 2px 0 var(--deep)}
 .chestbox span{font-size:12px;color:#E4DBFF}
 @keyframes chest{0%{transform:scale(.3) rotate(-30deg)}40%{transform:scale(1.25) rotate(8deg)}60%{transform:rotate(-6deg)}100%{transform:none}}
+/* фон-шейдер (bg.js): поверх мира, под экранами; в меню — только верх и низ, центр с миром открыт */
+#bgfx{position:fixed;inset:0;width:100vw;height:100vh;display:none;pointer-events:none;mix-blend-mode:screen;image-rendering:auto;filter:blur(1px)}
+body[data-scr=menu] #bgfx{display:block;opacity:.7;-webkit-mask-image:linear-gradient(#000 0,#000 22%,transparent 40%,transparent 62%,#000 85%);mask-image:linear-gradient(#000 0,#000 22%,transparent 40%,transparent 62%,#000 85%)}
+body[data-scr=bover] #bgfx{display:block;opacity:1;mix-blend-mode:normal}
+#bover{background:transparent}
+/* CTA: награда на кнопке, блик, стрелка, подпись под кнопкой */
+.btn.cta{overflow:hidden;font-size:15px}
+.btn.cta em{font-style:normal;font-size:11px;background:var(--deep);color:var(--sun);border-radius:6px;padding:3px 6px;margin-left:4px;vertical-align:2px}
+.btn.cta::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,#ffffffaa,transparent);transform:skewX(-20deg);animation:shine 2.8s infinite}
+@keyframes shine{0%,55%{left:-40%}85%,100%{left:120%}}
+.micro{margin:-4px 0 2px;text-align:center;font-size:11px;color:var(--dim)}
+.qhero{display:flex;flex-direction:column;gap:8px;padding:14px;margin:4px 0 6px;border-radius:14px;border:2px solid var(--sun);background:linear-gradient(135deg,#3a1d0f55,#140A2E 60%);box-shadow:3px 3px 0 var(--mg)}
+.qhero b{font:900 16px/1.2 Unbounded,system-ui;color:#fff}
+.qhero.ok{border-color:var(--green);box-shadow:none}.qhero.ok b{color:var(--green);font-size:13px}
+.gifts{display:flex;gap:6px;flex-wrap:wrap}
+.gifts span{font:600 11px JBM,monospace;color:var(--deep);background:var(--sun);border-radius:6px;padding:4px 7px;border:2px solid var(--deep)}

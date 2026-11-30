@@ -14,6 +14,7 @@
 </head>
 <body>
 <div id="world"></div>
+<canvas id="bgfx"></canvas>
 <div id="loading"><div class="logo"><i class="cube"></i><span>BLOCK<br>HUNTERS</span></div><div class="bar"><i></i></div></div>
 
 <!-- всегда на экране: очки и кнопка назад -->
@@ -69,7 +70,8 @@
     <div class="big" id="oScore">0</div>
     <div class="sub" id="oDetail"></div>
     <div class="stats" id="oStats"></div>
-    <button class="btn gw" id="bGw"></button>
+    <button class="btn gw cta" id="bGw"></button>
+    <p class="micro" data-t="gwMicro"></p>
     <button class="btn main" id="bNext"></button>
     <div class="row">
       <button class="btn alt" id="bAgain" data-t="again"></button>
@@ -108,7 +110,8 @@
     <div class="sub" id="boDetail"></div>
     <div class="stats" id="boStats"></div>
     <div class="chestbox hidden" id="boChest"></div>
-    <button class="btn gw" id="boGw"></button>
+    <button class="btn gw cta" id="boGw"></button>
+    <p class="micro" data-t="gwMicro"></p>
     <button class="btn main" id="boMain"></button>
     <button class="btn alt" id="boShare" data-t="shareWin"></button>
     <button class="btn ghost" id="boMap" data-t="map"></button>
@@ -128,6 +131,7 @@
 <section id="quests" class="sheet hidden">
   <div class="card">
     <div class="sheethead"><h2 data-t="questsTitle"></h2><button class="x" data-close>✕</button></div>
+    <div id="qHero"></div>
     <div id="qList"></div>
     <p class="sub" id="qNote"></p>
   </div>
