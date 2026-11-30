@@ -31,6 +31,7 @@ const T = {
     myTitle: 'Мои лучшие раунды', rounds: 'раундов', soon: 'Общий топ охотников — скоро. Твой прогресс уже сохранён в Telegram.',
     inviteLocal: 'Отправь другу ссылку — посоревнуйтесь, кто поймает больше легендарных блоков.',
     shareLocal: 'Охочусь за легендарными блоками Bitcoin в BLOCK HUNTERS. Побьёшь мой рекорд?',
+    gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Билет в розыгрыш 10 USDT',
   },
   en: {
     tag: 'Every island is a Bitcoin block. Grab blocks, catch the legendary ones — ×10.',
@@ -46,6 +47,7 @@ const T = {
     myTitle: 'My best rounds', rounds: 'rounds', soon: 'Global hunters leaderboard is coming. Your progress is already saved in Telegram.',
     inviteLocal: 'Send a friend your link — see who catches more legendary blocks.',
     shareLocal: 'I hunt legendary Bitcoin blocks in BLOCK HUNTERS. Can you beat my best?',
+    gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Free ticket · 10 USDT giveaway',
   },
 }[lang];
 document.documentElement.lang = lang;
@@ -112,6 +114,7 @@ async function play() {
 async function finish() {
   const G = game.G; show('hud', false); show('over'); $('arrows').innerHTML = '';
   $('oScore').textContent = G.score; $('oDetail').textContent = T.detail(G.n, G.l); $('oStats').innerHTML = ''; haptic('ok');
+  $('bGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
   const prevBest = me?.best || 0;
   if (!ONLINE) {
     me = addRound(me || blank(), G); await saveLocal(me); renderMe($('oStats'));
@@ -145,6 +148,13 @@ function openInvite() {
   show('invite'); tg?.BackButton?.show(); $('refLink').textContent = refLink();
   if (!ONLINE) { $('invite').querySelector('p').textContent = T.inviteLocal; $('refCount').textContent = ''; } else $('refCount').textContent = T.refs(me?.refs || 0);
 }
+// 30.11 розыгрыш KAI (kai/tggrow.py): сыграл раунд → «Забрать билет» → бот получает /start gwplay и даёт билет
+function claimTicket() {
+  const url = `https://t.me/${BOT}?start=gwplay`;
+  haptic('ok');
+  if (tg?.openTelegramLink) { tg.openTelegramLink(url); setTimeout(() => { try { tg.close(); } catch {} }, 400); } else open(url, '_blank');
+}
+$('bGw').onclick = claimTicket;
 $('bPlay').onclick = play; $('bAgain').onclick = play; $('bMenu').onclick = toMenu;
 $('bTop').onclick = $('bTop2').onclick = openTop; $('bInvite').onclick = $('bInvite2').onclick = openInvite;
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = closeSheets; });

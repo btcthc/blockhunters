@@ -17,6 +17,7 @@ h1 b,.logo b{color:var(--mg);text-shadow:0 0 10px #ff2e9777}
 .btn.main{background:var(--cy);color:#00141a;box-shadow:0 0 24px #19e3ff55}
 .btn.alt{background:var(--panel);color:var(--cy);border:1px solid var(--cy)}
 .btn.ghost{background:transparent;color:var(--dim)}
+.btn.gw{background:var(--or);color:#1a1000;box-shadow:0 0 24px #ffb52a66;margin-bottom:10px}
 .btn:active{transform:scale(.98)}
 .row{display:flex;gap:10px}
 .how{margin:0;font-size:12px;color:var(--dim);text-align:center}
