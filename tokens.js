@@ -1,5 +1,6 @@
-// Значки поля боя — наша пиксель-воксельная отрисовка (не чужие логотипы): Bitcoin, TAP, Trac, Gator, Ordinal
-// и персонажи-архетипы Ordinals (мартышка, кот, кукла). Каждый пиксель — маленький куб с бликом, как воксели мира.
+// Шарики поля боя (01.12): настоящие логотипы (media/logos/<id>.webp — Bitcoin, DMT-NAT, TAP, Trac, Ordinals) в глянцевом
+// шарике с цветной кромкой (цвет — brand.js). Пока логотип не загрузился — запасной шарик с тикером.
+// Персонажи-архетипы Ordinals (мартышка, кот, кукла) — наша пиксель-воксельная отрисовка: каждый пиксель — куб с бликом.
 // Буквы в картах: c — цвет значка, l — светлее, d — темнее, w — белый, k — чернила, o — оранжевый ₿, m — маджента, y — жёлтый.
 import { BRAND } from './brand.js';
 
@@ -118,6 +119,40 @@ const PX = {
     '..oo.o.oo...',
   ],
 };
+const cache = new Map();
+// логотипы грузим сразу при старте (5 файлов по 2–7 КБ, с нашего же сайта)
+const LOGO = {};
+export const logosReady = Promise.all(BRAND.tokens.map((t) => new Promise((res) => {
+  const im = new Image(); im.decoding = 'async';
+  im.onload = () => { LOGO[t.id] = im; cache.clear(); res(); }; im.onerror = () => res();
+  im.src = `media/logos/${t.id}.webp`;
+})));
+const TICK = { btc: '₿', nat: 'NAT', tap: 'TAP', trac: 'T', ord: 'ORD' };
+// шарик-логотип: тёмная тень, цветная кромка со свечением, логотип в круге, глянцевый блик сверху
+function ball(g, tok, size, opt) {
+  const cx = size / 2, cy = size / 2 - size * 0.01, R = size * 0.43, col = tok.color;
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.ellipse(cx, size * 0.9, R * 0.8, R * 0.16, 0, 0, Math.PI * 2); g.fill();
+  g.shadowColor = col; g.shadowBlur = size * 0.14; g.fillStyle = col;
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+  const r = R * 0.84, im = LOGO[tok.id];
+  g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
+  if (im) g.drawImage(im, cx - r, cy - r, r * 2, r * 2);
+  else { g.fillStyle = '#140A2E'; g.fillRect(cx - r, cy - r, r * 2, r * 2); g.fillStyle = col; g.font = `900 ${Math.round(r * (TICK[tok.id].length > 2 ? 0.55 : 1))}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(TICK[tok.id], cx, cy + 1); }
+  // объём: тень снизу и блик сверху
+  const sh = g.createRadialGradient(cx - r * 0.3, cy - r * 0.4, r * 0.2, cx, cy, r * 1.05);
+  sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.75, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.45)');
+  g.fillStyle = sh; g.fillRect(cx - r, cy - r, r * 2, r * 2);
+  g.restore();
+  const hl = g.createLinearGradient(0, cy - R, 0, cy);
+  hl.addColorStop(0, 'rgba(255,255,255,.55)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hl; g.beginPath(); g.ellipse(cx - R * 0.12, cy - R * 0.52, R * 0.55, R * 0.3, -0.25, 0, Math.PI * 2); g.fill();
+  g.lineWidth = Math.max(1, size * 0.02); g.strokeStyle = 'rgba(11,6,32,.9)'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+  if (opt.bomb) {   // ₿-бомба из забега: пульсирующее кольцо маджента и искра
+    g.strokeStyle = '#FF2BD6'; g.lineWidth = size * 0.07; g.shadowColor = '#FF2BD6'; g.shadowBlur = size * 0.25;
+    g.beginPath(); g.arc(cx, cy, R * 1.02, 0, Math.PI * 2); g.stroke(); g.shadowBlur = 0;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + R * 0.7, cy - R * 0.7, size * 0.07, 0, Math.PI * 2); g.fill();
+  }
+}
 const HERO_COL = { ape: '#C07A3A', cat: '#FFB43C', puppet: '#E8D7FF' };
 
 function shade(hex, k) {
@@ -131,6 +166,7 @@ function draw(id, size, opt = {}) {
   const hero = !tok;
   const col = tok ? tok.color : HERO_COL[id] || '#ffffff';
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
+  if (tok) { ball(g, tok, size, opt); return c; }
   const r = size * 0.18, p = size * 0.05;
   // плитка: тёмная грань + верхний свет + кромка цвета
   const rr = (x, y, w, h, rad) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, rad) : g.rect(x, y, w, h); };
@@ -155,10 +191,9 @@ function draw(id, size, opt = {}) {
   }
   return c;
 }
-const cache = new Map();
 export function tile(id, size, opt = {}) {
   const k = id + '|' + size + '|' + (opt.bomb ? 1 : 0);
-  if (!cache.has(k)) cache.set(k, draw(id, size, opt));
+  if (!cache.has(k)) cache.set(k, draw(id, size, opt));   // загрузился логотип — кэш очищается (logosReady)
   return cache.get(k);
 }
 // значок картинкой (для DOM: коллекция, подсказки)

@@ -5,7 +5,8 @@ import { game } from './world.js';
 import { STARS } from './stars.js';   // платежи Stars выключены (STARS.enabled = false)
 import { BRAND } from './brand.js';
 import { createBattle } from './battle.js';
-import { icon, TOKEN_IDS, HERO_IDS } from './tokens.js';
+import { icon, TOKEN_IDS, HERO_IDS, logosReady } from './tokens.js';
+import { createStage } from './fighters.js';
 import { createBg } from './bg.js';
 
 const tg = window.Telegram?.WebApp;
@@ -53,7 +54,7 @@ const T = {
     inviteTitle: 'Позови друга', inviteText: 'Отправь другу ссылку — посоревнуйтесь, кто дальше пройдёт карту и победит босса.',
     share: 'Отправить другу', copy: 'Скопировать ссылку', copied: 'Скопировано ✓',
     shareText: 'Охочусь за легендарными блоками Bitcoin в BLOCK HUNTERS. Побьёшь мой рекорд?',
-    shareWinText: (b) => `Я победил босса «${b}» в BLOCK HUNTERS — значками Bitcoin, Trac, TAP и Gator. Твоя очередь:`,
+    shareWinText: (b) => `Я победил босса «${b}» в BLOCK HUNTERS — шариками Bitcoin, DMT-NAT, TAP и Trac. Твоя очередь:`,
     quizKick: '// вопрос перед боем · верно = щит 🛡 20', quizOk: '✅ Верно! KAI начинает бой со щитом 🛡 20', quizNo: (a) => `Не совсем: ${a}. В бой без щита.`, chest: '🎁 СУНДУК ГЛАВЫ', chestTxt: (b, s) => `+${b} ₿-бомбы на следующий бой · суперудар заряжен на ${s}%`,
     day: '⚔ Босс дня', dayWhy: { gas: (f) => `комиссии сети высокие (${f} sat/vB)`, bear: (p) => `рынок падает (${p}% за сутки)`, pump: (p) => `рынок растёт (+${p}% за сутки)`, rot: 'по расписанию дня' }, dayLeft: (n) => `боёв сегодня: ${n}`, dayNone: 'Бои на сегодня кончились — приходи завтра', dayWin: (p) => `+${p} ₿P за первую победу дня`,
     haz: { car: '💥 Машинка! KAI оглушён', burn: '🔥 Лава! −2', fud: '✕ FUD-блок! −3', warn: '⚠ Лава закипает — беги!' },
@@ -93,7 +94,7 @@ const T = {
     inviteTitle: 'Invite a friend', inviteText: 'Send a friend your link — see who gets further on the map and beats the boss.',
     share: 'Send to a friend', copy: 'Copy link', copied: 'Copied ✓',
     shareText: 'I hunt legendary Bitcoin blocks in BLOCK HUNTERS. Can you beat my best?',
-    shareWinText: (b) => `I beat the “${b}” boss in BLOCK HUNTERS with Bitcoin, Trac, TAP and Gator tokens. Your turn:`,
+    shareWinText: (b) => `I beat the “${b}” boss in BLOCK HUNTERS with Bitcoin, DMT-NAT, TAP and Trac. Your turn:`,
     quizKick: '// question before the fight · right = 🛡 20 shield', quizOk: '✅ Correct! KAI starts with a 🛡 20 shield', quizNo: (a) => `Not quite: ${a}. No shield this time.`, chest: '🎁 CHAPTER CHEST', chestTxt: (b, s) => `+${b} ₿ bombs for the next fight · super charged to ${s}%`,
     day: '⚔ Boss of the day', dayWhy: { gas: (f) => `network fees are high (${f} sat/vB)`, bear: (p) => `market is down (${p}% in 24h)`, pump: (p) => `market is up (+${p}% in 24h)`, rot: 'by the daily rotation' }, dayLeft: (n) => `fights today: ${n}`, dayNone: 'No fights left today — come back tomorrow', dayWin: (p) => `+${p} ₿P for the first win of the day`,
     haz: { car: '💥 Car! KAI is stunned', burn: '🔥 Lava! −2', fud: '✕ FUD block! −3', warn: '⚠ Lava is boiling — run!' },
@@ -167,7 +168,7 @@ function go(name) {
 }
 function back() {
   if (closeSheets()) return;
-  if (screen === 'battle') { battle?.stop(); battle = null; return openMap(); }
+  if (screen === 'battle') { battle?.stop(); battle = null; stage?.stop(); stage = null; return openMap(); }
   if (screen === 'over' || screen === 'bover') return openMap();
   if (screen === 'map') return go('menu');
 }
@@ -255,25 +256,33 @@ function finishHunt() {
 $('bToMap').onclick = () => openMap();
 
 // ---------- бой с боссом ----------
-let battle = null, fightCh = null;
+let battle = null, fightCh = null, stage = null;
+// 01.12: тряска всего экрана боя на сильных ударах
+function bigShake() { document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake'); }
 function startBattle(ch, pre = {}) {
   if (!pre.asked && !ch.test) return askQuiz((shield) => startBattle(ch, { asked: 1, shield }));
   fightCh = ch; go('battle');
   const b = BRAND.bosses[ch.boss];
   const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
-  $('bossImg').style.backgroundImage = `url(media/art/boss-${ch.boss}.webp)`;
   $('bName').textContent = L(b).toUpperCase(); $('bTip').textContent = L(b.tip);
-  $('bLegend').innerHTML = BRAND.tokens.map((t) => `<span><img src="${icon(t.id, 48)}" alt="">${L(t).split(' · ')[1]}</span>`).join('');
+  const legend = () => { $('bLegend').innerHTML = BRAND.tokens.map((t) => `<span><img src="${icon(t.id, 48)}" alt="">${L(t)}</span>`).join(''); };
+  legend(); logosReady.then(legend);
+  $('kHpT').style.width = $('bHpT').style.width = '100%';
   const cv = $('board');
-  battle?.stop();
+  battle?.stop(); stage?.stop();
+  stage = createStage($('stage'), { boss: ch.boss, bossImg: `media/art/boss-${ch.boss}.webp`, lang });
   battle = createBattle(cv, {
     boss: ch.boss, bombs, shield: pre.shield || 0, superStart: me.superNext ? BRAND.chest.superStart : 0,
     onState: renderBattle,
-    onHit: (d, cascade) => { const im = $('bossImg'); im.classList.remove('hit'); void im.offsetWidth; im.classList.add('hit'); haptic(cascade ? 'heavy' : 'light'); },
-    onBoss: (k) => { if (k === 'attack') { document.body.classList.add('quake'); setTimeout(() => document.body.classList.remove('quake'), 400); haptic('heavy'); } else toastMsg(T.toast[k]); },
+    onStrike: (info) => { stage?.strike(info); if (info.cascade >= 2 || info.special) bigShake(); renderBattle(battle?.S || null); },
+    onHit: (d, cascade) => { haptic(cascade ? 'heavy' : 'light'); },
+    onSuper: (d) => { stage?.superMove(d); bigShake(); },
+    onAssist: (d) => stage?.assist(d),
+    onBossHit: (hit, blocked) => { stage?.bossHit(hit, blocked); if (hit) bigShake(); },
+    onBoss: (k) => { if (k === 'attack') { stage?.bossAttack(); haptic('heavy'); } else { stage?.bossTrick(k); toastMsg(T.toast[k]); } },
     onToast: (k) => toastMsg(T.toast[k]),
     onMake: (id) => { const h = BRAND.heroes.find((x) => x.id === id); if (h) toastMsg(T.toast.made(L(h))); haptic('medium'); },
-    onEnd: endBattle,
+    onEnd: (kind, S) => { stage?.end(kind); endBattle(kind, S); },
   });
   // ₿-бомбы из забегов потрачены
   me.charge = Math.max(0, me.charge - Math.max(0, bombs - me.bombs) * BRAND.charge.per); me.bombs = Math.max(0, me.bombs - bombs); save();
@@ -283,9 +292,12 @@ function startBattle(ch, pre = {}) {
   $('bFriend').onclick = () => { if (battle?.S.assisted) return; battle?.assist(20 + 5 * Math.min(fr, 6)); $('bFriend').classList.add('used'); toastMsg(lang === 'ru' ? '👥 Друг пришёл на помощь!' : '👥 Your friend jumps in!'); haptic('heavy'); };
 }
 function renderBattle(S) {
+  if (!S || !fightCh) return;
   const b = BRAND.bosses[fightCh.boss];
-  $('bHp').style.width = (100 * S.bossHp / S.bossMax) + '%'; $('bHpN').textContent = `${S.bossHp} / ${S.bossMax}`;
-  $('kHp').style.width = (100 * S.kaiHp / S.kaiMax) + '%'; $('kHpN').textContent = `${S.kaiHp}`;
+  const bp = (100 * S.bossHp / S.bossMax) + '%', kp = (100 * S.kaiHp / S.kaiMax) + '%';
+  $('bHp').style.width = $('bHpT').style.width = bp; $('bHpN').textContent = `${S.bossHp} / ${S.bossMax}`;
+  $('kHp').style.width = $('kHpT').style.width = kp; $('kHpN').textContent = `${S.kaiHp}`;
+  if (S.bossHp > 0 && S.bossHp <= S.bossMax * 0.25) stage?.lowHp();
   $('kSh').textContent = '🛡 ' + S.shield; $('kSup').style.width = S.superP + '%';
   $('bSuper').classList.toggle('ready', S.superP >= 100);
   $('bTurn').textContent = T.bossTurn(S.toBoss); $('bTurn').classList.toggle('warn', S.toBoss <= 1);
@@ -298,7 +310,7 @@ function endBattle(kind, S) {
   for (const [t, n] of Object.entries(S.made)) me.coll[t] = (me.coll[t] || 0) + n;
   const st = fightCh.daily ? {} : chState(fightCh.id); const b = BRAND.bosses[fightCh.boss];
   setTimeout(() => {
-    battle?.stop(); battle = null; go('bover');
+    battle?.stop(); battle = null; stage?.stop(); stage = null; go('bover');
     const win = kind === 'win';
     $('boKick').textContent = win ? T.winKick : T.loseKick; $('boTitle').textContent = win ? T.win : T.lose;
     $('boTitle').classList.toggle('lose', !win);
@@ -322,7 +334,7 @@ function endBattle(kind, S) {
     show('boShare', win); $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
     $('boShare').onclick = () => shareLink(T.shareWinText(L(b)));
     save();
-  }, kind === 'win' ? 700 : 400);
+  }, kind === 'win' ? 2900 : 2600);   // 01.12: сначала добивание и K.O. на сцене
 }
 $('boMap').onclick = () => openMap();
 

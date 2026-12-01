@@ -1,5 +1,6 @@
 // Бой с боссом «значки» (три в ряд, 7×7) — шаг 3 концепта, 30.11.
-// Значки движухи (brand.js → tokens): ₿ урон ×2, TAP щит, Trac лечит, Gator укус ×1,5, Ordinal копит суперудар.
+// Шарики-логотипы (brand.js → tokens): ₿ урон ×2, DMT-NAT пинок ×1,5, TAP щит, Trac лечит, Ordinals копит суперудар.
+// 01.12: каждый сбор сообщает сцене файтинга (fighters.js) через opt.onStrike — герой бьёт, каскады идут комбо.
 // 4 в ряд → Мартышка-майнер (чистит ряд), 5 → Сат-кот (чистит цвет), угол L/T → Глитч-кукла (взрыв 3×3).
 // ₿-бомбы — заряды из забегов (каждые 5 блоков). Босс ходит раз в N ходов и включает свою фишку.
 import { BRAND } from './brand.js';
@@ -88,13 +89,15 @@ export function createBattle(canvas, opt) {
   // ---------- удары ----------
   function popCells(set, cascade) {
     // set: Map key→[r,c]; считаем силу по значкам
-    let dmg = 0, heal = 0, sh = 0, sup = 0;
-    const mult = 1 + cascade * 0.5;
+    let dmg = 0, heal = 0, sh = 0, sup = 0, special = null;
+    const mult = 1 + cascade * 0.5, tokens = {}, cols = [];
+    const SP_RANK = { cat: 4, puppet: 3, ape: 2, bomb: 1 };
     for (const [r, c] of set.values()) {
       const x = grid[r][c]; if (!x || x.pop) continue;
       x.pop = 0.001;
       const t = x.t; S.popped[t] = (S.popped[t] || 0) + 1;
-      if (t === 'btc' || t === 'bomb') dmg += 6; else if (t === 'gator') dmg += 4.5; else dmg += 3;
+      if (SPECIAL[t]) { if (!special || SP_RANK[t] > SP_RANK[special]) special = t; } else { tokens[t] = (tokens[t] || 0) + 1; cols.push([c, t]); }
+      if (t === 'btc' || t === 'bomb') dmg += 6; else if (t === 'nat') dmg += 4.5; else dmg += 3;
       if (t === 'tap') sh += 3; if (t === 'trac') heal += 3; if (t === 'ord') sup += 7;
       // лёд рядом трескается
       for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const y = grid[r + dr]?.[c + dc]; if (y?.ice) y.ice = 0; }
@@ -103,9 +106,9 @@ export function createBattle(canvas, opt) {
     if (boss.trick === 'twin' && S.bossHp > S.bossMax * 0.51) dmg = Math.round(dmg * 0.5);   // 51%: пока у близнецов больше половины — урон вдвое меньше
     S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg;
     S.kaiHp = Math.min(S.kaiMax, S.kaiHp + heal); S.shield = Math.min(40, S.shield + sh); S.superP = Math.min(100, S.superP + sup);
-    if (dmg) { shake = Math.min(14, 4 + dmg / 6); opt.onHit?.(dmg, cascade); fx.push({ txt: '-' + dmg, x: W / 2, y: 0, t: 0, col: cascade ? '#FF2BD6' : '#FF9A1F', big: cascade > 0 }); }
-    if (heal) fx.push({ txt: '+' + heal + ' HP', x: W * 0.2, y: W * 0.95, t: 0, col: '#3CFF8A' });
-    if (sh) fx.push({ txt: '+' + sh + ' 🛡', x: W * 0.8, y: W * 0.95, t: 0, col: '#00F0FF' });
+    opt.onStrike?.({ dmg, heal, sh, sup, cascade, tokens, special, cols });
+    if (dmg) { shake = Math.min(14, 4 + dmg / 6); opt.onHit?.(dmg, cascade); }
+    // 01.12: числа урона, щита и лечения теперь на сцене файтинга (fighters.js), не на поле
   }
   // действие спецфигуры: добавляет клетки в set
   function trigger(r, c, set, partnerColor) {
@@ -202,9 +205,9 @@ export function createBattle(canvas, opt) {
     await anim(380, () => {});
     S.turns = (S.turns || 0) + 1;
     let hit = boss.trick === 'pump' ? (S.turns % 2 ? 6 : boss.hit + 12) : boss.hit;   // памп-н-дамп: слабый / сильный удар по очереди
+    if (S.rage) hit = Math.round(hit * S.rage);   // 30.11: «опасный бой» эфира (stream.js) — босс в ярости; в игре S.rage нет
     const blocked = Math.min(S.shield, hit); S.shield -= blocked; hit -= blocked;
-    S.kaiHp = Math.max(0, S.kaiHp - hit); flash = 1;
-    fx.push({ txt: hit ? `-${hit} KAI` : '🛡 0', x: W / 2, y: W * 0.5, t: 0, col: hit ? '#FF2850' : '#00F0FF', big: true });
+    S.kaiHp = Math.max(0, S.kaiHp - hit); flash = 1; opt.onBossHit?.(hit, blocked);
     if (boss.trick === 'freeze') {
       const free = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c].ice && !SPECIAL[grid[r][c].t]) free.push([r, c]);
       for (let i = 0; i < 3 && free.length; i++) { const [r, c] = free.splice(rnd(free.length), 1)[0]; grid[r][c].ice = 1; }
@@ -247,17 +250,17 @@ export function createBattle(canvas, opt) {
   // друг-помощник: его KAI выходит раз за бой и бьёт (шаг 6)
   async function assist(dmg) {
     if (busy || S.over || S.assisted) return;
-    busy = true; S.assisted = 1; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 14;
-    fx.push({ txt: '👥-' + dmg, x: W / 2, y: 0, t: 0, col: '#00F0FF', big: true }); opt.onHit?.(dmg, 2);
+    busy = true; S.assisted = 1; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 14; opt.onAssist?.(dmg);
+    opt.onHit?.(dmg, 2);
     await anim(450, () => {});
     busy = false; opt.onState?.(S);
     if (S.bossHp <= 0) end('win');
   }
   async function superHit() {
     if (busy || S.over || S.superP < 100) return;
-    busy = true; S.superP = 0; const dmg = 70; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 18;
-    fx.push({ txt: '⚡-' + dmg, x: W / 2, y: 0, t: 0, col: '#FF2BD6', big: true }); opt.onHit?.(dmg, 3);
-    await anim(500, () => {});
+    busy = true; S.superP = 0; const dmg = 70; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 18; opt.onSuper?.(dmg);
+    opt.onHit?.(dmg, 3);
+    await anim(900, () => {});   // 01.12: суперудар на сцене — серия из 4 ударов
     busy = false; opt.onState?.(S);
     if (S.bossHp <= 0) end('win');
   }

@@ -11,11 +11,11 @@ const BRIDGE = Q.get('bridge') || 'http://localhost:8788';
 const VOTE_S = +(Q.get('vote') || 8);
 const ru = (document.documentElement.lang || 'ru') === 'ru';
 const TX = ru ? {
-  play: 'ИГРАЙ В TELEGRAM', bot: '@blockhuntersgame_bot', cmds: 'КОМАНДЫ ЧАТА', c1: '!ход 1 · 2 · 3 — выбрать ход в бою', c2: '!помощь — дать KAI щит', c3: 'помощникам +10 очков эфира за победу',
+  play: 'ИГРАЙ САМ', bot: 'BLOCK HUNTERS AI', tgl: 'Telegram KAI: t.me/kai_chain_ru', score: 'СЧЁТ ЭФИРА', pts: 'очки KAI', wins: 'боссы: победы', losses: 'поражения', round: 'раунд', cmds: 'КОМАНДЫ ЧАТА', c1: '!ход 1 · 2 · 3 — выбрать ход в бою', c2: '!помощь — дать KAI щит', c3: 'помощникам +10 очков эфира за победу',
   vote: 'ЧАТ ВЫБИРАЕТ ХОД', votes: 'голосов', left: 'с', kai: 'KAI выбирает сам', helpers: 'ПОМОЩНИКИ БОЯ', none: 'пока никого — пиши !помощь', top: 'ТОП НЕДЕЛИ ЭФИРА',
   chat: (t, k) => `чат: Twitch ${t} · Kick ${k}`,
 } : {
-  play: 'PLAY IN TELEGRAM', bot: '@blockhuntersgame_bot', cmds: 'CHAT COMMANDS', c1: '!move 1 · 2 · 3 — pick the fight move', c2: '!help — give KAI a shield', c3: 'helpers get +10 stream points per win',
+  play: 'PLAY IT YOURSELF', bot: 'BLOCK HUNTERS AI', tgl: 'Telegram KAI: t.me/kai_blockchain', score: 'STREAM SCORE', pts: 'KAI points', wins: 'bosses beaten', losses: 'lost', round: 'round', cmds: 'CHAT COMMANDS', c1: '!move 1 · 2 · 3 — pick the fight move', c2: '!help — give KAI a shield', c3: 'helpers get +10 stream points per win',
   vote: 'CHAT PICKS THE MOVE', votes: 'votes', left: 's', kai: 'KAI picks', helpers: 'FIGHT HELPERS', none: 'nobody yet — type !help', top: 'STREAM TOP OF THE WEEK',
   chat: (t, k) => `chat: Twitch ${t} · Kick ${k}`,
 };
@@ -23,10 +23,10 @@ const TX = ru ? {
 export function startStream(app, game) {
   document.body.classList.add('stream');
   const L = document.createElement('aside'); L.className = 'spanel left';
-  L.innerHTML = `<div class="sticker">${TX.play}</div><img class="qr" src="media/qr-play.png" alt=""><b class="bot">${TX.bot}</b>
+  L.innerHTML = `<div class="sticker">${TX.play}</div><img class="qr" src="media/qr-play.png" alt=""><b class="bot">${TX.bot}</b><p class="tgl">${TX.tgl}</p>
     <div class="sh">${TX.cmds}</div><p>${TX.c1}</p><p>${TX.c2}</p><p class="dim">${TX.c3}</p><p class="dim" id="sChat"></p>`;
   const R = document.createElement('aside'); R.className = 'spanel right';
-  R.innerHTML = `<div class="sh">${TX.vote}</div><div id="sVote" class="vote"></div><div class="sh">${TX.helpers}</div><div id="sHelp" class="helpers"></div><div class="sh">${TX.top}</div><ol id="sTop"></ol>`;
+  R.innerHTML = `<div class="sh">${TX.score}</div><div id="sScore" class="sscore"></div><div class="sh">${TX.vote}</div><div id="sVote" class="vote"></div><div class="sh">${TX.helpers}</div><div id="sHelp" class="helpers"></div><div class="sh">${TX.top}</div><ol id="sTop"></ol>`;
   document.body.append(L, R);
   const $ = (id) => document.getElementById(id);
 
@@ -63,7 +63,13 @@ export function startStream(app, game) {
     try { const r = await fetch('../live/top.json?' + Date.now()); if (!r.ok) throw 0; const d = await r.json(); $('sTop').innerHTML = (d.top10 || []).slice(0, 5).map((p) => `<li><span>${p.name}</span><b>${p.pts}</b></li>`).join('') || `<li class="dim">—</li>`; }
     catch { $('sTop').innerHTML = `<li class="dim">—</li>`; }
   }
-  renderVote(); renderHelp(); renderTop(); setInterval(renderTop, 60000);
+  // 30.11 (задача 133): счёт эфира — очки KAI за раунды и бои с боссами с начала эфира
+  const SC = { pts: 0, w: 0, l: 0, round: 0, last: '' };
+  function renderScore() {
+    $('sScore').innerHTML = `<div><b>${SC.pts}</b><span>${TX.pts}</span></div><div><b>${SC.w}</b><span>${TX.wins}</span></div>`
+      + `<div><b>${SC.l}</b><span>${TX.losses}</span></div><p class="dim">${TX.round} ${SC.round}${SC.last ? ' · ' + SC.last : ''}</p>`;
+  }
+  renderVote(); renderHelp(); renderTop(); renderScore(); setInterval(renderTop, 60000);
 
   // ---------- автопилот ----------
   async function hunt(ch, k, goal) {
@@ -80,13 +86,28 @@ export function startStream(app, game) {
       }
       await sleep(550 + Math.random() * 500);
     }
-    await sleep(4500);   // экран итога
+    SC.pts += game.G.score | 0; SC.round++; SC.last = `+${game.G.score | 0}`; renderScore();
+    await sleep(2500 + Math.random() * 3500);   // экран итога; «человек» медлит по-разному
   }
+  // 30.11: моменты для шортов и X (мост пишет data/stream/bh/events.jsonl)
+  const ev = (e) => { try { fetch(BRIDGE + '/event', { method: 'POST', body: JSON.stringify(e) }).catch(() => {}); } catch {} };
+  // 30.11 (задача: «без риска нет эмоций»): ≈1 бой из 4 — «опасный»: KAI входит в бой раненым после острова и
+  // играет нервно (чаще слабый ход). Итог честный — проигрыш или победа на последних HP. На экране — «KAI в опасности,
+  // чат, помогите: !help»; тот же баннер в любом бою, когда HP KAI падает ниже 40.
+  const DANGER_TX = ru ? '⚠ KAI В ОПАСНОСТИ — ЧАТ, ПОМОГИТЕ: !помощь' : '⚠ KAI IN DANGER — CHAT, HELP: type !help';
+  const banner = document.createElement('div'); banner.className = 'sdanger'; banner.textContent = DANGER_TX;
+  document.body.append(banner);
   async function fight(chIdx) {
+    const boss = app.chapters[chIdx]?.boss || '', chap = app.chapters[chIdx]?.id || 0; let chatMoves = 0;
+    const danger = Q.get('danger') === '1' || (Q.get('danger') !== '0' && Math.random() < 0.25);
     helpers = new Map(); renderHelp();
     app.streamFight(chIdx); await sleep(1800);
+    if (danger && window.__battle) { const S = window.__battle.S; S.kaiHp = 50 + ((Math.random() * 16) | 0); S.rage = 1.85 + Math.random() * 0.35; }
+    let low = 100;
     for (;;) {
       const b = window.__battle; if (!b || b.S.over) break;
+      low = Math.min(low, b.S.kaiHp);
+      banner.classList.toggle('on', danger || b.S.kaiHp < 40);
       while (b.busy) await sleep(150);
       if (b.S.over) break;
       if (b.S.superP >= 100) { await b.superHit(); continue; }
@@ -95,7 +116,8 @@ export function startStream(app, game) {
       for (let s = VOTE_S; s > 0; s--) { renderVote(s); await sleep(1000); }
       const cnt = [0, 0, 0, 0]; for (const n of ballot.votes.values()) cnt[n]++;
       const best = Math.max(cnt[1], cnt[2], cnt[3]);
-      const pick = best ? opts.find((o) => cnt[o.n] === best) : opts.slice().sort((a, x) => x.v - a.v)[Math.random() < 0.7 ? 0 : opts.length - 1];
+      const pick = best ? opts.find((o) => cnt[o.n] === best) : opts.slice().sort((a, x) => x.v - a.v)[Math.random() < (danger ? 0.45 : 0.7) ? 0 : opts.length - 1];
+      if (best) { chatMoves++; ev({ type: 'chat_move', boss, ch: chap, votes: ballot.votes.size, move: pick.n, voters: [...ballot.votes.keys()].slice(0, 5).map((k) => k.split(':')[1]) }); }
       ballot = null; renderVote();
       await b.play(pick.m); await sleep(500);
     }
@@ -103,6 +125,12 @@ export function startStream(app, game) {
     if (helpers.size && window.__battle?.S.over === 'win') {
       try { await fetch(BRIDGE + '/score', { method: 'POST', body: JSON.stringify([...helpers.values()].map((h) => ({ name: h.name, platform: h.platform, pts: 10, why: 'boss-help' }))) }); } catch {}
     }
+    const res = window.__battle?.S.over; banner.classList.remove('on');
+    const hp = window.__battle?.S.kaiHp ?? 0;
+    // камбэк: победа на последних HP (≤30) — для шортов цепляет сильнее обычной победы
+    if (res) ev({ type: res === 'win' ? (hp <= 30 ? 'boss_comeback' : 'boss_win') : 'boss_lose', boss, ch: chap, kai_hp: hp, low_hp: low, danger, helpers: [...helpers.values()].map((h) => h.name).slice(0, 5), chat_moves: chatMoves, moves: window.__battle?.S.moves, pts: SC.pts + (res === 'win' ? 100 : 0) });
+    if (res === 'win') { SC.w++; SC.pts += 100; SC.last = '★ boss +100'; } else if (res) { SC.l++; SC.last = '✕ boss'; }
+    renderScore();
     void win; await sleep(6000);
   }
   (async () => {

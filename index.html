@@ -9,8 +9,9 @@
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preload" href="fonts/unbounded-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=6">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="stylesheet" href="app.css?v=7">
+<!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=7","./brand.js":"./brand.js?v=7","./tokens.js":"./tokens.js?v=7","./fighters.js":"./fighters.js?v=7","./stream.js":"./stream.js?v=7"}}</script>
 </head>
 <body>
 <div id="world"></div>
@@ -82,19 +83,18 @@
 
 <!-- бой с боссом -->
 <section id="battle" class="screen hidden">
-  <div class="arena">
-    <div class="bossimg" id="bossImg"></div>
-    <div class="bossinfo">
-      <div class="bname" id="bName"></div>
-      <div class="hp boss"><i id="bHp"></i><span id="bHpN"></span></div>
-      <div class="btip" id="bTip"></div>
+  <!-- 01.12: сцена файтинга (fighters.js): KAI слева, босс справа, полоски здоровья как в файтинге -->
+  <div class="arena" id="arena">
+    <canvas id="stage"></canvas>
+    <div class="fhud">
+      <div class="fbar kai"><b class="who">KAI</b><div class="hp kai"><u id="kHpT"></u><i id="kHp"></i><span id="kHpN"></span></div></div>
+      <div class="turn" id="bTurn"></div>
+      <div class="fbar boss"><b class="bname" id="bName"></b><div class="hp boss"><u id="bHpT"></u><i id="bHp"></i><span id="bHpN"></span></div></div>
     </div>
-    <div class="turn" id="bTurn"></div>
   </div>
   <div class="kaibar">
-    <div class="who">KAI</div>
-    <div class="hp kai"><i id="kHp"></i><span id="kHpN"></span></div>
     <div class="shield" id="kSh">🛡 0</div>
+    <div class="btip" id="bTip"></div>
     <button class="superb friend hidden" id="bFriend">👥</button>
     <button class="superb" id="bSuper"><i id="kSup"></i><span data-t="super"></span></button>
   </div>
@@ -167,6 +167,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

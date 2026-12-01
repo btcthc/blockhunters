@@ -1,6 +1,6 @@
 // BLOCK HUNTERS — всё брендовое в одном месте (шаг 5 концепта, 30.11).
 // Поменять название, героя, каналы, боссов, значки или тексты — правка только этого файла.
-// Значки (tokens) и персонажи — наша отрисовка в стиле игры (tokens.js), не чужие логотипы.
+// Шарики (tokens) — логотипы проектов (media/logos), персонажи и бойцы — наша отрисовка (tokens.js, fighters.js).
 export const BRAND = {
   name: 'BLOCK HUNTERS',
   points: { ru: 'очки', en: 'points', icon: '₿P' },
@@ -20,13 +20,14 @@ export const BRAND = {
   // открытый ключ проверки заданий ботом (kai/gamequest.py): код ?qv=… подписан закрытым ключом на ПК
   questKey: {"kty": "EC", "crv": "P-256", "x": "2CBZsqzKbbbzzzf-J0NFixq-TJ7oEU_VwjiSJ_xb5U4", "y": "2bUC28_59z96ho6vnuNrtdby7wtQkxq6OjsnLKCRu8A"},
 
-  // Значки движухи на поле боя: цвет, сила, подпись. Рисунки — tokens.js (ключ = id).
+  // Шарики поля боя (01.12): настоящие логотипы проектов, как на биржах — media/logos/<id>.webp (ИСТОЧНИКИ.md там же).
+  // color — кромка и свечение шарика, move — каким ударом бьёт герой (fighters.js), power — сила в бою (battle.js).
   tokens: [
-    { id: 'btc',   color: '#FF9A1F', power: 'dmg2',   ru: 'Bitcoin · урон ×2',          en: 'Bitcoin · damage ×2' },
-    { id: 'tap',   color: '#00F0FF', power: 'shield', ru: 'TAP · щит',                  en: 'TAP · shield' },
-    { id: 'trac',  color: '#3CFF8A', power: 'heal',   ru: 'Trac · нода лечит KAI',      en: 'Trac · node heals KAI' },
-    { id: 'gator', color: '#D9FF3A', power: 'bite',   ru: 'Gator · укус, урон ×1,5',    en: 'Gator · bite, damage ×1.5' },
-    { id: 'ord',   color: '#FF2BD6', power: 'super',  ru: 'Ordinal · копит суперудар',  en: 'Ordinal · charges super' },
+    { id: 'btc',  color: '#F7931A', power: 'dmg2',   move: 'punch', ru: 'Bitcoin · урон ×2',            en: 'Bitcoin · damage ×2' },
+    { id: 'nat',  color: '#3CFF8A', power: 'bite',   move: 'kick',  ru: 'DMT-NAT · пинок, урон ×1,5',   en: 'DMT-NAT · kick, damage ×1.5' },
+    { id: 'tap',  color: '#00F0FF', power: 'shield', move: 'block', ru: 'TAP · щит',                    en: 'TAP · shield' },
+    { id: 'trac', color: '#FF2850', power: 'heal',   move: 'heal',  ru: 'Trac · нода лечит KAI',        en: 'Trac · node heals KAI' },
+    { id: 'ord',  color: '#B16CFF', power: 'super',  move: 'charge', ru: 'Ordinals · копит суперудар',  en: 'Ordinals · charges super' },
   ],
   // Персонажи Ordinals — редкие фигуры поля (наши архетипы, без чужих коллекций).
   heroes: [

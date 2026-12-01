@@ -114,22 +114,27 @@ button{font:inherit;color:inherit}
 
 /* ---- бой ---- */
 #battle{background:radial-gradient(120% 60% at 50% 10%,#2a0f5e 0,#07090D 70%);justify-content:flex-start;gap:8px;padding-left:12px;padding-right:12px}
-.arena{position:relative;height:clamp(170px,30vh,260px);border-radius:16px;overflow:hidden;border:2px solid var(--vi);box-shadow:4px 4px 0 var(--deep)}
-.bossimg{position:absolute;inset:0;background:#120a2a center 35%/cover no-repeat}
-.bossimg.hit{animation:hit .35s}
-@keyframes hit{20%{transform:translateX(-8px);filter:brightness(2) saturate(2) hue-rotate(-20deg)}50%{transform:translateX(7px)}}
-.bossinfo{position:absolute;left:0;right:0;bottom:0;padding:24px 10px 8px;background:linear-gradient(transparent,#07090Df2 45%)}
+/* 01.12: сцена файтинга — холст fighters.js, сверху полоски здоровья как в файтинге (KAI слева, босс справа) */
+.arena{position:relative;flex:none;height:clamp(150px,calc(100vh - 100vw - 190px),250px);border-radius:16px;overflow:hidden;border:2px solid var(--vi);box-shadow:4px 4px 0 var(--deep);background:#1a0b45}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fhud{position:absolute;left:6px;right:6px;top:6px;display:flex;align-items:flex-start;gap:6px;pointer-events:none}
+.fbar{flex:1;min-width:0}
+.fbar.boss{text-align:right}
+.fbar .who,.fbar .bname{display:block;font:900 12px/1.1 Unbounded;color:#fff;text-shadow:2px 2px 0 var(--mg),0 0 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbar .who{color:var(--cy)}
 .bname{font:900 16px Unbounded;color:#fff;text-shadow:2px 2px 0 var(--mg)}
-.btip{font-size:11px;color:#D6CCF5;margin-top:3px}
-.turn{position:absolute;right:8px;top:8px;font:900 11px Unbounded;background:var(--deep);color:var(--sun);padding:6px 8px;border-radius:8px;border:2px solid var(--sun);text-transform:uppercase}
+.btip{flex:1;min-width:0;font-size:10.5px;line-height:1.2;color:#D6CCF5}
+.turn{flex:none;font:900 10px Unbounded;background:var(--deep);color:var(--sun);padding:5px 6px;border-radius:8px;border:2px solid var(--sun);text-transform:uppercase;margin-top:2px}
 .turn.warn{color:var(--deep);background:var(--live);border-color:var(--deep);animation:pulse .4s infinite alternate}
 .hp{position:relative;height:16px;border-radius:6px;background:var(--deep);border:2px solid var(--deep);overflow:hidden;margin-top:4px}
-.hp i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--mg),#ff6be6);transition:width .3s}
+.hp i,.hp u{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--mg),#ff6be6);transition:width .3s}
+.hp u{background:#fff;transition:width .9s .35s ease-out}
+.fbar .hp{height:15px;border-color:#fff;box-shadow:2px 2px 0 var(--deep)}
+.hp.boss i,.hp.boss u{left:auto;right:0}
+.hp.boss i{background:linear-gradient(270deg,var(--live),#ff7a3c)}
 .hp.kai i{background:linear-gradient(90deg,#1fd17a,var(--green))}
 .hp span{position:relative;display:block;text-align:center;font:600 11px/12px JBM,monospace;color:#fff;text-shadow:1px 1px 0 #000}
 .kaibar{display:flex;align-items:center;gap:8px}
-.kaibar .who{font:900 13px Unbounded;color:var(--cy)}
-.kaibar .hp{flex:1;margin:0}
 .shield{font:600 13px JBM,monospace;color:var(--cy);min-width:44px}
 .superb{position:relative;overflow:hidden;width:74px;height:32px;border-radius:9px;border:2px solid var(--mg);background:var(--deep);padding:0;font:900 11px Unbounded;color:#8e6fbf}
 .superb i{position:absolute;inset:0 auto 0 0;background:#ff2bd655;transition:width .3s}
@@ -140,6 +145,7 @@ button{font:inherit;color:inherit}
 .legend span{display:inline-flex;align-items:center;gap:3px}
 .legend img{width:18px;height:18px}
 body.quake .screen{animation:hit .4s}
+@keyframes hit{20%{transform:translateX(-8px);filter:brightness(2) saturate(2) hue-rotate(-20deg)}50%{transform:translateX(7px)}}
 
 /* ---- листы ---- */
 .sheet{position:fixed;inset:0;z-index:7;background:rgba(7,9,13,.7);display:flex;align-items:flex-end;padding:16px 12px calc(12px + var(--safe-b))}
@@ -205,8 +211,12 @@ body.stream{font-size:18px}
 body.stream .screen,body.stream #bar,body.stream .sheet{left:calc(50% - 300px);right:auto;width:600px}
 body.stream #bar{padding-top:16px}
 body.stream #toast{font-size:20px}
+/* 01.12: в бою подсказки внизу, чтобы не закрывать полоски здоровья */
+body[data-scr=battle] #toast{top:auto;bottom:calc(14px + var(--safe-b))}
 body.stream #board{max-width:560px;align-self:center}
 body.stream .arena{height:300px}
+body.shake #battle{animation:fshake .3s}
+@keyframes fshake{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-3px,2px)}80%{transform:translate(2px,-1px)}}
 .spanel{position:fixed;top:40px;bottom:40px;width:calc(50% - 360px);max-width:520px;z-index:5;display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:22px;background:rgba(20,10,46,.88);border:3px solid var(--vi);box-shadow:6px 6px 0 var(--deep)}
 .spanel.left{left:40px;align-items:center;text-align:center}.spanel.right{right:40px}
 .spanel .qr{width:min(100%,300px);border-radius:14px;border:6px solid var(--cy);box-shadow:5px 5px 0 var(--mg)}
@@ -219,3 +229,16 @@ body.stream .arena{height:300px}
 .vote .vrow b{position:relative;margin-left:auto;font:600 24px JBM,monospace}
 .helpers{display:flex;flex-wrap:wrap;gap:8px}.helpers span{font:600 16px JBM,monospace;background:var(--deep);border:2px solid var(--cy);border-radius:8px;padding:4px 10px;color:var(--cy)}
 #sTop{font-size:18px}#sTop li{display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid #2c1d5c}#sTop b{color:var(--sun);font-family:JBM,monospace}
+/* эфир: счёт и ссылка на Telegram KAI (задача 133) */
+.spanel .tgl{font:600 17px JBM,monospace;color:var(--cy)}
+.spanel.left .bot{font-size:22px;word-break:break-all}
+.sscore{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sscore div{background:var(--deep);border:2px solid #3a2a6e;border-radius:12px;padding:8px;text-align:center}
+.sscore b{display:block;font:900 30px Unbounded;color:var(--sun)}.sscore span{font-size:13px;color:var(--dim)}
+.sscore p{grid-column:1/-1}
+/* эфир: баннер «KAI в опасности» над боем (30.11) */
+.sdanger{position:fixed;left:50%;top:86px;transform:translateX(-50%);z-index:9;display:none;padding:12px 22px;border-radius:14px;
+  font:900 22px Unbounded;color:#fff;background:#ff2850;border:3px solid var(--deep);box-shadow:5px 5px 0 var(--deep);white-space:nowrap;
+  animation:sdpulse 1s ease-in-out infinite}
+.sdanger.on{display:block}
+@keyframes sdpulse{50%{transform:translateX(-50%) scale(1.06)}}
