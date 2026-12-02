@@ -9,7 +9,7 @@
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preload" href="fonts/unbounded-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=7">
+<link rel="stylesheet" href="app.css?v=8">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=7","./brand.js":"./brand.js?v=7","./tokens.js":"./tokens.js?v=7","./fighters.js":"./fighters.js?v=7","./stream.js":"./stream.js?v=7"}}</script>
 </head>
@@ -34,6 +34,7 @@
   </div>
   <div class="bottom">
     <button class="btn main" id="bPlay" data-t="play"></button>
+    <button class="subcta hidden" id="bSub"></button>
     <button class="btn alt day" id="bDay" data-t="day"></button>
     <div class="grid2">
       <button class="btn alt" id="bQuests"><span data-t="quests"></span><i class="dot hidden" id="qDot"></i></button>
@@ -110,6 +111,7 @@
     <div class="sub" id="boDetail"></div>
     <div class="stats" id="boStats"></div>
     <div class="chestbox hidden" id="boChest"></div>
+    <div class="subbox hidden" id="boSub"></div>
     <button class="btn gw cta" id="boGw"></button>
     <p class="micro" data-t="gwMicro"></p>
     <button class="btn main" id="boMain"></button>
@@ -167,6 +169,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

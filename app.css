@@ -242,3 +242,10 @@ body.shake #battle{animation:fshake .3s}
   animation:sdpulse 1s ease-in-out infinite}
 .sdanger.on{display:block}
 @keyframes sdpulse{50%{transform:translateX(-50%) scale(1.06)}}
+
+/* 02.12 подписка на Telegram KAI: плашка в меню и зов после победы над боссом */
+.subcta{display:block;width:100%;padding:9px 12px;border-radius:12px;border:2px dashed var(--sun);background:#140A2Ecc;color:#fff;font:800 12px/1.3 Unbounded,system-ui;text-align:center;cursor:pointer;animation:pop .5s}
+.subcta:active{transform:translateY(1px)}
+.subbox{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:10px 12px;border-radius:12px;border:2px solid var(--cy);background:#00F0FF14;text-align:left}
+.subbox span{flex:1;font-size:12px;line-height:1.35;color:#E4DBFF}
+.subbox .subbtns{display:flex;gap:8px}.subbox .subbtns .btn{flex:1}

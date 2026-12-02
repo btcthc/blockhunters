@@ -59,6 +59,7 @@ const T = {
     day: '⚔ Босс дня', dayWhy: { gas: (f) => `комиссии сети высокие (${f} sat/vB)`, bear: (p) => `рынок падает (${p}% за сутки)`, pump: (p) => `рынок растёт (+${p}% за сутки)`, rot: 'по расписанию дня' }, dayLeft: (n) => `боёв сегодня: ${n}`, dayNone: 'Бои на сегодня кончились — приходи завтра', dayWin: (p) => `+${p} ₿P за первую победу дня`,
     haz: { car: '💥 Машинка! KAI оглушён', burn: '🔥 Лава! −2', fud: '✕ FUD-блок! −3', warn: '⚠ Лава закипает — беги!' },
     gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Забрать билет', gwMicro: 'бесплатно · 1 тап · розыгрыш 10 USDT каждую неделю',
+    subMenu: (c) => c ? '✅ Проверить подписку — забрать подарок' : '🎁 Подпишись на Telegram KAI: +200 ₿P · 2 ₿-бомбы · глава 2', subWin: 'Завтра новый Босс дня, а каждую неделю — розыгрыш 10 USDT. Подпишись, чтобы не пропустить: +200 ₿P за Telegram KAI', subWinOk: 'Завтра новый Босс дня — анонс в канале игры @kai_games', subBtn: 'Подписаться ›', subBtnOk: 'Босс дня ›',
     heroTitle: 'Подпишись на KAI — забери подарок', heroSub: '1 тап · бесплатно · подписку проверит бот', heroBtn: 'Подписаться', heroCheck: 'Проверить подписку', heroDone: 'Подписка есть ✓ — глава 2 открыта', gift: ['+200 ₿P', '2 ₿-бомбы', 'глава 2'],
     legend: '⚡ ЛЕГЕНДАРНЫЙ БЛОК!', newBest: '🔥 Новый рекорд!',
     detail: (n, l) => `блоков ${n} · легендарных ${l}`, total: 'всего', best: 'рекорд', rounds: 'забегов',
@@ -99,6 +100,7 @@ const T = {
     day: '⚔ Boss of the day', dayWhy: { gas: (f) => `network fees are high (${f} sat/vB)`, bear: (p) => `market is down (${p}% in 24h)`, pump: (p) => `market is up (+${p}% in 24h)`, rot: 'by the daily rotation' }, dayLeft: (n) => `fights today: ${n}`, dayNone: 'No fights left today — come back tomorrow', dayWin: (p) => `+${p} ₿P for the first win of the day`,
     haz: { car: '💥 Car! KAI is stunned', burn: '🔥 Lava! −2', fud: '✕ FUD block! −3', warn: '⚠ Lava is boiling — run!' },
     gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Claim free ticket', gwMicro: 'free · 1 tap · 10 USDT giveaway every week',
+    subMenu: (c) => c ? '✅ Check your follow — claim the gift' : '🎁 Follow KAI on Telegram: +200 ₿P · 2 ₿ bombs · chapter 2', subWin: 'New Boss of the day tomorrow, 10 USDT giveaway every week. Follow so you don’t miss it: +200 ₿P for KAI on Telegram', subWinOk: 'New Boss of the day tomorrow — announced in @kai_games', subBtn: 'Follow KAI ›', subBtnOk: 'Boss of the day ›',
     heroTitle: 'Follow KAI — get a gift', heroSub: '1 tap · free · the bot checks your follow', heroBtn: 'Follow', heroCheck: 'Check follow', heroDone: 'Following ✓ — chapter 2 unlocked', gift: ['+200 ₿P', '2 ₿ bombs', 'chapter 2'],
     legend: '⚡ LEGENDARY BLOCK!', newBest: '🔥 New best!',
     detail: (n, l) => `blocks ${n} · legendary ${l}`, total: 'total', best: 'best', rounds: 'runs',
@@ -163,7 +165,7 @@ function go(name) {
   const canBack = name !== 'menu' && name !== 'hud';
   show('bBack', canBack); canBack ? tg?.BackButton?.show() : tg?.BackButton?.hide();
   $('barR').innerHTML = '';
-  if (name === 'menu') { game.toMenu(); }
+  if (name === 'menu') { game.toMenu(); renderSub(); }
   renderPts();
 }
 function back() {
@@ -320,7 +322,7 @@ function endBattle(kind, S) {
       if (fightCh.daily) {
         const d = (me.day ||= { date: today(), fights: 0, won: 0 }); const firstWin = !d.won; d.won = 1; if (firstWin) award(BRAND.daily.win, 'daily-boss');
         $('boMain').textContent = T.fight; $('boMain').onclick = () => openDay(); $('boDetail').textContent += firstWin ? ' · ' + T.dayWin(BRAND.daily.win) : '';
-        show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); haptic('ok'); save(); return;
+        show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); renderBossSub(true); haptic('ok'); save(); return;
       }
       const first = !st.boss; st.boss = 1;
       award(first ? BRAND.reward.boss + BRAND.reward.chapter : BRAND.reward.bossRepeat, 'boss');
@@ -331,6 +333,7 @@ function endBattle(kind, S) {
       haptic('ok');
     } else { $('boMain').textContent = T.fight; $('boMain').onclick = () => fightCh.daily ? openDay() : startBattle(fightCh); }
     if (!win || fightCh.daily) show('boChest', false);
+    renderBossSub(win);
     show('boShare', win); $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
     $('boShare').onclick = () => shareLink(T.shareWinText(L(b)));
     save();
@@ -404,6 +407,24 @@ const QUESTS = () => [
   { id: 'home', home: true, pts: 50 },
   { id: 'friend', info: true },
 ];
+// 02.12 связка игра → канал: бонус за подписку на Telegram KAI виден на первом экране, после победы над боссом — зов в канал
+function renderSub() {
+  const b = $('bSub'); const done = !!me.q.tg; show('bSub', !done); if (done) return;
+  b.textContent = T.subMenu(qWait.tg && Date.now() >= qWait.tg);
+  b.onclick = () => { openQuests(); questTap('tg'); };
+}
+function renderBossSub(win) {
+  const box = $('boSub'); show('boSub', !!win); if (!win) return;
+  const done = !!me.q.tg;
+  box.innerHTML = `<span>${done ? T.subWinOk : T.subWin}</span><div class="subbtns">`
+    + (done ? '' : `<button class="btn mini main" data-s="tg">${T.subBtn}</button>`)
+    + `<button class="btn mini ${done ? 'main' : 'alt'}" data-s="day">${T.subBtnOk}</button></div>`;
+  box.querySelectorAll('button[data-s]').forEach((b) => { b.onclick = () => {
+    haptic('light');
+    if (b.dataset.s === 'tg') { go('menu'); openQuests(); return questTap('tg'); }   // бонус и проверка — тем же заданием
+    const url = 'https://t.me/kai_games'; if (tg?.openTelegramLink) tg.openTelegramLink(url); else open(url, '_blank');
+  }; });
+}
 function openQuests() { sheet('quests'); renderQuests(); }
 function renderQuests() {
   $('qNote').textContent = T.qNote;
@@ -423,7 +444,7 @@ function renderQuests() {
   }).join('');
   $('qList').querySelectorAll('button[data-q]').forEach((b) => { b.onclick = () => questTap(b.dataset.q); });
 }
-setInterval(() => { if (!$('quests').classList.contains('hidden')) renderQuests(); renderPts(); }, 1000);
+setInterval(() => { if (!$('quests').classList.contains('hidden')) renderQuests(); renderPts(); if (screen === 'menu') renderSub(); }, 1000);
 function questTap(id) {
   const q = QUESTS().find((x) => x.id === id); haptic('light');
   if (id === 'daily') { const d = dailyInfo(); if (!d.can) return; me.daily = { last: today(), streak: d.streak }; award(d.pts, 'daily'); return renderQuests(); }
