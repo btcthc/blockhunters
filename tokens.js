@@ -129,8 +129,10 @@ export const logosReady = Promise.all(BRAND.tokens.map((t) => new Promise((res) 
 })));
 const TICK = { btc: '₿', nat: 'NAT', tap: 'TAP', trac: 'T', ord: 'ORD' };
 // шарик-логотип: тёмная тень, цветная кромка со свечением, логотип в круге, глянцевый блик сверху
+const COMIC = !!BRAND.art;   // 03.12 шаг 2: значки в стиле комикса — толстый контур, жёсткая тень, без неонового свечения
 function ball(g, tok, size, opt) {
   const cx = size / 2, cy = size / 2 - size * 0.01, R = size * 0.43, col = tok.color;
+  if (COMIC) return comicBall(g, tok, size, opt, cx, cy - size * 0.015, R * 0.97, col);
   g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.ellipse(cx, size * 0.9, R * 0.8, R * 0.16, 0, 0, Math.PI * 2); g.fill();
   g.shadowColor = col; g.shadowBlur = size * 0.14; g.fillStyle = col;
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
@@ -153,6 +155,27 @@ function ball(g, tok, size, opt) {
     g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + R * 0.7, cy - R * 0.7, size * 0.07, 0, Math.PI * 2); g.fill();
   }
 }
+function comicBall(g, tok, size, opt, cx, cy, R, col) {
+  const k = size * 0.055;   // толщина контура
+  g.fillStyle = '#0B0620'; g.beginPath(); g.arc(cx + size * 0.035, cy + size * 0.045, R, 0, Math.PI * 2); g.fill();   // жёсткая тень-«печать»
+  g.fillStyle = col; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+  const r = R * 0.8, im = LOGO[tok.id];
+  g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
+  if (im) g.drawImage(im, cx - r, cy - r, r * 2, r * 2);
+  else { g.fillStyle = '#140A2E'; g.fillRect(cx - r, cy - r, r * 2, r * 2); g.fillStyle = col; g.font = `900 ${Math.round(r * (TICK[tok.id].length > 2 ? 0.55 : 1))}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(TICK[tok.id], cx, cy + 1); }
+  g.fillStyle = 'rgba(11,6,32,.28)'; g.beginPath(); g.arc(cx + r * 0.25, cy + r * 0.3, r, 0, Math.PI * 2); g.arc(cx, cy, r * 1.2, 0, Math.PI * 2, true); g.fill('evenodd');   // теневая сторона
+  g.restore();
+  g.lineWidth = k * 0.6; g.strokeStyle = '#0B0620'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = k; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+  // комиксовый блик: белая «капля» и точка
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(cx - R * 0.42, cy - R * 0.5, R * 0.2, R * 0.1, -0.7, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(cx - R * 0.66, cy - R * 0.2, R * 0.06, 0, Math.PI * 2); g.fill();
+  if (opt.bomb) {
+    g.strokeStyle = '#0B0620'; g.lineWidth = k * 2.2; g.beginPath(); g.arc(cx, cy, R * 1.0, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#FF2BD6'; g.lineWidth = k * 1.1; g.stroke();
+    g.fillStyle = '#FFD34D'; g.strokeStyle = '#0B0620'; g.lineWidth = k * 0.6; g.beginPath(); g.arc(cx + R * 0.72, cy - R * 0.72, size * 0.08, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+}
 const HERO_COL = { ape: '#C07A3A', cat: '#FFB43C', puppet: '#E8D7FF' };
 
 function shade(hex, k) {
@@ -173,8 +196,9 @@ function draw(id, size, opt = {}) {
   g.fillStyle = '#0B0620'; rr(p, p + size * 0.04, size - 2 * p, size - 2 * p, r); g.fill();
   const grd = g.createLinearGradient(0, p, 0, size - p); grd.addColorStop(0, hero ? '#3a1f6e' : '#1c1240'); grd.addColorStop(1, '#120a2a');
   g.fillStyle = grd; rr(p, p, size - 2 * p, size - 2 * p - size * 0.04, r); g.fill();
-  g.lineWidth = Math.max(1.5, size * 0.035); g.strokeStyle = hero ? '#FFD34D' : col; g.shadowColor = hero ? '#FFD34D' : col; g.shadowBlur = size * 0.12;
+  g.lineWidth = Math.max(1.5, size * (COMIC ? 0.05 : 0.035)); g.strokeStyle = hero ? '#FFD34D' : col; g.shadowColor = hero ? '#FFD34D' : col; g.shadowBlur = COMIC ? 0 : size * 0.12;
   rr(p, p, size - 2 * p, size - 2 * p - size * 0.04, r); g.stroke(); g.shadowBlur = 0;
+  if (COMIC) { g.lineWidth = size * 0.03; g.strokeStyle = '#0B0620'; rr(p * 0.6, p * 0.6, size - 1.2 * p, size - 1.2 * p - size * 0.03, r * 1.1); g.stroke(); }
   // рисунок
   const map = PX[id]; const n = 12, cell = (size * 0.68) / n, ox = (size - cell * n) / 2, oy = (size - cell * n) / 2 - size * 0.02;
   const pal = { c: col, l: shade(col, 0.45), d: shade(col, -0.45), w: '#FFFFFF', k: '#0B0620', o: '#FF9A1F', m: '#FF2BD6', y: '#9CFF3C' };

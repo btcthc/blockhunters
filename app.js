@@ -192,16 +192,17 @@ const chState = (id) => (me.ch[id] ||= { s: [0, 0, 0, 0, 0, 0, 0], boss: 0 });
 // 03.12: рисованная карта-город — точки (ринги и башня босса) в долях КАРТИНКИ (BRAND.art.mapNodes), на экран — с учётом cover
 const NODES_OLD = [[84, 84], [49, 78], [33, 67], [66, 65], [49, 54], [14, 50], [43, 40], [49, 21]];   // воксельная карта 30.11 (в % экрана)
 if (BRAND.art) document.body.classList.add('toon');   // 03.12: рисованный стиль (карта, бой, меню)
-function mapNodes() {
+function mapNodes(chId = 1) {
   const A = BRAND.art; if (!A?.mapNodes) return NODES_OLD;
+  const pts = A.mapNodesCh?.[chId] || A.mapNodes;   // у каждой главы своя карта — свои точки (03.12 шаг 2)
   const el = $('map'), W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight;
   const k = Math.max(W / A.mapSize[0], H / A.mapSize[1]), dw = A.mapSize[0] * k, dh = A.mapSize[1] * k;
   const ox = (W - dw) / 2, oy = (H - dh) * (A.mapY ?? 0.5);
-  return A.mapNodes.map(([x, y]) => [Math.max(9, Math.min(91, (ox + x * dw) / W * 100)), (oy + y * dh) / H * 100]);
+  return pts.map(([x, y]) => [Math.max(9, Math.min(91, (ox + x * dw) / W * 100)), (oy + y * dh) / H * 100]);
 }
 function openMap(i = chIdx) {
   chIdx = i; go('map');
-  const NODES = mapNodes();
+  const NODES = mapNodes(BRAND.chapters[chIdx].id);
   const ch = BRAND.chapters[chIdx], st = chState(ch.id);
   $('chName').textContent = `${lang === 'ru' ? 'ГЛАВА' : 'CHAPTER'} ${ch.id} · ${L(ch).toUpperCase()}`;
   $('mapBg').style.backgroundImage = `url(media/art/map-ch${ch.id}.webp), url(media/art/map-ch1.webp)`;

@@ -1,9 +1,12 @@
 // BLOCK HUNTERS — мини-приложение Telegram. Мир взят из game/xworld/scene.js (стиль xworld 25.11), сверху — игра «охота за блоками».
 // Лёгкий: изометрическая камера, инстансинг, без теней; свой bloom на 1/4 разрешения. Качество само снижается, если телефон не тянет.
 import * as THREE from 'three';
+import { BRAND } from './brand.js';
 
 const Q = new URLSearchParams(location.search);
-const BLOOM = Q.get('bloom') !== '0';
+// 03.12 шаг 2: рисованный режим (BRAND.art): плоская заливка в 3 тона, чёрный контур по глубине, фон — нарисованный город. ?toon=0 — старый неон
+const TOON = !!BRAND.art && Q.get('toon') !== '0';
+const BLOOM = !TOON && Q.get('bloom') !== '0';
 let QUAL = +(Q.get('q') || 1);
 const CY = 0x19e3ff, MG = 0xff2e97, OR = 0xff8a1a;
 
@@ -25,14 +28,21 @@ function tex(w, h, draw, nearest = true) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 function noise(g, w, h, base, spread) {
+  if (TOON) spread *= 0.18;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = base + (Math.random() - 0.5) * spread; g.fillStyle = `rgb(${v * 0.9 | 0},${v * 0.95 | 0},${v * 1.15 | 0})`; g.fillRect(x, y, 1, 1); }
 }
 const stone = tex(16, 16, (g) => noise(g, 16, 16, 62, 30));
 const soil = tex(16, 16, (g) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = 34 + Math.random() * 22; g.fillStyle = `rgb(${v * 1.25 | 0},${v * 0.95 | 0},${v * 0.8 | 0})`; g.fillRect(x, y, 1, 1); } });
 const grass = tex(16, 16, (g) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = 30 + Math.random() * 26; g.fillStyle = `rgb(${v * 0.6 | 0},${v * 1.6 | 0},${v * 0.65 | 0})`; g.fillRect(x, y, 1, 1); } });
 // ₿: тёмный камень + горящий оранжевый знак (эмиссив)
-const btcE = tex(32, 32, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#ff9a2a'; g.font = 'bold 24px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('₿', 16, 17); g.fillStyle = '#ffd27a'; g.fillText('₿', 15.5, 16.5); }, false);
-const codeE = tex(64, 64, (g) => {
+const btcE = TOON   // рисованный режим: ₿ крупнее, с тёмной обводкой, без пикселей
+  ? tex(64, 64, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64); g.font = '900 46px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 7; g.strokeStyle = '#3a1800'; g.strokeText('₿', 32, 34); g.fillStyle = '#ffb02e'; g.fillText('₿', 32, 34); g.fillStyle = '#ffe08a'; g.fillText('₿', 31, 32); }, false)
+  : tex(32, 32, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#ff9a2a'; g.font = 'bold 24px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('₿', 16, 17); g.fillStyle = '#ffd27a'; g.fillText('₿', 15.5, 16.5); }, false);
+const codeE = TOON ? tex(128, 128, (g) => {   // рисованный: крупный ₿ с обводкой и «строки кода» полосками
+  g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.font = '900 70px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 9; g.strokeStyle = '#3a1800'; g.strokeText('₿', 46, 64); g.fillStyle = '#ffb02e'; g.fillText('₿', 46, 64);
+  g.fillStyle = '#ffcf6a'; for (let y = 22; y < 110; y += 11) { g.fillRect(88, y, 8 + Math.random() * 24, 5); }
+}, false) : tex(64, 64, (g) => {
   g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#ff9a2a'; g.font = 'bold 34px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('₿', 22, 30);
   g.fillStyle = 'rgba(255,190,120,.7)'; for (let y = 10; y < 58; y += 5) g.fillRect(42, y, 4 + Math.random() * 14, 2);
 }, false);
@@ -50,13 +60,23 @@ const M = {
   white: new THREE.MeshBasicMaterial({ color: 0xffffff }),
 };
 
+// рисованный режим: стены небоскрёбов с жёлтыми окнами (как на карте главы), оранжевый бортик крыши
+const TM = TOON ? (() => {
+  const wt = tex(32, 64, (g) => { g.fillStyle = '#22344a'; g.fillRect(0, 0, 32, 64); g.fillStyle = '#1a2a3e'; g.fillRect(0, 0, 32, 2);
+    for (let y = 4; y < 64; y += 8) for (let x = 3; x < 32; x += 8) { const r = Math.random(); g.fillStyle = r < 0.45 ? '#ffc93d' : r < 0.6 ? '#ffe27a' : '#2c4560'; g.fillRect(x, y, 4, 5); } });
+  wt.repeat.set(0.5, 0.5);
+  return { wall: new THREE.MeshLambertMaterial({ map: wt, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 0.35 }),
+           rim: new THREE.MeshBasicMaterial({ color: 0xff9a1f }) };
+})() : null;
 // ---------- остров: каменная плита, верх по типу, неоновая кайма (циан сверху, маджента снизу) ----------
 const islands = [];
 const rimGeo = new THREE.BoxGeometry(1, 1, 1);
 function island(x, y, z, w, d, top = 'stone', h = 3.6) {
   const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
   const tops = { stone: M.stone, soil: M.soil, grass: M.grass, asphalt: M.asphalt };
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [M.stone, M.stone, tops[top], M.stone, M.stone, M.stone]);
+  if (TOON) h = 16 + ((x * 7 + z * 3) % 5 + 5) % 5;   // остров = крыша небоскрёба: высокий корпус с окнами, как на карте
+  const side = TOON ? TM.wall : M.stone;
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, tops[top], side, side, side]);
   const uv = slab.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 4, uv.getY(i) * (i >= 8 && i < 12 ? d : h) / 4);
   slab.position.y = -h / 2; g.add(slab);
   const rim = (yy, m, t) => {
@@ -64,7 +84,7 @@ function island(x, y, z, w, d, top = 'stone', h = 3.6) {
       const r = new THREE.Mesh(rimGeo, m); r.scale.set(sx, t, sz); r.position.set(px, yy, pz); g.add(r);
     }
   };
-  rim(-0.15, M.cy, 0.14); rim(-h + 0.25, M.mg, 0.16);
+  if (TOON) rim(-0.12, TM.rim, 0.24); else { rim(-0.15, M.cy, 0.14); rim(-h + 0.25, M.mg, 0.16); }
   g.userData.size = [w, d]; islands.push(g); return g;
 }
 
@@ -204,7 +224,7 @@ field.add(coins);
 
 // ---------- дешёвый bloom: яркое → 1/4 разрешения → размытие по X и Y → сложение ----------
 const W = () => Math.floor(innerWidth * PR), H = () => Math.floor(innerHeight * PR);
-const rtMain = new THREE.WebGLRenderTarget(W(), H());
+const rtMain = new THREE.WebGLRenderTarget(W(), H(), TOON ? { depthTexture: new THREE.DepthTexture(W(), H()) } : {});
 const rtA = new THREE.WebGLRenderTarget(W() >> 2, H() >> 2), rtB = new THREE.WebGLRenderTarget(W() >> 2, H() >> 2);
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); const qs = new THREE.Scene(); qs.add(quad); const qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -214,8 +234,35 @@ const blurM = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { va
   fragmentShader: 'uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227; c += (texture2D(t, vUv + d*1.38).rgb + texture2D(t, vUv - d*1.38).rgb) * 0.316; c += (texture2D(t, vUv + d*3.23).rgb + texture2D(t, vUv - d*3.23).rgb) * 0.07; gl_FragColor = vec4(c, 1.0); }' });
 const finalM = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, b: { value: null }, k: { value: BLOOM ? 0.9 : 0 } }, vertexShader: vs,
   fragmentShader: 'uniform sampler2D t; uniform sampler2D b; uniform float k; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * k; c = c / (1.0 + c * 0.12); float v = smoothstep(1.15, 0.35, length(vUv - 0.5) * 1.4); gl_FragColor = vec4(c * mix(0.55, 1.0, v), 1.0);\n#include <colorspace_fragment>\n}' });
+// рисованный проход: контур по второй производной глубины (рёбра и силуэты), лёгкая постеризация, фон-город по «cover»
+const bgT = TOON ? new THREE.TextureLoader().load('media/art/map-ch1.webp') : null; if (bgT) bgT.colorSpace = THREE.SRGBColorSpace;
+const toonM = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, dep: { value: null }, bg: { value: bgT }, px: { value: new THREE.Vector2() }, asp: { value: 1 }, bgA: { value: 768 / 1344 }, dz: { value: 1e-4 } }, vertexShader: vs,
+  fragmentShader: `uniform sampler2D t; uniform sampler2D dep; uniform sampler2D bg; uniform vec2 px; uniform float asp; uniform float bgA; uniform float dz; varying vec2 vUv;
+  void main(){
+    float c = texture2D(dep, vUv).r;
+    float l = texture2D(dep, vUv - vec2(px.x, 0.)).r, r = texture2D(dep, vUv + vec2(px.x, 0.)).r, u = texture2D(dep, vUv + vec2(0., px.y)).r, d = texture2D(dep, vUv - vec2(0., px.y)).r;
+    float lap = abs(l + r + u + d - 4.0 * c);
+    float sil = max(max(abs(l - c), abs(r - c)), max(abs(u - c), abs(d - c)));
+    float e = max(smoothstep(dz * 0.5, dz * 1.4, lap), smoothstep(dz * 6.0, dz * 14.0, sil));
+    vec3 col;
+    if (c > 0.9999 && l > 0.9999 && r > 0.9999 && u > 0.9999 && d > 0.9999) {
+      vec2 b = vUv - 0.5; if (asp < bgA) b.x *= asp / bgA; else b.y *= bgA / asp; b += 0.5;
+      col = texture2D(bg, b).rgb * 0.5 + vec3(0.02, 0.03, 0.06);
+    } else {
+      col = texture2D(t, vUv).rgb;
+      col = min(col, vec3(1.0));
+      col = floor(col * 6.0 + 0.5) / 6.0 * 0.35 + col * 0.65;
+    }
+    col = mix(col, vec3(0.043, 0.024, 0.125), e);
+    gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
+  }` });
 function pass(m, target) { quad.material = m; renderer.setRenderTarget(target); renderer.render(qs, qc); }
 function draw() {
+  if (TOON) { renderer.setRenderTarget(rtMain); renderer.render(scene, camera); toonM.uniforms.t.value = rtMain.texture; toonM.uniforms.dep.value = rtMain.depthTexture;
+    toonM.uniforms.px.value.set(1.8 / W(), 1.8 / H()); toonM.uniforms.asp.value = innerWidth / innerHeight;
+    toonM.uniforms.dz.value = (camera.top - camera.bottom) / H() / 800 * 1.8;   // шаг глубины на пиксель: контур одной толщины при любом зуме
+    pass(toonM, null); return; }
   if (!BLOOM) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
   renderer.setRenderTarget(rtMain); renderer.render(scene, camera);
   brightM.uniforms.t.value = rtMain.texture; brightM.uniforms.px.value.set(1 / W(), 1 / H()); pass(brightM, rtA);
@@ -225,7 +272,7 @@ function draw() {
   }
   finalM.uniforms.t.value = rtMain.texture; finalM.uniforms.b.value = rtA.texture; pass(finalM, null);
 }
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); rtMain.setSize(W(), H()); rtA.setSize(W() >> 2, H() >> 2); rtB.setSize(W() >> 2, H() >> 2); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); rtMain.setSize(W(), H()); if (rtMain.depthTexture) { rtMain.depthTexture.image.width = W(); rtMain.depthTexture.image.height = H(); } rtA.setSize(W() >> 2, H() >> 2); rtB.setSize(W() >> 2, H() >> 2); });
 
 
 // =====================================================================================

@@ -18,7 +18,20 @@ export function createBattle(canvas, opt) {
     moves: 0, toBoss: boss.every, over: null, combo: 0, dealt: 0, popped: {}, made: {},
   };
   const g = canvas.getContext('2d');
-  let W = 0, cell = 0, dpr = 1;
+  let W = 0, cell = 0, dpr = 1, boardBg = null;
+  // фон поля в стиле комикса: тёмно-синяя страница с точечным растром, клетки — скруглённые плашки с контуром
+  function comicBoard() {
+    const c = document.createElement('canvas'); c.width = c.height = Math.round(W * dpr); const b = c.getContext('2d'); b.scale(dpr, dpr);
+    b.fillStyle = '#1b2a4a'; b.fillRect(0, 0, W, W);
+    b.fillStyle = 'rgba(255,255,255,.07)'; const st = Math.max(5, cell / 7);
+    for (let y = 0; y < W; y += st) for (let x = (y / st) % 2 ? st / 2 : 0; x < W; x += st) { b.beginPath(); b.arc(x, y, st * 0.18, 0, Math.PI * 2); b.fill(); }
+    for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
+      const x = q * cell + cell * 0.06, y = r * cell + cell * 0.06, w = cell * 0.88;
+      b.fillStyle = (r + q) % 2 ? '#263a62' : '#2d4570'; b.strokeStyle = '#0B0620'; b.lineWidth = Math.max(1.5, cell * 0.035);
+      b.beginPath(); b.roundRect ? b.roundRect(x, y, w, w, cell * 0.16) : b.rect(x, y, w, w); b.fill(); b.stroke();
+    }
+    return c;
+  }
   let grid = [];               // grid[r][c] = { t, ice, y (анимация падения), pop (0..1), id }
   let sel = null, busy = false, hint = null, idle = 0, fx = [], shake = 0, flash = 0;
   let uid = 0;
@@ -289,10 +302,13 @@ export function createBattle(canvas, opt) {
     idle += dt; if (!busy && !S.over && idle > 6 && !hint) hint = findMove();
     shake *= 0.86; flash *= 0.9;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, W);
-    // подложка поля: сетка с неоновой кромкой
+    // подложка поля: сетка с неоновой кромкой (рисованный стиль — клетки-«плашки» комикса с точечным растром, рисуются один раз)
+    if (BRAND.art) { if (!boardBg || boardBg.width !== Math.round(W * dpr)) boardBg = comicBoard(); g.drawImage(boardBg, 0, 0, W, W); }
+    else {
     g.fillStyle = 'rgba(11,6,32,.78)'; g.fillRect(0, 0, W, W);
     g.strokeStyle = 'rgba(0,240,255,.09)'; g.lineWidth = 1;
     for (let i = 1; i < N; i++) { g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, W); g.moveTo(0, i * cell); g.lineTo(W, i * cell); g.stroke(); }
+    }
     const ox = (Math.random() - 0.5) * shake * 0.5, oy = (Math.random() - 0.5) * shake * 0.5;
     const ts = Math.round(cell * dpr);
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {

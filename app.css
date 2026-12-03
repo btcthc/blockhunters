@@ -313,3 +313,11 @@ body.toon .node.boss::after{background:var(--sun);color:#0b0620;border-color:#0b
 /* 03.12: в логотипе вместо ₿-куба — голова рисованного KAI */
 .logo .cube{width:1.05em;height:1.05em}
 .logo .cube::before{content:"";background:#140a2e url(media/toon/icon-192.png) center/cover;border:.05em solid var(--deep);border-radius:50%;box-shadow:.06em .06em 0 var(--mg),0 0 0 .04em var(--sun)}
+
+/* 03.12 шаг 2: бой в стиле комикса — рамки с толстым контуром и жёсткой тенью */
+body.toon #battle{background:radial-gradient(120% 60% at 50% 10%,#2a3d66 0,#0d1426 70%)}
+body.toon #board{border:3px solid #0b0620;box-shadow:5px 5px 0 #ff9a1f,0 0 0 2px #ffffff22}
+body.toon .arena{border:3px solid #0b0620;box-shadow:5px 5px 0 #ff2bd6}
+/* комиксовые плашки: тост — «облачко» с контуром и жёсткой тенью */
+body.toon #toast{background:#fff;color:#0b0620;border:3px solid #0b0620;box-shadow:4px 4px 0 #ff9a1f;border-radius:14px}
+body.toon .superb{border:3px solid #0b0620;box-shadow:3px 3px 0 #ff2bd6}
