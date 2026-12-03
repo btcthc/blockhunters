@@ -12,7 +12,9 @@ export const BRAND = {
          // карта-город (media/art/map-ch1.webp, 768×1344): ринги 1–7 по дороге и башня босса — в долях картинки
          mapSize: [768, 1344], mapNodes: [[.35, .856], [.47, .74], [.31, .66], [.19, .628], [.21, .545], [.62, .55], [.73, .36], [.5, .17]],
          mapNodesCh: { 2: [[.2, .8], [.32, .71], [.47, .63], [.47, .55], [.38, .48], [.3, .41], [.45, .35], [.61, .24]],   // гавань Кита
-                       3: [[.62, .9], [.57, .78], [.49, .68], [.49, .59], [.63, .51], [.28, .45], [.66, .37], [.52, .15]] } },   // Bitmap-город
+                       3: [[.62, .9], [.57, .78], [.49, .68], [.49, .59], [.63, .51], [.28, .45], [.66, .37], [.52, .15]] },   // Bitmap-город
+         // 03.12 v12: арены боссов на картах глав (в долях картинки, по порядку chapters[].arenas)
+         arenaNodes: { 1: [[.26, .3], [.76, .24], [.76, .68]], 2: [[.27, .3], [.77, .46]], 3: [[.26, .63], [.76, .7]] } },
   rival: 'RUST', drone: 'PING',
   bot: 'blockhuntersgame_bot',   // бот игры (kai/gamebot.py, 30.11); ?bot= в ссылке переопределяет
   giveawayBot: 'kai_chain_bot',  // розыгрыш KAI (kai/tggrow.py): /start gwplay
@@ -46,22 +48,38 @@ export const BRAND = {
 
   // Боссы: hp, ход раз в N ходов, удар, фишка. Арт — media/art/boss-<id>.webp (FLUX в стиле xworld).
   bosses: {
+    // 03.12 (владелец: «боссов поинтереснее, из мира криптовалют»): мемы и архетипы крипты — без реальных людей, лиц, имён и логотипов.
+    // say — фразы босса (в начале боя и при ударе), trick — его механика против шариков (battle.js bossTurn).
     bear:   { ru: 'Медвежий рынок', en: 'Bear Market', hp: 400, every: 3, hit: 19, trick: 'freeze',
+              say: { ru: ['Зимуем. Лет пять.', 'Минус 80% — это скидка!'], en: ['Winter is here. For 5 years.', '-80% is a discount!'] },
               tip: { ru: 'Замораживает 3 значка. Лопни рядом — лёд треснет.', en: 'Freezes 3 tokens. Pop next to them to crack the ice.' } },
-    whale:  { ru: 'Кит',            en: 'Whale',       hp: 420, every: 3, hit: 20, trick: 'eat',
+    whale:  { ru: 'Кит-манипулятор', en: 'Whale', hp: 420, every: 3, hit: 20, trick: 'eat',
+              say: { ru: ['Ваши ₿ — мои ₿.', 'Одна свеча — и вас нет.'], en: ['Your ₿ is my ₿.', 'One candle and you’re gone.'] },
               tip: { ru: 'Глотает ₿-значки и лечится ими. Не копи ₿ — бей сразу.', en: 'Swallows ₿ tokens to heal. Don’t hoard ₿ — strike fast.' } },
-    rug:    { ru: 'Раг-пуллер',     en: 'Rug Puller',  hp: 380, every: 3, hit: 19, trick: 'shuffle',
-              tip: { ru: 'Выдёргивает ковёр: перемешивает ряд значков.', en: 'Pulls the rug: shuffles a row of tokens.' } },
-    gas:    { ru: 'Газ-гоблин',     en: 'Gas Goblin',  hp: 360, every: 2, hit: 12,  trick: 'gas',
-              tip: { ru: 'Бьёт часто, но слабо. Окутывает значки газом — лопни рядом.', en: 'Hits often but weak. Gasses tokens — pop next to them.' } },
-    reg:    { ru: 'Регулятор',      en: 'Regulator',   hp: 450, every: 3, hit: 21, trick: 'lock',
-              tip: { ru: 'Опечатывает 4 значка в ряд красной лентой. Лопай рядом.', en: 'Seals 4 tokens with red tape. Pop next to them.' } },
-    laser:  { ru: 'Лазерные глаза', en: 'Laser Eyes',  hp: 400, every: 3, hit: 22, trick: 'laser',
-              tip: { ru: 'Выжигает целый столбец значков.', en: 'Burns a whole column of tokens.' } },
-    pump:   { ru: 'Памп-н-дамп',    en: 'Pump & Dump', hp: 380, every: 3, hit: 16, trick: 'pump',
+    rug:    { ru: 'Раг-пуллер', en: 'Rug Puller', hp: 380, every: 3, hit: 19, trick: 'shuffle',
+              say: { ru: ['Ликвидность? Какая ликвидность?', 'Команда ушла в отпуск. Навсегда.'], en: ['Liquidity? What liquidity?', 'The team is on vacation. Forever.'] },
+              tip: { ru: 'Утаскивает ликвидность — твой щит — и перемешивает ряд.', en: 'Pulls the liquidity — your shield — and shuffles a row.' } },
+    fud:    { ru: 'FUD-Лорд', en: 'FUD Lord', hp: 400, every: 3, hit: 18, trick: 'fog',
+              say: { ru: ['Биткоин умер. Опять.', 'Я слышал, завтра запретят.'], en: ['Bitcoin is dead. Again.', 'I heard they ban it tomorrow.'] },
+              tip: { ru: 'Напускает туман страха: значки скрыты. Лопай рядом — туман уйдёт.', en: 'Fog of fear hides tokens. Pop next to them to clear it.' } },
+    gas:    { ru: 'Монстр Газа', en: 'Gas Monster', hp: 360, every: 2, hit: 9, trick: 'gas', fee: 2,
+              say: { ru: ['Комиссия 500 сат/байт!', 'Каждый ход — плати мне.'], en: ['Fee: 500 sat/vB!', 'Every move — pay me.'] },
+              tip: { ru: 'Каждый твой ход сжигает 2 HP газом. Бей быстро, лечись Trac.', en: 'Each of your moves burns 2 HP in gas. Be quick, heal with Trac.' } },
+    paper:  { ru: 'Бумажные Руки', en: 'Paper Hands', hp: 360, every: 3, hit: 15, trick: 'paper',
+              say: { ru: ['Продаю всё! Это дно!', 'А-а-а, минус 2%! Сливаю!'], en: ['Selling everything! This is the bottom!', 'Aaah, -2%! Dumping!'] },
+              tip: { ru: 'В панике сливает твой суперудар (−35%) и полщита. Жми СУПЕР вовремя.', en: 'Panic-dumps your super (−35%) and half your shield. Use SUPER in time.' } },
+    pump:   { ru: 'Памп-н-дамп щиткоин', en: 'Pump & Dump Shitcoin', hp: 380, every: 3, hit: 16, trick: 'pump',
+              say: { ru: ['To the moon! …и обратно.', 'Иксы гарантирую!'], en: ['To the moon! …and back.', 'Guaranteed 100x!'] },
               tip: { ru: 'Памп: лечится. Дамп: бьёт сильно. По очереди — держи щит TAP к дампу.', en: 'Pump: heals. Dump: hits hard. Keep TAP shield for the dump.' } },
-    twin51: { ru: 'Близнецы 51%',   en: '51% Twins',   hp: 520, every: 3, hit: 24, trick: 'twin',
-              tip: { ru: 'Пока у близнецов больше 51% — урон вдвое меньше. Копи суперудар.', en: 'Above 51% the twins take half damage. Save your super.' } },
+    bridge: { ru: 'Хакер Моста', en: 'Bridge Hacker', hp: 400, every: 3, hit: 18, trick: 'hack',
+              say: { ru: ['Мост? Был мост.', 'Спасибо за аудит, лол.'], en: ['Bridge? There was a bridge.', 'Thanks for the audit, lol.'] },
+              tip: { ru: 'Крадёт добычу (−10 ₿P), ломает спецшарики и бьёт на ход раньше.', en: 'Steals loot (−10 ₿P), breaks specials and strikes a turn earlier.' } },
+    liq:    { ru: 'Ликвидатор x100', en: 'Liquidator x100', hp: 440, every: 4, hit: 22, trick: 'margin',
+              say: { ru: ['Плечо x100? Обожаю.', 'Маржин-колл, дружок.'], en: ['x100 leverage? I love it.', 'Margin call, buddy.'] },
+              tip: { ru: 'Бьёт редко, но когда у KAI меньше 40% HP — удар ×2 (маржин-колл). Держи HP высоким.', en: 'Hits rarely, but below 40% HP his hit doubles (margin call). Keep HP high.' } },
+    brrr:   { ru: 'Печатный Станок BRRR', en: 'Money Printer BRRR', hp: 600, every: 3, hit: 20, trick: 'print',
+              say: { ru: ['BRRRRRRR!', 'Напечатаю ещё. И ещё.'], en: ['BRRRRRRR!', 'I’ll print more. And more.'] },
+              tip: { ru: 'Финальный босс: печатает купюры (3 значка в бумаге) и лечится. Лопай рядом.', en: 'Final boss: prints cash over 3 tokens and heals. Pop next to them.' } },
   },
 
   // Главы по эпохам Bitcoin. 7 островов-забегов + босс. gate: что открывает главу.
@@ -77,9 +95,11 @@ export const BRAND = {
     { zones: null,               haz: { cars: 1, lava: 1, fud: 1, fast: 1 }, time: 50, ru: 'Финал главы', en: 'Chapter finale', tip: { ru: '50 секунд, всё сразу.', en: '50 seconds, everything at once.' } },
   ],
   chapters: [
-    { id: 1, ru: 'Генезис',        en: 'Genesis',      boss: 'bear',  gate: null,  goal: [6, 8, 10, 12, 14, 16, 18] },
-    { id: 2, ru: '1-й халвинг',    en: '1st Halving',  boss: 'whale', gate: 'tg',  goal: [10, 12, 14, 16, 18, 20, 22] },
-    { id: 3, ru: 'Bitmap-город',   en: 'Bitmap City',  boss: 'rug',   gate: 'ch2', goal: [12, 14, 16, 18, 20, 22, 24] },
+    // 03.12 v12: боссы выбираются свободно — boss (башня) + arenas (арены на карте главы), в любом порядке.
+    // Станок BRRR (башня главы 3) открывается, когда побеждены все остальные (final).
+    { id: 1, ru: 'Генезис',        en: 'Genesis',      boss: 'bear',  arenas: ['fud', 'gas', 'paper'], gate: null,  goal: [6, 8, 10, 12, 14, 16, 18] },
+    { id: 2, ru: '1-й халвинг',    en: '1st Halving',  boss: 'whale', arenas: ['pump', 'bridge'],      gate: 'tg',  goal: [10, 12, 14, 16, 18, 20, 22] },
+    { id: 3, ru: 'Bitmap-город',   en: 'Bitmap City',  boss: 'brrr',  arenas: ['rug', 'liq'],          gate: 'ch2', goal: [12, 14, 16, 18, 20, 22, 24], final: true },
   ],
 
   // Очки (черновик концепта, раздел 5)
@@ -119,7 +139,7 @@ export const BRAND = {
   // Сундук главы: за первую победу над боссом главы (сверх очков главы)
   chest: { bombs: 2, superStart: 50 },
   // Босс дня: зависит от сети и рынка (mempool.space комиссии, CoinGecko 24 ч); 5 бесплатных боёв в день
-  daily: { fights: 5, win: 50, gasFee: 25, bearPct: -3, pumpPct: 5, rotate: ['rug', 'reg', 'whale', 'twin51', 'laser'] },
+  daily: { fights: 5, win: 50, gasFee: 25, bearPct: -3, pumpPct: 5, rotate: ['fud', 'rug', 'paper', 'whale', 'bridge', 'liq'], weekend: 'brrr' },   // 03.12: по выходным — финальный Станок BRRR
   // каждые N ₿-блоков из забегов = +1 ₿-бомба в начале боя (максимум max)
   charge: { per: 5, max: 3 },
   // 03.12: добыча боя — сокровища (золотые шарики, шанс на новый шарик, не больше goldMax на поле), ₿P за каскад, криты

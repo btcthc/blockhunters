@@ -10,6 +10,7 @@
 // Параметры: ?twitch= · ?kickroom= · ?bridge= · ?chat=0 · ?vote=8 (с на ход) · ?steer=30 (окно руля) · ?pre=12 (прогноз перед боем)
 //            ?btcthr=0.5 (% за 5 мин) · ?danger=0|1 · ?sfight=1. Проверки: window.__streamChat(platform, user, text), window.__btcTest(pct)
 import { connectTwitch, connectKick } from './chat.js';
+import { BRAND } from './brand.js';
 
 const Q = new URLSearchParams(location.search);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,7 +26,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const pick = (a) => a[(Math.random() * a.length) | 0];
 const fmt$ = (p) => '$' + Math.round(p).toLocaleString('en-US');
 const TX = ru ? {
-  play: 'ИГРАЙ САМ', bot: 'BLOCK HUNTERS AI', gamel: '▶ t.me/blockhuntersgame_bot', tgl: 'Telegram KAI:<br>t.me/kai_chain_ru',
+  play: 'ИГРАЙ САМ', bot: BRAND.name + ' AI', gamel: '▶ t.me/blockhuntersgame_bot', tgl: 'Telegram KAI:<br>t.me/kai_chain_ru',
   score: 'СЧЁТ ЭФИРА', pts: 'очки KAI', wins: 'победы', losses: 'поражения', round: 'раунд',
   cmds: 'ЧАТ УПРАВЛЯЕТ', c: ['<b>!влево !вправо !вверх !вниз</b> — куда бежит KAI', '<b>!босс 1·2·3</b> — выбрать босса', '<b>!победа / !проигрыш</b> — прогноз на бой', '<b>!ход 1·2·3</b> — ход в бою · <b>!помощь</b> — щит'],
   ctrl: 'РУЛЬ ЧАТА', auto: 'KAI бежит сам — пиши !влево / !вправо', by: 'ведёт', votes: 'голосов', left: 'с',
@@ -37,7 +38,7 @@ const TX = ru ? {
   ticker: (p) => `▶ Telegram KAI: t.me/kai_chain_ru  ·  X: @kai_blockchain  ·  Играй: t.me/blockhuntersgame_bot${p ? '  ·  BTC ' + p : ''}`,
   chat: (t, k) => `чат: Twitch ${t} · Kick ${k}`,
 } : {
-  play: 'PLAY IT YOURSELF', bot: 'BLOCK HUNTERS AI', gamel: '▶ t.me/blockhuntersgame_bot', tgl: 'Telegram KAI:<br>t.me/kai_blockchain',
+  play: 'PLAY IT YOURSELF', bot: BRAND.name + ' AI', gamel: '▶ t.me/blockhuntersgame_bot', tgl: 'Telegram KAI:<br>t.me/kai_blockchain',
   score: 'STREAM SCORE', pts: 'KAI points', wins: 'bosses beaten', losses: 'lost', round: 'round',
   cmds: 'CHAT CONTROLS KAI', c: ['<b>!left !right !up !down</b> — steer KAI', '<b>!boss 1·2·3</b> — pick the boss', '<b>!win / !lose</b> — predict the fight', '<b>!move 1·2·3</b> — fight move · <b>!help</b> — shield'],
   ctrl: 'CHAT STEERING', auto: 'KAI runs solo — type !left / !right', by: 'by', votes: 'votes', left: 's',

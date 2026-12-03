@@ -321,8 +321,9 @@ export function createStage(canvas, opt) {
       B.x = Math.min(B.x + (big ? 26 : 14), 40); B.rot = big ? .12 : .06;
       spark(lerp(H_.fist?.[0] ?? bx, bx, .55), by + rnd(-10, 10), ev.col || '#FFFFFF', big ? 1.6 : 1);
       burst(bx - F() * .15, by, ev.col || '#FF9A1F', big ? 16 : 9);
-      if (dmg) say('-' + dmg, bx + rnd(-24, 8), by - F() * .05, ev.crit ? '#FFD34D' : big ? '#FF2BD6' : '#FF9A1F', ev.crit ? 1.6 : big ? 1.3 : 1, .8, true);
-      if (ev.crit && dmg) { say(tx.crit, bx - F() * .05, by - F() * .42, '#FFD34D', 1.05, .7, true); spark(bx - F() * .1, by - F() * .1, '#FFD34D', 2); fx.push({ k: 'ring', x: bx, y: by, col: '#FFFFFF', s: 2.2, t: 0, life: .35 }); }
+      // 03.12: цифра урона — ниже полосы КОМБО (баннер в верхней трети), крит — одной надписью с цифрой
+      if (dmg) say((ev.crit ? tx.crit + ' ' : '') + '-' + dmg, Math.min(W - 40, bx + rnd(-16, 6)), H * .62, ev.crit ? '#FFD34D' : big ? '#FF2BD6' : '#FF9A1F', ev.crit ? 1.25 : big ? 1.2 : 1, .8, true);
+      if (ev.crit && dmg) { spark(bx - F() * .1, by - F() * .1, '#FFD34D', 2); fx.push({ k: 'ring', x: bx, y: by, col: '#FFFFFF', s: 2.2, t: 0, life: .35 }); }
       opt.onImpact?.(big, ev.crit);
     } else if (kind === 'shield') { H_.aura = 1; H_.auraCol = '0,240,255'; say(tx.block + (ev.sh ? ' +' + ev.sh : ''), heroX(), ground() - F() * .98, '#00F0FF', .8, .7, true); }
     else if (kind === 'heal') { H_.aura = 1; H_.auraCol = '60,255,138'; say('+' + (ev.heal || 0) + ' HP', heroX(), ground() - F() * .98, '#3CFF8A', .8, .7, true); burst(heroX(), ground() - F() * .5, '#3CFF8A', 10, -1); }
@@ -337,7 +338,7 @@ export function createStage(canvas, opt) {
     }
   }
   function say(txt, x, y, col, s = 1, life = .9, small = false) { if (!small) texts = texts.filter((t) => t.small); texts.push({ txt, x, y, col, s, t: 0, life, small }); }   // крупная надпись — одна за раз
-  const banner = (txt, col, life = 1, s = 1) => say(txt, W / 2, H * .36, col, s, life);
+  const banner = (txt, col, life = 1, s = 1) => say(txt, W / 2, H * .34, col, s * .85, life);   // 03.12: чуть меньше и выше — не закрывает цифры урона
 
   // ---- босс ----
   function bossAct(kind) { B.act = kind; B.t = 0; }
@@ -489,10 +490,12 @@ export function createStage(canvas, opt) {
     },
     // фишка босса (заморозка, лазер…): вспышка цвета и луч
     bossTrick(kind) {
-      const col = { freeze: '120,220,255', laser: '255,40,80', gas: '160,255,90', lock: '255,40,80', eat: '255,154,31', rug: '255,43,214', pump: '60,255,138', dump: '255,40,80' }[kind] || '255,43,214';
+      const col = { fog: '177,108,255', paper: '255,255,255', hack: '0,240,255', margin: '255,40,80', print: '120,220,90', freeze: '120,220,255', laser: '255,40,80', gas: '160,255,90', lock: '255,40,80', eat: '255,154,31', rug: '255,43,214', pump: '60,255,138', dump: '255,40,80' }[kind] || '255,43,214';
       B.glow = 1; B.glowCol = col;
       if (kind === 'laser') fx.push({ k: 'beam', x: bossX() - F() * .2, y: ground() - F() * .8, x2: bossX() - F() * .2 + rnd(-30, 30), y2: H + 20, col: `rgb(${col})`, t: 0, life: .45 });
     },
+    // Монстр Газа: каждый ход KAI платит HP
+    fee(n) { say(`⛽ -${n}`, heroX(), ground() - F() * 1.02, '#B8FF7A', .75, .7, true); },
     lowHp() { if (finishSaid) return; finishSaid = true; banner(tx.finish, '#FF2850', 1.3, .9); },
     // конец боя: победа — добивание, K.O. и поза победы; поражение — герой падает
     end(kind) {

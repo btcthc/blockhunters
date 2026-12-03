@@ -148,7 +148,7 @@ export function createBattle(canvas, opt) {
       if (t === 'btc' || t === 'bomb') dmg += 6; else if (t === 'nat') dmg += 4.5; else dmg += 3;
       if (t === 'tap') sh += BAL.shield; if (t === 'trac') heal += BAL.heal; if (t === 'ord') sup += 7;
       // лёд рядом трескается
-      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const y = grid[r + dr]?.[c + dc]; if (y?.ice) y.ice = 0; }
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const y = grid[r + dr]?.[c + dc]; if (y?.ice) y.ice = 0; if (y?.fog) y.fog = 0; }
     }
     dmg = Math.round(dmg * mult);
     // 03.12: крит ×1,5 — шанс 10% и +5% за каждую ступень каскада
@@ -260,6 +260,7 @@ export function createBattle(canvas, opt) {
       await slide(a, b); swap(a, b); busy = false; opt.onToast?.('nomatch'); return;
     } else await resolve([a, b]);
     S.moves++; S.toBoss--;
+    if (boss.fee && !S.over) { S.kaiHp = Math.max(0, S.kaiHp - boss.fee); opt.onFee?.(boss.fee); }   // Монстр Газа: каждый ход сжигает HP
     if (S.bossHp <= 0) return end('win');
     if (S.toBoss <= 0) await bossTurn();
     if (S.kaiHp <= 0) return end('lose');
@@ -278,7 +279,8 @@ export function createBattle(canvas, opt) {
     await anim(380, () => {});
     S.turns = (S.turns || 0) + 1;
     let hit = Math.round((boss.trick === 'pump' ? (S.turns % 2 ? 6 : boss.hit + 12) : boss.hit) * BAL.hit);   // памп-н-дамп: слабый / сильный удар по очереди
-    if (S.rage) hit = Math.round(hit * S.rage);   // 30.11: «опасный бой» эфира (stream.js) — босс в ярости; в игре S.rage нет
+    if (S.rage) hit = Math.round(hit * S.rage);
+    if (boss.trick === 'margin' && S.kaiHp < S.kaiMax * 0.4) { hit *= 2; opt.onBoss?.('margin'); }   // ликвидатор: маржин-колл — удар ×2 при HP < 40%   // 30.11: «опасный бой» эфира (stream.js) — босс в ярости; в игре S.rage нет
     const blocked = Math.min(S.shield, hit); S.shield -= blocked; hit -= blocked;
     S.kaiHp = Math.max(0, S.kaiHp - hit); flash = 1; opt.onBossHit?.(hit, blocked);
     if (boss.trick === 'freeze') {
@@ -302,8 +304,28 @@ export function createBattle(canvas, opt) {
       else { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c].ice && !SPECIAL[grid[r][c].t]) cells.push([r, c]); cells.sort(() => Math.random() - 0.5).splice(2); }
       for (const [r, c] of cells) grid[r][c].ice = boss.trick === 'gas' ? 2 : 3;
       opt.onBoss?.(boss.trick);
+    } else if (boss.trick === 'fog') {
+      // FUD-Лорд: туман страха — 5 значков скрыты (цвет не виден, но собираются как обычно); лопни рядом — туман уйдёт
+      const cells = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c].fog && !SPECIAL[grid[r][c].t]) cells.push([r, c]);
+      cells.sort(() => Math.random() - 0.5).slice(0, 5).forEach(([r, c]) => { grid[r][c].fog = 1; });
+      opt.onBoss?.('fog');
+    } else if (boss.trick === 'paper') {
+      // Бумажные Руки: паника — сливает 35% суперудара и половину щита
+      S.superP = Math.max(0, S.superP - 35); S.shield = Math.floor(S.shield / 2); opt.onBoss?.('paper');
+    } else if (boss.trick === 'hack') {
+      // Хакер Моста: крадёт 10 ₿P добычи, ломает до 2 спецшариков, следующий удар — на ход раньше
+      S.loot = Math.max(0, S.loot - 10);
+      const sp = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (SPECIAL[grid[r][c].t]) sp.push([r, c]);
+      for (const [r, c] of sp.sort(() => Math.random() - 0.5).slice(0, 2)) { grid[r][c] = cellOf(TOKEN_IDS[rnd(TOKEN_IDS.length)]); shards(r, c, '#00F0FF', 8); }
+      S.toBoss = Math.max(1, boss.every - 1); opt.onBoss?.('hack'); await resolve(null);
+    } else if (boss.trick === 'print') {
+      // Станок BRRR: печатает купюры поверх 3 значков (не двигаются, как лёд) и лечится на 12
+      const cells = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c].ice && !SPECIAL[grid[r][c].t]) cells.push([r, c]);
+      cells.sort(() => Math.random() - 0.5).slice(0, 3).forEach(([r, c]) => { grid[r][c].ice = 4; });
+      const h = 12; S.bossHp = Math.min(S.bossMax, S.bossHp + h); fx.push({ txt: `+${h}`, x: W / 2, y: W * 0.12, t: 0, col: '#3CFF8A' }); opt.onBoss?.('print');
     } else if (boss.trick === 'shuffle') {
-      // раг-пуллер выдёргивает ковёр: один ряд перемешан и сдвинут
+      // раг-пуллер выдёргивает ковёр: утаскивает ликвидность (щит) и перемешивает ряд
+      S.shield = 0;
       const r = rnd(N); const row = grid[r].slice().sort(() => Math.random() - 0.5);
       await anim(260, (k) => { for (const x of grid[r]) x.sx = Math.sin(k * Math.PI) * 0.4; });
       grid[r] = row.map((x) => { x.sx = 0; return x; }); opt.onBoss?.('rug');
@@ -411,7 +433,15 @@ export function createBattle(canvas, opt) {
       } else { const d = cell * s; g.drawImage(img, px + (cell - d) / 2, py + (cell - d) / 2, d, d); }
       if (x.gold) { g.drawImage(goldRing(ts), px, py, cell, cell); const a = now / 300 + x.id; g.fillStyle = '#FFFFFF'; g.globalAlpha *= 0.5 + 0.5 * Math.sin(a * 2); g.beginPath(); g.arc(px + cell * (0.5 + Math.cos(a) * 0.36), py + cell * (0.5 + Math.sin(a) * 0.36), cell * 0.05, 0, Math.PI * 2); g.fill(); }
       g.globalAlpha = 1;
-      if (x.ice) { const IC = { 1: ['rgba(170,230,255,.42)', '#cdf6ff'], 2: ['rgba(120,255,90,.40)', '#b8ff7a'], 3: ['rgba(255,40,80,.38)', '#ff6a86'] }[x.ice]; g.fillStyle = IC[0]; g.strokeStyle = IC[1]; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(px + 4, py + 4, cell - 8, cell - 8, 8) : g.rect(px + 4, py + 4, cell - 8, cell - 8); g.fill(); g.stroke();
+      if (x.fog && !x.pop) {   // туман FUD: тёмная завеса с «?»
+        g.fillStyle = 'rgba(40,16,70,.93)'; g.strokeStyle = '#B16CFF'; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(px + 3, py + 3, cell - 6, cell - 6, 10) : g.rect(px + 3, py + 3, cell - 6, cell - 6); g.fill(); g.stroke();
+        g.fillStyle = '#FF2850'; g.font = `900 ${Math.round(cell * 0.42)}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', px + cell / 2, py + cell / 2 + 1); g.textBaseline = 'alphabetic';
+      }
+      if (x.ice === 4) {   // купюра Станка: зелёная бумажка поверх значка
+        g.fillStyle = 'rgba(150,220,120,.88)'; g.strokeStyle = '#1d4d1a'; g.lineWidth = 2; g.fillRect(px + 3, py + cell * 0.22, cell - 6, cell * 0.56); g.strokeRect(px + 3, py + cell * 0.22, cell - 6, cell * 0.56);
+        g.strokeStyle = '#2f7a2a'; g.beginPath(); g.arc(px + cell / 2, py + cell / 2, cell * 0.16, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#1d4d1a'; g.font = `900 ${Math.round(cell * 0.22)}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', px + cell / 2, py + cell / 2 + 1); g.textBaseline = 'alphabetic';
+      } else if (x.ice) { const IC = { 1: ['rgba(170,230,255,.42)', '#cdf6ff'], 2: ['rgba(120,255,90,.40)', '#b8ff7a'], 3: ['rgba(255,40,80,.38)', '#ff6a86'] }[x.ice]; g.fillStyle = IC[0]; g.strokeStyle = IC[1]; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(px + 4, py + 4, cell - 8, cell - 8, 8) : g.rect(px + 4, py + 4, cell - 8, cell - 8); g.fill(); g.stroke();
         g.beginPath(); g.moveTo(px + cell * 0.3, py + cell * 0.25); g.lineTo(px + cell * 0.5, py + cell * 0.5); g.lineTo(px + cell * 0.42, py + cell * 0.75); g.stroke(); }
       if (isSel || isHint) { g.strokeStyle = isSel ? '#FFFFFF' : 'rgba(255,255,255,.6)'; g.lineWidth = 2.5; g.strokeRect(px + 2, py + 2, cell - 4, cell - 4); }
     }

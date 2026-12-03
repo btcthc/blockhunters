@@ -12,6 +12,10 @@ import { sfx } from './sfx.js';
 
 const tg = window.Telegram?.WebApp;
 const Q = new URLSearchParams(location.search);
+// 03.12: название игры — только BRAND.name (владелец выбирает Block Hunters / Bitcoin Hunters); логотип и заголовок ставятся отсюда
+const GN = BRAND.name;
+document.title = GN;
+document.querySelectorAll('.logo span').forEach((e) => { const w = GN.split(' '); e.innerHTML = w.length > 1 ? w[0] + '<br>' + w.slice(1).join(' ') : GN; });
 const API_META = (document.querySelector('meta[name=kai-api]')?.content || '').trim();
 const API = API_META.replace(/\/$/, '') + '/api';
 const ONLINE = !!API_META || !!Q.get('dev');
@@ -31,13 +35,13 @@ const T = {
     level: (n) => `Остров ${n}`, bossLvl: 'Босс', goal: (g) => `Цель: ${g} очков`, goalHud: (s, g) => `${s} / ${g}`,
     next: '▶ Дальше', toBoss: '⚔ К боссу', retry: '↻ Ещё раз',
     stars: (a, b, c) => `★ ${a} · ★★ ${b} · ★★★ ${c}`, locked: 'Сначала пройди прошлый остров',
-    chLocked: { tg: '🔒 Глава 2 — за подписку на канал KAI в Telegram (задание в 🎁)', ch2: '🔒 Скоро' },
+    chLocked: { tg: '🔒 Глава 2 — за подписку на канал KAI в Telegram (задание в 🎁)', ch2: '🔒 Глава 3 — победи любого босса главы 2' },
     bombs: (n) => `₿-бомбы на бой: ${n} (каждые ${BRAND.charge.per} ₿-блоков из забегов = 1)`,
     bossTurn: (n) => n <= 1 ? 'удар на этом ходу!' : `удар через ${n}`,
     win: 'ПОБЕДА', lose: 'KAI упал', winKick: '// босс повержен', loseKick: '// попробуй ещё',
     winDetail: (d, m) => `урон ${d} · ходов ${m}`, loseDetail: 'Собирай Trac — лечит, TAP — щит. Пробеги острова ещё раз: больше ₿-бомб на старте.',
     nextCh: '▶ Глава 2', fight: '⚔ Ещё бой', shareWin: '📣 Поделиться победой',
-    toast: { ice: '❄ Значок во льду — лопни рядом', nomatch: 'Нужно 3 в ряд', shuffle: '🔀 Ходов нет — перемешал', freeze: '❄ Медведь заморозил значки', eat: '🐋 Кит проглотил ₿ и лечится', gas: '☁ Газ-гоблин надул газа', lock: '📛 Регулятор опечатал ряд', rug: '🧞 Ковёр выдернут!', laser: '🔴 Лазер выжег столбец', pump: '📈 Памп — босс лечится', dump: '📉 Дамп — сильный удар', made: (n) => `✨ ${n}!` },
+    toast: { ice: '❄ Значок во льду — лопни рядом', nomatch: 'Нужно 3 в ряд', shuffle: '🔀 Ходов нет — перемешал', freeze: '❄ Медведь заморозил значки', eat: '🐋 Кит проглотил ₿ и лечится', gas: '☁ Монстр Газа надул газа', fog: '🌫 FUD-Лорд напустил туман страха', paper: '🧻 Бумажные Руки слили твой супер и щит', hack: '🦝 Хакер украл 10 ₿P и сломал спецшарики', margin: '⚠ МАРЖИН-КОЛЛ! Удар ×2', print: '🖨 BRRR! Станок печатает купюры', lock: '📛 Регулятор опечатал ряд', rug: '🧞 Ковёр выдернут — щит утащен!', laser: '🔴 Лазер выжег столбец', pump: '📈 Памп — босс лечится', dump: '📉 Дамп — сильный удар', made: (n) => `✨ ${n}!` },
     questsTitle: 'Задания и подарки', collTitle: 'Коллекция значков', collText: 'Лопай значки в боях — растут уровни карточек. Персонажи Ordinals появляются за 4, 5 и углы.',
     lvl: ['новичок', 'бронза', 'серебро', 'золото'],
     q: {
@@ -50,14 +54,14 @@ const T = {
     },
     go: 'Открыть', check: 'Проверить', take: 'Забрать', done: '✓', wait: (s) => `${s} с…`,
     qNote: 'Подписку на канал и друзей проверяет бот: «Проверить» → бот → «Вернуться в игру». X проверить нельзя — бонус без проверки.',
-    topTitle: 'Лидеры Block Hunters', myTitle: 'Мои лучшие забеги', empty: 'Пока никого — будь первым!',
+    topTitle: `Лидеры ${GN}`, myTitle: 'Мои лучшие забеги', empty: 'Пока никого — будь первым!',
     soon: 'Общий топ охотников — скоро. Твой прогресс уже сохранён в Telegram.',
     inviteTitle: 'Позови друга', inviteText: 'Отправь другу ссылку — посоревнуйтесь, кто дальше пройдёт карту и победит босса.',
     share: 'Отправить другу', copy: 'Скопировать ссылку', copied: 'Скопировано ✓',
-    shareText: 'Охочусь за легендарными блоками Bitcoin в BLOCK HUNTERS. Побьёшь мой рекорд?',
-    shareWinText: (b) => `Я победил босса «${b}» в BLOCK HUNTERS — шариками Bitcoin, DMT-NAT, TAP и Trac. Твоя очередь:`,
+    shareText: `Охочусь за легендарными блоками Bitcoin в ${GN}. Побьёшь мой рекорд?`,
+    shareWinText: (b) => `Я победил босса «${b}» в ${GN} — шариками Bitcoin, DMT-NAT, TAP и Trac. Твоя очередь:`,
     quizKick: '// вопрос перед боем · верно = щит 🛡 20', quizOk: '✅ Верно! KAI начинает бой со щитом 🛡 20', quizNo: (a) => `Не совсем: ${a}. В бой без щита.`, chest: '🎁 СУНДУК ГЛАВЫ', chestTxt: (b, s) => `+${b} ₿-бомбы на следующий бой · суперудар заряжен на ${s}%`,
-    day: '⚔ Босс дня', dayWhy: { gas: (f) => `комиссии сети высокие (${f} sat/vB)`, bear: (p) => `рынок падает (${p}% за сутки)`, pump: (p) => `рынок растёт (+${p}% за сутки)`, rot: 'по расписанию дня' }, dayLeft: (n) => `боёв сегодня: ${n}`, dayNone: 'Бои на сегодня кончились — приходи завтра', dayWin: (p) => `+${p} ₿P за первую победу дня`,
+    day: '⚔ Босс дня', dayWhy: { gas: (f) => `комиссии сети высокие (${f} sat/vB)`, bear: (p) => `рынок падает (${p}% за сутки)`, pump: (p) => `рынок растёт (+${p}% за сутки)`, rot: 'по расписанию дня', weekend: 'выходные — финальный босс' }, dayLeft: (n) => `боёв сегодня: ${n}`, dayNone: 'Бои на сегодня кончились — приходи завтра', dayWin: (p) => `+${p} ₿P за первую победу дня`,
     haz: { car: '💥 Машинка! KAI оглушён', burn: '🔥 Лава! −2', fud: '✕ FUD-блок! −3', warn: '⚠ Лава закипает — беги!' },
     gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Забрать билет', gwMicro: 'бесплатно · 1 тап · розыгрыш 10 USDT каждую неделю',
     subMenu: (c) => c ? '✅ Проверить подписку — забрать подарок' : '🎁 Подпишись на Telegram KAI: +200 ₿P · 2 ₿-бомбы · глава 2', subWin: 'Завтра новый Босс дня, а каждую неделю — розыгрыш 10 USDT. Подпишись, чтобы не пропустить: +200 ₿P за Telegram KAI', subWinOk: 'Завтра новый Босс дня — анонс в канале игры @kai_games', subBtn: 'Подписаться ›', subBtnOk: 'Босс дня ›',
@@ -72,13 +76,13 @@ const T = {
     level: (n) => `Island ${n}`, bossLvl: 'Boss', goal: (g) => `Goal: ${g} points`, goalHud: (s, g) => `${s} / ${g}`,
     next: '▶ Next', toBoss: '⚔ To the boss', retry: '↻ Retry',
     stars: (a, b, c) => `★ ${a} · ★★ ${b} · ★★★ ${c}`, locked: 'Clear the previous island first',
-    chLocked: { tg: '🔒 Chapter 2 — subscribe to KAI on Telegram (quest in 🎁)', ch2: '🔒 Soon' },
+    chLocked: { tg: '🔒 Chapter 2 — subscribe to KAI on Telegram (quest in 🎁)', ch2: '🔒 Chapter 3 — beat any boss of chapter 2' },
     bombs: (n) => `₿ bombs for the fight: ${n} (every ${BRAND.charge.per} ₿ blocks from runs = 1)`,
     bossTurn: (n) => n <= 1 ? 'strikes this turn!' : `strikes in ${n}`,
     win: 'VICTORY', lose: 'KAI is down', winKick: '// boss defeated', loseKick: '// try again',
     winDetail: (d, m) => `damage ${d} · moves ${m}`, loseDetail: 'Trac heals, TAP shields. Run the islands again for more ₿ bombs at the start.',
     nextCh: '▶ Chapter 2', fight: '⚔ Fight again', shareWin: '📣 Share the win',
-    toast: { ice: '❄ Frozen — pop next to it', nomatch: 'Need 3 in a row', shuffle: '🔀 No moves — shuffled', freeze: '❄ The Bear froze tokens', eat: '🐋 The Whale ate ₿ to heal', gas: '☁ Gas Goblin gassed tokens', lock: '📛 Regulator sealed a row', rug: '🧞 Rug pulled!', laser: '🔴 Laser burned a column', pump: '📈 Pump — boss heals', dump: '📉 Dump — heavy hit', made: (n) => `✨ ${n}!` },
+    toast: { ice: '❄ Frozen — pop next to it', nomatch: 'Need 3 in a row', shuffle: '🔀 No moves — shuffled', freeze: '❄ The Bear froze tokens', eat: '🐋 The Whale ate ₿ to heal', gas: '☁ Gas Monster gassed tokens', fog: '🌫 FUD Lord spreads the fog of fear', paper: '🧻 Paper Hands dumped your super and shield', hack: '🦝 Hacker stole 10 ₿P and broke specials', margin: '⚠ MARGIN CALL! Hit ×2', print: '🖨 BRRR! The Printer prints cash', lock: '📛 Regulator sealed a row', rug: '🧞 Rug pulled — shield gone!', laser: '🔴 Laser burned a column', pump: '📈 Pump — boss heals', dump: '📉 Dump — heavy hit', made: (n) => `✨ ${n}!` },
     questsTitle: 'Quests & gifts', collTitle: 'Token collection', collText: 'Pop tokens in fights to level up the cards. Ordinals characters appear for 4, 5 and corners.',
     lvl: ['rookie', 'bronze', 'silver', 'gold'],
     q: {
@@ -91,14 +95,14 @@ const T = {
     },
     go: 'Open', check: 'Check', take: 'Claim', done: '✓', wait: (s) => `${s} s…`,
     qNote: 'The bot checks your channel follow and friends: «Check» → bot → «Back to the game». X can’t be verified — bonus is unverified.',
-    topTitle: 'Block Hunters leaderboard', myTitle: 'My best runs', empty: 'Nobody yet — be the first!',
+    topTitle: `${GN} leaderboard`, myTitle: 'My best runs', empty: 'Nobody yet — be the first!',
     soon: 'Global hunters leaderboard is coming. Your progress is already saved in Telegram.',
     inviteTitle: 'Invite a friend', inviteText: 'Send a friend your link — see who gets further on the map and beats the boss.',
     share: 'Send to a friend', copy: 'Copy link', copied: 'Copied ✓',
-    shareText: 'I hunt legendary Bitcoin blocks in BLOCK HUNTERS. Can you beat my best?',
-    shareWinText: (b) => `I beat the “${b}” boss in BLOCK HUNTERS with Bitcoin, DMT-NAT, TAP and Trac. Your turn:`,
+    shareText: `I hunt legendary Bitcoin blocks in ${GN}. Can you beat my best?`,
+    shareWinText: (b) => `I beat the “${b}” boss in ${GN} with Bitcoin, DMT-NAT, TAP and Trac. Your turn:`,
     quizKick: '// question before the fight · right = 🛡 20 shield', quizOk: '✅ Correct! KAI starts with a 🛡 20 shield', quizNo: (a) => `Not quite: ${a}. No shield this time.`, chest: '🎁 CHAPTER CHEST', chestTxt: (b, s) => `+${b} ₿ bombs for the next fight · super charged to ${s}%`,
-    day: '⚔ Boss of the day', dayWhy: { gas: (f) => `network fees are high (${f} sat/vB)`, bear: (p) => `market is down (${p}% in 24h)`, pump: (p) => `market is up (+${p}% in 24h)`, rot: 'by the daily rotation' }, dayLeft: (n) => `fights today: ${n}`, dayNone: 'No fights left today — come back tomorrow', dayWin: (p) => `+${p} ₿P for the first win of the day`,
+    day: '⚔ Boss of the day', dayWhy: { gas: (f) => `network fees are high (${f} sat/vB)`, bear: (p) => `market is down (${p}% in 24h)`, pump: (p) => `market is up (+${p}% in 24h)`, rot: 'by the daily rotation', weekend: 'weekend — the final boss' }, dayLeft: (n) => `fights today: ${n}`, dayNone: 'No fights left today — come back tomorrow', dayWin: (p) => `+${p} ₿P for the first win of the day`,
     haz: { car: '💥 Car! KAI is stunned', burn: '🔥 Lava! −2', fud: '✕ FUD block! −3', warn: '⚠ Lava is boiling — run!' },
     gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Claim free ticket', gwMicro: 'free · 1 tap · 10 USDT giveaway every week',
     subMenu: (c) => c ? '✅ Check your follow — claim the gift' : '🎁 Follow KAI on Telegram: +200 ₿P · 2 ₿ bombs · chapter 2', subWin: 'New Boss of the day tomorrow, 10 USDT giveaway every week. Follow so you don’t miss it: +200 ₿P for KAI on Telegram', subWinOk: 'New Boss of the day tomorrow — announced in @kai_games', subBtn: 'Follow KAI ›', subBtnOk: 'Boss of the day ›',
@@ -112,10 +116,14 @@ const T2 = lang === 'ru' ? {
   streak: (n, m) => `🔥 Серия побед ${n} · награда ×${m}`, streakLost: (n) => `Серия ${n} прервана — начни новую`,
   loot: (p, g, c, k) => `Добыча боя +${p} ₿P · сокровищ ${g} · лучшее комбо ×${c} · критов ${k}`,
   cardsTitle: '🎴 Выбери карту-бонус', cardsGot: (t) => `Твоя карта: ${t}`, chip: (m) => `🔥×${m}`,
+  bossProg: (n, t) => `Боссы ${n}/${t} · бей любого`, finalLocked: (n) => `🔒 Станок BRRR откроется, когда победишь всех боссов (осталось ${n})`,
+  finalOpen: '🖨 Все боссы повержены — Станок BRRR ждёт!', finalWin: `👑 СТАНОК ОСТАНОВЛЕН! Ты прошёл ${GN}`, toMap: '🗺 К карте', chDone: (n) => `🏁 Глава пройдена: +${n} ₿P`,
 } : {
   streak: (n, m) => `🔥 Win streak ${n} · reward ×${m}`, streakLost: (n) => `Streak of ${n} lost — start a new one`,
   loot: (p, g, c, k) => `Fight loot +${p} ₿P · treasures ${g} · best combo ×${c} · crits ${k}`,
   cardsTitle: '🎴 Pick a bonus card', cardsGot: (t) => `Your card: ${t}`, chip: (m) => `🔥×${m}`,
+  bossProg: (n, t) => `Bosses ${n}/${t} · fight any`, finalLocked: (n) => `🔒 The BRRR Printer opens after you beat every boss (${n} left)`,
+  finalOpen: '🖨 All bosses down — the BRRR Printer awaits!', finalWin: `👑 PRINTER STOPPED! You beat ${GN}`, toMap: '🗺 To the map', chDone: (n) => `🏁 Chapter cleared: +${n} ₿P`,
 };
 document.documentElement.lang = lang;
 document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = T[e.dataset.t]; });
@@ -197,7 +205,15 @@ document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => { c
 
 // ---------- карта главы ----------
 let chIdx = 0;
-const chOpen = (i) => { const ch = BRAND.chapters[i]; if (!ch || ch.soon) return false; if (!ch.gate) return true; if (ch.gate === 'tg') return !!me.q.tg; if (ch.gate === 'ch2') return !!me.ch[2]?.boss; return false; };
+// 03.12 v12: побеждённые боссы (свободный выбор); старый прогресс (босс главы) переносится один раз
+const chBosses = (ch) => [ch.boss, ...(ch.arenas || [])];
+const ALL_BOSSES = BRAND.chapters.flatMap(chBosses).filter((id) => !BRAND.chapters.some((c) => c.final && c.boss === id));
+function beat() {
+  if (!me.beat) { me.beat = {}; const old = { 1: 'bear', 2: 'whale', 3: 'rug' }; for (const k in old) if (me.ch?.[k]?.boss) me.beat[old[k]] = 1; }
+  return me.beat;
+}
+const bossesLeft = () => ALL_BOSSES.filter((id) => !beat()[id]).length;
+const chOpen = (i) => { const ch = BRAND.chapters[i]; if (!ch || ch.soon) return false; if (!ch.gate) return true; if (ch.gate === 'tg') return !!me.q.tg; if (ch.gate === 'ch2') return !!me.ch[2]?.boss || chBosses(BRAND.chapters[1]).some((id) => beat()[id]); return false; };
 const chState = (id) => (me.ch[id] ||= { s: [0, 0, 0, 0, 0, 0, 0], boss: 0 });
 // точки на карте (в % от экрана): змейка снизу вверх, 8-я — арена босса
 // 03.12: рисованная карта-город — точки (ринги и башня босса) в долях КАРТИНКИ (BRAND.art.mapNodes), на экран — с учётом cover
@@ -224,22 +240,40 @@ function openMap(i = chIdx) {
   let cur = st.s.findIndex((s) => !s); if (cur < 0) cur = 7;
   const pts = NODES.map(([x, y]) => `${x},${y}`).join(' ');
   let html = `<svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}" /><polyline class="lit" points="${NODES.slice(0, cur + 1).map(([x, y]) => `${x},${y}`).join(' ')}" /></svg>`;
+  const finLock = ch.final && bossesLeft() > 0;
   NODES.forEach(([x, y], k) => {
-    const boss = k === 7; const done = boss ? st.boss : st.s[k] > 0; const lock = !open || k > cur;
+    const boss = k === 7; const done = boss ? beat()[ch.boss] : st.s[k] > 0; const lock = !open || (boss ? finLock : k > cur);
     const stars = boss ? '' : `<span class="st">${'★'.repeat(st.s[k])}${'☆'.repeat(3 - st.s[k])}</span>`;
     const face = boss ? `<span class="bface" style="background-image:url(media/art/boss-${ch.boss}.webp)"></span>` : `<span class="num">${k + 1}</span>`;
     html += `<button class="node ${boss ? 'boss' : ''} ${done ? 'done' : ''} ${k === cur && open ? 'cur' : ''} ${lock ? 'lock' : ''}" data-k="${k}" style="left:${x}%;top:${y}%">${face}${stars}</button>`;
   });
+  // арены боссов: любой в любом порядке
+  const AN = arenaNodes(ch);
+  (ch.arenas || []).forEach((id, i) => { const p = AN[i]; if (!p) return;
+    html += `<button class="node boss anode ${beat()[id] ? 'done' : ''} ${open ? '' : 'lock'}" data-a="${id}" style="left:${p[0]}%;top:${p[1]}%"><span class="bface" style="background-image:url(media/art/boss-${id}.webp)"></span><span class="aname">${L(BRAND.bosses[id])}</span></button>`; });
   $('mapNodes').innerHTML = html;
-  $('mapNodes').querySelectorAll('.node').forEach((b) => { b.onclick = () => nodeTap(+b.dataset.k); });
+  $('mapNodes').querySelectorAll('.node').forEach((b) => { b.onclick = () => (b.dataset.a ? arenaTap(b.dataset.a) : nodeTap(+b.dataset.k)); });
   const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
-  $('mapFoot').innerHTML = open ? `<b>${cur < 7 ? T.level(cur + 1) + ' · ' + L(BRAND.levels[cur]) + ' · ' + T.goal(ch.goal[cur]) : T.bossLvl + ' · ' + L(BRAND.bosses[ch.boss])}</b><span>${T.bombs(bombs)}</span>`
+  const nb = ALL_BOSSES.length - bossesLeft();
+  $('mapFoot').innerHTML = open ? `<b>${cur < 7 ? T.level(cur + 1) + ' · ' + L(BRAND.levels[cur]) + ' · ' + T.goal(ch.goal[cur]) : T.bossLvl + ' · ' + L(BRAND.bosses[ch.boss])}</b><span>${T2.bossProg(nb, ALL_BOSSES.length)} · ${T.bombs(bombs)}</span>`
     : `<b>${T.chLocked[ch.gate] || ''}</b>`;
+}
+function arenaNodes(ch) {
+  const A = BRAND.art, pts = A?.arenaNodes?.[ch.id] || []; if (!A?.mapSize) return pts.map(([x, y]) => [x * 100, y * 100]);
+  const el = $('map'), W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight;
+  const k = Math.max(W / A.mapSize[0], H / A.mapSize[1]), dw = A.mapSize[0] * k, dh = A.mapSize[1] * k, ox = (W - dw) / 2, oy = (H - dh) * (A.mapY ?? 0.5);
+  return pts.map(([x, y]) => [Math.max(15, Math.min(85, (ox + x * dw) / W * 100)), (oy + y * dh) / H * 100]);
+}
+function arenaTap(id) {
+  const ch = BRAND.chapters[chIdx];
+  if (!chOpen(chIdx)) { toastMsg(T.locked); haptic('light'); return; }
+  haptic('medium'); startBattle({ ...ch, boss: id });
 }
 function nodeTap(k) {
   const ch = BRAND.chapters[chIdx], st = chState(ch.id);
   let cur = st.s.findIndex((s) => !s); if (cur < 0) cur = 7;
-  if (!chOpen(chIdx) || k > cur) { toastMsg(T.locked); haptic('light'); return; }
+  if (k === 7 && chOpen(chIdx) && ch.final && bossesLeft() > 0) { toastMsg(T2.finalLocked(bossesLeft()), true); haptic('light'); return; }
+  if (!chOpen(chIdx) || (k > cur && k < 7)) { toastMsg(T.locked); haptic('light'); return; }
   haptic('medium');
   if (k === 7) startBattle(ch); else startHunt({ ch: ch.id, k, goal: ch.goal[k] });
 }
@@ -299,6 +333,7 @@ function startBattle(ch, pre = {}) {
   battle?.stop(); stage?.stop();
   stage = createStage($('stage'), { boss: ch.boss, bossImg: `media/art/boss-${ch.boss}.webp`, lang, onImpact: (big, crit) => (crit ? sfx.crit() : sfx.hit(big)) });
   const boost = me.boost || {};
+  taunt(b, 0);
   const sk = me.streak || 0; $('kStreak').textContent = T2.chip(streakMul(sk + 1)); show('kStreak', sk > 0);
   battle = createBattle(cv, {
     boss: ch.boss, bombs, shield: Math.min(40, (pre.shield || 0) + (boost.sh || 0)), superStart: Math.max(me.superNext ? BRAND.chest.superStart : 0, boost.sup || 0),
@@ -310,7 +345,8 @@ function startBattle(ch, pre = {}) {
     onSuper: (d) => { stage?.superMove(d); bigShake(); sfx.super(); },
     onAssist: (d) => { stage?.assist(d); sfx.special(); },
     onBossHit: (hit, blocked) => { stage?.bossHit(hit, blocked); sfx.bossHit(!hit); if (hit) bigShake(); },
-    onBoss: (k) => { if (k === 'attack') { stage?.bossAttack(); haptic('heavy'); sfx.bossWarn(); } else { stage?.bossTrick(k); toastMsg(T.toast[k]); } },
+    onBoss: (k) => { if (k === 'attack') { stage?.bossAttack(); haptic('heavy'); sfx.bossWarn(); taunt(b, 1); } else { stage?.bossTrick(k); toastMsg(T.toast[k] || ''); } },
+    onFee: (n) => { stage?.fee(n); },
     onToast: (k) => { toastMsg(T.toast[k]); if (k === 'nomatch' || k === 'ice') sfx.bad(); },
     onMake: (id) => { const h = BRAND.heroes.find((x) => x.id === id); if (h) toastMsg(T.toast.made(L(h))); haptic('medium'); sfx.card(); },
     onEnd: (kind, S) => { stage?.end(kind); kind === 'win' ? sfx.win() : sfx.lose(); endBattle(kind, S); },
@@ -322,6 +358,13 @@ function startBattle(ch, pre = {}) {
   window.__battle = battle;
   const fr = me.friends || 0; show('bFriend', fr > 0); $('bFriend').classList.remove('used');
   $('bFriend').onclick = () => { if (battle?.S.assisted) return; battle?.assist(20 + 5 * Math.min(fr, 6)); $('bFriend').classList.add('used'); toastMsg(lang === 'ru' ? '👥 Друг пришёл на помощь!' : '👥 Your friend jumps in!'); haptic('heavy'); };
+}
+// 03.12: фраза босса — облачко над ним (в начале боя и когда бьёт)
+let tauntT = 0;
+function taunt(b, i) {
+  const t = b.say?.[lang === 'ru' ? 'ru' : 'en']; const el = $('bTaunt'); if (!t || !el) return;
+  el.textContent = i ? t[1 + Math.floor(Math.random() * (t.length - 1))] || t[0] : t[0];
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(tauntT); tauntT = setTimeout(() => el.classList.remove('on'), i ? 1800 : 2600);
 }
 function renderBattle(S) {
   if (!S || !fightCh) return;
@@ -382,12 +425,18 @@ function endBattle(kind, S) {
         $('boMain').textContent = T.fight; $('boMain').onclick = () => openDay(); $('boDetail').textContent += firstWin ? ' · ' + T.dayWin(BRAND.daily.win) : '';
         show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); renderBossSub(true); haptic('ok'); save(); return;
       }
-      const first = !st.boss; st.boss = 1;
-      award(rw(first ? BRAND.reward.boss + BRAND.reward.chapter : BRAND.reward.bossRepeat), 'boss');
-      if (first) { me.bombs += BRAND.chest.bombs; me.superNext = 1; $('boChest').innerHTML = `<i class="cube big"></i><b>${T.chest} +${BRAND.reward.boss + BRAND.reward.chapter} ₿P</b><span>${T.chestTxt(BRAND.chest.bombs, BRAND.chest.superStart)}</span>`; show('boChest', true); }
-      const nextOpen = chOpen(chIdx + 1);
-      $('boMain').textContent = nextOpen ? T.nextCh : T.fight;
-      $('boMain').onclick = () => nextOpen ? openMap(chIdx + 1) : startBattle(fightCh);
+      // 03.12 v12: награда за каждого босса; глава пройдена — когда побеждены все её боссы (сундук + очки главы)
+      const id = fightCh.boss, first = !beat()[id]; beat()[id] = 1;
+      award(rw(first ? BRAND.reward.boss : BRAND.reward.bossRepeat), 'boss');
+      const ch = BRAND.chapters.find((c) => c.id === fightCh.id) || fightCh;
+      const chDone = !st.boss && chBosses(ch).every((x) => beat()[x]);
+      if (chDone) { st.boss = 1; award(BRAND.reward.chapter, 'chapter'); me.bombs += BRAND.chest.bombs; me.superNext = 1; $('boChest').innerHTML = `<i class="cube big"></i><b>${T.chest} +${BRAND.reward.chapter} ₿P</b><span>${T.chestTxt(BRAND.chest.bombs, BRAND.chest.superStart)}</span>`; show('boChest', true); }
+      else show('boChest', false);
+      if (first && ch.final) $('boDetail').textContent = T2.finalWin;
+      else if (first && !bossesLeft()) $('boDetail').textContent += ' · ' + T2.finalOpen;
+      const nextOpen = chDone && chOpen(chIdx + 1);
+      $('boMain').textContent = nextOpen ? `▶ ${lang === 'ru' ? 'Глава' : 'Chapter'} ${BRAND.chapters[chIdx + 1].id}` : T2.toMap;
+      $('boMain').onclick = () => nextOpen ? openMap(chIdx + 1) : openMap();
       haptic('ok');
     } else { $('boMain').textContent = T.fight; $('boMain').onclick = () => fightCh.daily ? openDay() : startBattle(fightCh); }
     if (!win || fightCh.daily) show('boChest', false);
@@ -419,6 +468,7 @@ async function bossOfDay() {
     const ch = +(c.bitcoin?.usd_24h_change || 0).toFixed(1);
     if (ch <= D.bearPct) { boss = 'bear'; why = T.dayWhy.bear(ch); } else if (ch >= D.pumpPct) { boss = 'pump'; why = T.dayWhy.pump(ch); }
   } catch {}
+  if (!boss && D.weekend && [0, 6].includes(new Date().getDay())) { boss = D.weekend; why = T.dayWhy.weekend; }   // 03.12: выходные — финальный Станок
   if (!boss) { const n = Math.floor(Date.now() / 864e5); boss = D.rotate[n % D.rotate.length]; }
   dayInfo = { date: today(), boss, why }; return dayInfo;
 }
