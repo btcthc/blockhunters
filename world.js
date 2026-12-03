@@ -234,6 +234,27 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); rt
 field.remove(kai); scene.add(kai); kai.position.set(7.7, 0, 4.6); kai.rotation.y = 0.4;
 const board = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.5), M.cy); board.position.y = 0.06; kai.add(board);
 field.remove(coins); scene.add(coins);
+// 03.12: рисованный KAI (выбор владельца, вариант 1) — спрайт-картинка вместо кубического робота: стойка, бег, оглушение.
+// Смотрит по ходу движения (отражение по экрану). Кубическая модель скрыта, ховерборд — только над пропастью.
+const kaiSpr = (() => {
+  const L = new THREE.TextureLoader(), t = {};
+  for (const k of ['idle', 'run', 'hit']) { const tx = L.load('media/toon/kai-' + k + '.webp'); tx.colorSpace = THREE.SRGBColorSpace; t[k] = tx; }
+  const m = new THREE.SpriteMaterial({ map: t.idle, transparent: true, depthWrite: false, alphaTest: 0.35 }); m.color.setScalar(0.9);
+  const s = new THREE.Sprite(m); s.center.set(0.5, 0.03); s.scale.set(2.4, 2.4, 1); s.renderOrder = 3; kai.add(s);
+  kai.children.forEach((c) => { if (c !== s && c !== board) c.visible = false; });
+  return { s, m, t, flip: false, cur: 'idle' };
+})();
+const camR = new THREE.Vector3();
+function kaiLook(moving, stun, dx, dz) {
+  const want = stun ? 'hit' : moving ? 'run' : 'idle';
+  if (want !== kaiSpr.cur) { kaiSpr.cur = want; kaiSpr.m.map = kaiSpr.t[want]; kaiSpr.m.needsUpdate = true; }
+  if (moving) {
+    camR.setFromMatrixColumn(camera.matrixWorld, 0);
+    const f = dx * camR.x + dz * camR.z < -0.05 ? true : dx * camR.x + dz * camR.z > 0.05 ? false : kaiSpr.flip;
+    if (f !== kaiSpr.flip) { kaiSpr.flip = f; for (const k in kaiSpr.t) { kaiSpr.t[k].repeat.x = f ? -1 : 1; kaiSpr.t[k].offset.x = f ? 1 : 0; } }
+  }
+  kaiSpr.s.position.y = moving ? Math.abs(Math.sin(t * 13)) * 0.09 : Math.sin(t * 4) * 0.02;
+}
 
 // точки, где появляются блоки (верх островов, без зданий)
 const SPOTS = [
@@ -438,8 +459,8 @@ function gameStep(dt) {
   }
   const top = islandTop(kai.position.x, kai.position.z);
   kai.position.y += ((top === null ? 0.6 : top) - kai.position.y) * Math.min(1, dt * 10);
-  board.visible = moving || top === null;
-  const s = Math.sin(t * 10) * 0.6; kai.userData.legL.rotation.x = moving ? s : 0.15; kai.userData.legR.rotation.x = moving ? -s : -0.15;
+  board.visible = top === null;
+  kaiLook(moving, G.stun > 0, tmp.x, tmp.z);
   if (G.state === 'menu') kai.rotation.y += dt * 0.6;
   // монеты кружат над KAI (в меню)
   for (let n = 0; n < 5; n++) { const a = t * 1.5 + n * 1.25; o.position.set(kai.position.x + Math.cos(a) * 1.6, kai.position.y + 4.4 + Math.sin(t * 3 + n) * 0.25, kai.position.z + Math.sin(a) * 1.3); o.rotation.set(0, t * 4 + n, 0); o.scale.setScalar(G.state === 'play' ? 0.0001 : 1); o.updateMatrix(); coins.setMatrixAt(n, o.matrix); }

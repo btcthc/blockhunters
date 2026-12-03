@@ -3,7 +3,7 @@
 // Каскады = комбо (счётчик «КОМБО ×N»), фигуры Ordinals = спецудары, суперудар = серия, конец — добивание и K.O.
 // Лёгкая графика: один 2D-холст, фон рисуется один раз, без shadowBlur в кадре, частиц не больше 70.
 //
-// Как поменять бойцов: герой — BRAND.hero (skin — цвета; img — картинка вместо рисованного бойца, смотрит вправо),
+// Как поменять бойцов: герой — BRAND.hero (sprites — рисованный KAI по позам, 03.12; skin — цвета; img — одна картинка, смотрит вправо),
 // босс — картинка media/art/boss-<id>.webp (смотрит влево). Позы героя — P ниже, приёмы — MOVES.
 import { BRAND } from './brand.js';
 import { tile } from './tokens.js';
@@ -56,6 +56,10 @@ const MOVES = {
   ko:      [['hurt', 110], ['ko', 520]],
   win:     [['win', 320]],
 };
+// поза → спрайт рисованного KAI (BRAND.hero.sprites)
+const SPR = { idle: 'idle', idle2: 'idle', wind: 'guard', wind2: 'guard', kwind: 'guard', crouch: 'guard', block: 'guard',
+  jab: 'punch', cross: 'punch', palm: 'punch', upper: 'punch', slam: 'punch', dash1: 'punch', dash2: 'punch',
+  kick: 'kick', fly: 'kick', heal: 'win', charge: 'win', raise: 'win', win: 'win', hurt: 'hit', ko: 'hit' };
 const TOKEN_MOVE = Object.fromEntries(BRAND.tokens.map((t) => [t.id, t.move]));
 const SPECIAL_MOVE = { ape: 'upper', cat: 'flykick', puppet: 'slam', bomb: 'slam' };
 const TX = {
@@ -72,6 +76,9 @@ export function createStage(canvas, opt) {
   let W = 0, H = 0, dpr = 1, bg = null, bossSprite = null, heroImg = null;
   const bossImg = new Image(); bossImg.onload = () => { bossSprite = null; }; bossImg.src = opt.bossImg;
   if (hero.img) { heroImg = new Image(); heroImg.src = hero.img; }
+  // 03.12: рисованный KAI — спрайт на каждую позу (media/toon/kai-<поза>.webp, смотрит вправо)
+  const spr = {}; if (hero.sprites) for (const k of hero.sprites.list) { const im = new Image(); im.src = hero.sprites.base + k + '.webp'; spr[k] = im; }
+  const ringImg = BRAND.art?.ring ? Object.assign(new Image(), { src: BRAND.art.ring }) : null; if (ringImg) ringImg.onload = () => { bg = null; };
 
   // ---- состояние ----
   let clock = 0, freeze = 0, slow = 1, slowT = 0, shake = 0, flash = 0, flashCol = '255,255,255';
@@ -93,6 +100,14 @@ export function createStage(canvas, opt) {
   function makeBg() {
     const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     const b = c.getContext('2d'); b.scale(dpr, dpr);
+    if (ringImg?.complete && ringImg.naturalWidth) {   // рисованный ринг на крыше (FLUX), по ширине сцены, пол ринга — у ног бойцов
+      const iw = ringImg.naturalWidth, ih = ringImg.naturalHeight, rf = BRAND.art.ringFloor || .8, gy = ground();
+      const k = Math.max(W / iw, H / ih, gy / (ih * rf), (H - gy) / (ih * (1 - rf))) * 1.02;   // пол ринга (доля rf высоты арта) — на линии ног
+      const dw = iw * k, dh = ih * k; b.drawImage(ringImg, (W - dw) / 2, gy - dh * rf, dw, dh);
+      const v = b.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(7,9,13,.35)'); v.addColorStop(.25, 'rgba(7,9,13,0)'); v.addColorStop(1, 'rgba(7,9,13,.25)');
+      b.fillStyle = v; b.fillRect(0, 0, W, H);
+      return c;
+    }
     const sky = b.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#1a0b45'); sky.addColorStop(.62, '#2a0f5e'); sky.addColorStop(1, '#07090D');
     b.fillStyle = sky; b.fillRect(0, 0, W, H);
     // ₿-солнце
@@ -119,8 +134,9 @@ export function createStage(canvas, opt) {
   // босс: арт с мягкой круглой маской, чтобы фон арта растворился в сцене
   function makeBoss() {
     if (!bossImg.complete || !bossImg.naturalWidth) return null;
-    const S = Math.round(H * 1.02 * dpr); const c = document.createElement('canvas'); c.width = c.height = S; const b = c.getContext('2d');
+    const S = Math.round(H * (BRAND.art?.cut ? .9 : 1.02) * dpr); const c = document.createElement('canvas'); c.width = c.height = S; const b = c.getContext('2d');
     b.drawImage(bossImg, 0, 0, S, S);
+    if (BRAND.art?.cut) return c;   // 03.12: рисованные боссы уже вырезаны (прозрачный фон) — маска не нужна
     b.globalCompositeOperation = 'destination-in';
     const m = b.createRadialGradient(S * .5, S * .48, S * .28, S * .5, S * .5, S * .5); m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)');
     b.fillStyle = m; b.fillRect(0, 0, S, S);
@@ -148,6 +164,14 @@ export function createStage(canvas, opt) {
     const hx = bx, hy = by - hipH;
     g.save();
     if (p.fall) { g.translate(bx, by); g.rotate(p.fall); g.translate(-bx, -by); }
+    const sp = spr[SPR[H_.cur] || 'idle'];
+    if (sp?.complete && sp.naturalWidth) {   // рисованный KAI: спрайт позы, наклон и подпрыгивание от костей
+      const s = f * 1.12, fx_ = bx, fy = by, bob = H_.keys ? 1 : 1 + Math.sin(clock * 5) * .018;
+      g.translate(fx_, fy); g.rotate(p.lean * .3); g.scale(1 / bob, bob);
+      g.drawImage(sp, -s / 2, -s * .985, s, s); g.restore();
+      H_.chest = [fx_, fy - s * .42]; H_.fist = [fx_ + s * .42, fy - s * .52]; H_.foot = [fx_ + s * .3, fy - s * .1];
+      return;
+    }
     if (heroImg?.complete && heroImg.naturalWidth) {   // герой-картинка вместо рисованного (BRAND.hero.img)
       const s = f * 1.15; g.translate(hx, by - s * .5); g.rotate(p.lean * .5); g.drawImage(heroImg, -s / 2, -s / 2, s, s); g.restore(); return;
     }
@@ -196,11 +220,12 @@ export function createStage(canvas, opt) {
   }
   function stepHero(dt) {
     if (!H_.keys) {   // стойка: покачивание
+      if (!H_.hold) H_.cur = 'idle';
       const k = (Math.sin(clock * 5) + 1) / 2; mix(H_.pose, P.idle, P.idle2, k); return;
     }
     const speed = H_.queue.length > 1 ? 1.8 : H_.queue.length ? 1.3 : 1;
     H_.t += dt * 1000 * speed;
-    const [pose, ms, evName] = H_.keys[H_.i];
+    const [pose, ms, evName] = H_.keys[H_.i]; H_.cur = pose;
     const k = Math.min(1, H_.t / ms);
     mix(H_.pose, H_.from, P[pose], ease(k));
     if (k >= 1) {
@@ -262,7 +287,7 @@ export function createStage(canvas, opt) {
   }
   function drawBoss() {
     if (!bossSprite) bossSprite = makeBoss();
-    const s = H * 1.02, cx = bossX() + B.x, cy = ground() - s * .46 - B.y;
+    const s = H * (BRAND.art?.cut ? .9 : 1.02), cx = bossX() + B.x, cy = ground() - s * .46 - B.y;
     g.save(); g.translate(cx, cy + s * .4); g.rotate(B.rot); g.scale(B.sc, B.sc); g.translate(0, -s * .4);
     g.globalAlpha = 1 - B.ko * .55;
     // тень на полу

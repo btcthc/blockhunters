@@ -158,9 +158,11 @@ let screen = 'menu';
 const SCREENS = ['menu', 'map', 'hud', 'over', 'battle', 'bover'];
 function go(name) {
   closeSheets(); screen = name;
-  const fx = name === 'menu' || name === 'bover'; document.body.dataset.scr = name; fx ? bg.start() : bg.stop();
+  // 03.12: меню — рисованная картинка (BRAND.art.menu): 3D-мир и шейдер в меню спят — легче для слабых телефонов
+  const artMenu = name === 'menu' && !!BRAND.art?.menu;
+  const fx = (name === 'menu' && !artMenu) || name === 'bover'; document.body.dataset.scr = name; fx ? bg.start() : bg.stop();
   SCREENS.forEach((s) => show(s, s === name));
-  const cover = name === 'map' || name === 'battle' || name === 'bover';
+  const cover = name === 'map' || name === 'battle' || name === 'bover' || artMenu;
   game.sleep(cover); $('world').style.visibility = cover ? 'hidden' : '';
   const canBack = name !== 'menu' && name !== 'hud';
   show('bBack', canBack); canBack ? tg?.BackButton?.show() : tg?.BackButton?.hide();
@@ -187,9 +189,19 @@ let chIdx = 0;
 const chOpen = (i) => { const ch = BRAND.chapters[i]; if (!ch || ch.soon) return false; if (!ch.gate) return true; if (ch.gate === 'tg') return !!me.q.tg; if (ch.gate === 'ch2') return !!me.ch[2]?.boss; return false; };
 const chState = (id) => (me.ch[id] ||= { s: [0, 0, 0, 0, 0, 0, 0], boss: 0 });
 // точки на карте (в % от экрана): змейка снизу вверх, 8-я — арена босса
-const NODES = [[84, 84], [49, 78], [33, 67], [66, 65], [49, 54], [14, 50], [43, 40], [49, 21]];   // под острова арта map-ch1 (FLUX, 30.11)
+// 03.12: рисованная карта-город — точки (ринги и башня босса) в долях КАРТИНКИ (BRAND.art.mapNodes), на экран — с учётом cover
+const NODES_OLD = [[84, 84], [49, 78], [33, 67], [66, 65], [49, 54], [14, 50], [43, 40], [49, 21]];   // воксельная карта 30.11 (в % экрана)
+if (BRAND.art) document.body.classList.add('toon');   // 03.12: рисованный стиль (карта, бой, меню)
+function mapNodes() {
+  const A = BRAND.art; if (!A?.mapNodes) return NODES_OLD;
+  const el = $('map'), W = el.clientWidth || innerWidth, H = el.clientHeight || innerHeight;
+  const k = Math.max(W / A.mapSize[0], H / A.mapSize[1]), dw = A.mapSize[0] * k, dh = A.mapSize[1] * k;
+  const ox = (W - dw) / 2, oy = (H - dh) * (A.mapY ?? 0.5);
+  return A.mapNodes.map(([x, y]) => [Math.max(9, Math.min(91, (ox + x * dw) / W * 100)), (oy + y * dh) / H * 100]);
+}
 function openMap(i = chIdx) {
   chIdx = i; go('map');
+  const NODES = mapNodes();
   const ch = BRAND.chapters[chIdx], st = chState(ch.id);
   $('chName').textContent = `${lang === 'ru' ? 'ГЛАВА' : 'CHAPTER'} ${ch.id} · ${L(ch).toUpperCase()}`;
   $('mapBg').style.backgroundImage = `url(media/art/map-ch${ch.id}.webp), url(media/art/map-ch1.webp)`;
@@ -534,7 +546,7 @@ function hud() {
 requestAnimationFrame(hud);
 window.__bg = bg;
 window.__game = game; window.__stars = STARS.enabled;
-window.__app = { screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go };
+window.__app = { screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), streamBoss: (boss) => startBattle({ id: 'live', boss, daily: true }, { asked: 1 }), bosses: BRAND.bosses,openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go };
 void HERO_IDS; void ONLINE; void API; void initData;
 
 // код задания от бота: ?qv=<base64 JSON>.<подпись r||s> — проверяем подпись открытым ключом и что код наш и свежий

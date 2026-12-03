@@ -85,6 +85,12 @@ button{font:inherit;color:inherit}
 
 /* ---- карта ---- */
 #map{background:var(--night);padding-bottom:calc(12px + var(--safe-b))}
+#menuBg{position:absolute;inset:0;background:var(--night) url(media/art/map-ch1.webp) center 35%/cover no-repeat;pointer-events:none;z-index:-1;filter:saturate(.9) brightness(.8)}
+#menuBg::after{content:"";position:absolute;inset:0;background:linear-gradient(#07090De0,#07090D66 30%,#07090D22 45%,#07090Daa 62%,#07090Df2)}
+.menuHero{display:none;align-self:center;height:clamp(120px,24vh,230px);width:auto;margin:-6px 0 -10px;filter:drop-shadow(0 6px 0 #0b0620) drop-shadow(0 0 18px #00f0ff55);animation:hfloat 2.4s ease-in-out infinite;pointer-events:none}
+body.toon .menuHero{display:block}
+@keyframes hfloat{50%{transform:translateY(-6px)}}
+#menu{z-index:0}
 #mapBg{position:absolute;inset:0;background:var(--night) center/cover no-repeat;pointer-events:none}
 #mapBg::after{content:"";position:absolute;inset:0;background:linear-gradient(#07090Dcc,#07090D33 22%,#07090D33 70%,#07090Dee),radial-gradient(#ffffff08 1px,transparent 1.3px);background-size:auto,6px 6px}
 .maphead{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -232,6 +238,9 @@ body.shake #battle{animation:fshake .3s}
 /* эфир: счёт и ссылка на Telegram KAI (задача 133) */
 .spanel .tgl{font:600 17px JBM,monospace;color:var(--cy)}
 .spanel.left .bot{font-size:22px;word-break:break-all}
+.spanel .tgl.game{color:var(--sun);font-weight:800}
+.spanel .tgrow{display:flex;align-items:center;gap:12px;text-align:left}
+.spanel .qrtg{width:96px;height:96px;border-radius:8px;border:4px solid var(--cy);flex:none}
 .sscore{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sscore div{background:var(--deep);border:2px solid #3a2a6e;border-radius:12px;padding:8px;text-align:center}
 .sscore b{display:block;font:900 30px Unbounded;color:var(--sun)}.sscore span{font-size:13px;color:var(--dim)}
@@ -242,6 +251,41 @@ body.shake #battle{animation:fshake .3s}
   animation:sdpulse 1s ease-in-out infinite}
 .sdanger.on{display:block}
 @keyframes sdpulse{50%{transform:translateX(-50%) scale(1.06)}}
+/* 02.12 эфир «чат управляет игрой»: руль, выбор босса, прогнозы, рынок BTC, реплики KAI, бегущая строка */
+body.stream .spanel{bottom:76px;top:28px;gap:10px;padding:20px}
+body.stream .spanel .qr{width:min(100%,230px)}
+.ksay{width:100%;display:flex;gap:12px;align-items:flex-start;text-align:left;background:#fff;color:var(--deep);border-radius:16px;padding:12px 14px;border:3px solid var(--deep);box-shadow:5px 5px 0 var(--mg);min-height:84px}
+.ksay i{flex:none;font:900 18px Unbounded;font-style:normal;color:#fff;background:var(--vi);border-radius:10px;padding:6px 8px}
+.ksay p{font:700 20px/1.25 Unbounded,sans-serif!important;color:var(--deep)}
+.ksay.pop{animation:kpop .35s ease-out}
+@keyframes kpop{0%{transform:scale(.9);opacity:.3}100%{transform:none;opacity:1}}
+.cmds{width:100%;text-align:left}.cmds p{font-size:17px!important;margin:3px 0!important}.cmds b{color:var(--cy);font-family:JBM,monospace}
+.steer .srow{display:flex;align-items:center;gap:14px;background:var(--deep);border:2px solid var(--cy);border-radius:12px;padding:8px 12px}
+.steer .srow i{font-style:normal;font-size:44px;line-height:1}.steer .srow b{display:block;font:900 26px Unbounded;color:var(--cy)}
+.steer .srow span{font-size:17px;color:var(--dim)}.steer u{text-decoration:none;color:var(--sun);font-weight:800}
+.vote .vrow{height:46px;margin:5px 0}
+.vote .vrow em{position:relative;font:600 15px JBM,monospace;color:var(--sun);font-style:normal;max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vote .vrow.boss i{background:var(--deep) center/cover no-repeat;border-radius:10px;width:40px;height:40px}
+.vote .vrow strong{position:relative;font:800 17px Unbounded;color:#fff}
+.pred .prow{position:relative;display:flex;align-items:center;height:42px;margin:5px 0;padding:0 12px;border-radius:12px;background:var(--deep);border:2px solid #3a2a6e;overflow:hidden}
+.pred .prow span{position:absolute;inset:0 auto 0 0;transition:width .3s}.pred .win span{background:#3cff8a44}.pred .lose span{background:#ff285055}
+.pred .prow strong{position:relative;font:800 16px Unbounded;color:#fff}.pred .prow b{position:relative;margin-left:auto;font:600 22px JBM,monospace}
+#sTop li em{font-style:normal;color:var(--dim);font:500 14px JBM,monospace;margin-left:auto;margin-right:14px}
+#sTop{margin:0;padding-left:26px}
+.sticker-line{position:fixed;left:0;right:0;bottom:0;height:56px;z-index:8;display:flex;align-items:center;justify-content:center;background:var(--deep);border-top:3px solid var(--mg);overflow:hidden}
+.sticker-line span{font:800 24px JBM,monospace;color:#fff;white-space:nowrap}
+.sflash{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:9;font:900 42px Unbounded;max-width:620px;overflow:hidden;text-overflow:ellipsis;color:#fff;text-shadow:4px 4px 0 var(--mg),-2px -2px 0 var(--deep);opacity:0;pointer-events:none;white-space:nowrap}
+.sflash.on{animation:sflash 1.6s ease-out}
+@keyframes sflash{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+.smarket{position:fixed;left:50%;top:150px;transform:translate(-50%,-30px);z-index:10;display:flex;gap:16px;align-items:center;width:580px;padding:14px;border-radius:18px;border:4px solid var(--deep);box-shadow:7px 7px 0 var(--deep);opacity:0;transition:.4s;pointer-events:none}
+.smarket.on{opacity:1;transform:translate(-50%,0)}.smarket.up{background:#16a34a}.smarket.down{background:#ff2850}
+.smarket img{width:130px;height:130px;border-radius:14px;object-fit:cover;border:3px solid #fff;flex:none}
+.smarket b{display:block;font:900 28px Unbounded;color:#fff}.smarket strong{display:block;font:800 34px JBM,monospace;color:#fff}
+.smarket span{display:block;font:800 17px Unbounded;color:#fff;margin-top:4px}
+.spre{position:fixed;left:calc(50% - 300px);width:600px;top:120px;z-index:9;display:none;flex-direction:column;align-items:center;gap:10px;padding:22px;border-radius:22px;background:rgba(20,10,46,.95);border:3px solid var(--mg);box-shadow:8px 8px 0 var(--deep);text-align:center}
+.spre.on{display:flex}.spre img{width:300px;height:300px;object-fit:cover;border-radius:18px;border:4px solid var(--cy)}
+.spre b{font:900 32px Unbounded;color:#fff;text-shadow:3px 3px 0 var(--mg)}.spre p{margin:0;font:800 22px Unbounded;color:var(--cy)}
+.spre .warn{color:#ff5a7a}.spre .big{font:900 64px Unbounded;color:var(--sun)}
 
 /* 02.12 подписка на Telegram KAI: плашка в меню и зов после победы над боссом */
 .subcta{display:block;width:100%;padding:9px 12px;border-radius:12px;border:2px dashed var(--sun);background:#140A2Ecc;color:#fff;font:800 12px/1.3 Unbounded,system-ui;text-align:center;cursor:pointer;animation:pop .5s}
@@ -249,3 +293,23 @@ body.shake #battle{animation:fshake .3s}
 .subbox{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:10px 12px;border-radius:12px;border:2px solid var(--cy);background:#00F0FF14;text-align:left}
 .subbox span{flex:1;font-size:12px;line-height:1.35;color:#E4DBFF}
 .subbox .subbtns{display:flex;gap:8px}.subbox .subbtns .btn{flex:1}
+
+/* 03.12 рисованный стиль карты: ринги-уровни — круглые значки с толстой обводкой, как в комиксе */
+body.toon #mapBg::after{background:linear-gradient(#07090Db0,#07090D00 18%,#07090D00 76%,#07090Dd0)}
+body.toon #mapNodes polyline{stroke:#ffffff55;stroke-dasharray:2 3;stroke-width:3}
+body.toon #mapNodes polyline.lit{stroke:var(--sun);stroke-dasharray:none;filter:none;stroke-width:4}
+body.toon .node{width:50px;height:50px}
+body.toon .node .num{font:900 20px Unbounded;color:#1b1030}
+body.toon .node .num::before{inset:3px;border-radius:50%;transform:none;background:radial-gradient(circle at 35% 30%,#fff,#d7dbe6 60%,#9aa3b8);border:4px solid #0b0620;box-shadow:0 4px 0 #0b0620,0 0 0 3px #ffffffaa}
+body.toon .node.done .num{color:#3a1a00}body.toon .node.done .num::before{background:radial-gradient(circle at 35% 30%,#ffe09a,#ffa529 55%,#e0710a)}
+body.toon .node.lock .num{color:#6c6488}body.toon .node.lock .num::before{background:#3b3556;box-shadow:0 3px 0 #0b0620}
+body.toon .node.cur .num{color:#fff}body.toon .node.cur .num::before{background:radial-gradient(circle at 35% 30%,#ff8ae6,#ff2bd6 60%,#b00092);animation:tbeat 1s infinite}
+@keyframes tbeat{50%{box-shadow:0 4px 0 #0b0620,0 0 0 7px #ff2bd666}}
+body.toon .node .st{color:#ffc23d;text-shadow:0 2px 0 #0b0620,0 0 4px #0b0620}
+body.toon .node.boss{width:104px;height:104px}
+body.toon .bface{background:radial-gradient(#3a2a6e,#140a2e) center/cover;border:4px solid #0b0620;box-shadow:0 0 0 4px var(--sun),0 6px 0 4px #0b0620}
+body.toon .bface{background-color:#2a1d55;background-size:112%;background-position:center 30%}
+body.toon .node.boss::after{background:var(--sun);color:#0b0620;border-color:#0b0620}
+/* 03.12: в логотипе вместо ₿-куба — голова рисованного KAI */
+.logo .cube{width:1.05em;height:1.05em}
+.logo .cube::before{content:"";background:#140a2e url(media/toon/icon-192.png) center/cover;border:.05em solid var(--deep);border-radius:50%;box-shadow:.06em .06em 0 var(--mg),0 0 0 .04em var(--sun)}

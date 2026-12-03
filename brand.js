@@ -4,7 +4,13 @@
 export const BRAND = {
   name: 'BLOCK HUNTERS',
   points: { ru: 'очки', en: 'points', icon: '₿P' },
-  hero: { id: 'kai', name: 'KAI', colors: ['#00F0FF', '#FF9A1F'] },
+  // 03.12: герой — рисованный робот KAI (выбор владельца, вариант 1): спрайты поз media/toon/kai-<поза>.webp (game/tools/kai_art.py → kai_cut.py)
+  hero: { id: 'kai', name: 'KAI', colors: ['#00F0FF', '#FF9A1F'],
+          sprites: { base: 'media/toon/kai-', list: ['idle', 'run', 'punch', 'kick', 'guard', 'hit', 'win'] } },
+  // рисованный стиль (03.12): ринг боя, меню; боссы и карта — media/art/ (вырезаны, прозрачный фон → cut)
+  art: { ring: 'media/toon/ring.webp', ringFloor: .78, menu: 'media/art/map-ch1.webp', cut: true,
+         // карта-город (media/art/map-ch1.webp, 768×1344): ринги 1–7 по дороге и башня босса — в долях картинки
+         mapSize: [768, 1344], mapNodes: [[.35, .856], [.47, .74], [.31, .66], [.19, .628], [.21, .545], [.62, .55], [.73, .36], [.5, .17]] },
   rival: 'RUST', drone: 'PING',
   bot: 'blockhuntersgame_bot',   // бот игры (kai/gamebot.py, 30.11); ?bot= в ссылке переопределяет
   giveawayBot: 'kai_chain_bot',  // розыгрыш KAI (kai/tggrow.py): /start gwplay

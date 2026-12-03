@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>BLOCK HUNTERS</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="media/toon/icon-192.png"><link rel="apple-touch-icon" href="media/toon/icon-192.png">
 <!-- адрес бэкенда (Cloudflare Worker). Пусто = прогресс в Telegram CloudStorage -->
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preload" href="fonts/unbounded-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=9">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=7","./brand.js":"./brand.js?v=7","./tokens.js":"./tokens.js?v=7","./fighters.js":"./fighters.js?v=7","./stream.js":"./stream.js?v=7"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=8","./brand.js":"./brand.js?v=8","./tokens.js":"./tokens.js?v=8","./fighters.js":"./fighters.js?v=8","./stream.js":"./stream.js?v=9","./world.js":"./world.js?v=8"}}</script>
 </head>
 <body>
 <div id="world"></div>
@@ -27,11 +27,13 @@
 
 <!-- меню -->
 <section id="menu" class="screen">
+  <div id="menuBg"></div>
   <div class="top">
     <div class="sticker">// LEGENDARY BLOCK HUNTER</div>
     <h1 class="logo"><i class="cube"></i><span>BLOCK<br>HUNTERS</span></h1>
     <p class="tag" data-t="tag"></p>
   </div>
+  <img class="menuHero" src="media/toon/kai-idle.webp" alt="KAI">
   <div class="bottom">
     <button class="btn main" id="bPlay" data-t="play"></button>
     <button class="subcta hidden" id="bSub"></button>
@@ -169,6 +171,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
