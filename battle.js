@@ -276,7 +276,7 @@ export function createBattle(canvas, opt) {
   async function bossTurn() {
     S.toBoss = boss.every;
     opt.onBoss?.('attack');
-    await anim(380, () => {});
+    await anim(500, () => {});   // v14: босс успевает добежать/долететь до KAI своим приёмом
     S.turns = (S.turns || 0) + 1;
     let hit = Math.round((boss.trick === 'pump' ? (S.turns % 2 ? 6 : boss.hit + 12) : boss.hit) * BAL.hit);   // памп-н-дамп: слабый / сильный удар по очереди
     if (S.rage) hit = Math.round(hit * S.rage);

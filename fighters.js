@@ -1,10 +1,10 @@
-// Сцена боя «как в файтинге» над полем шариков (01.12). Свой рисунок, без чужих персонажей.
+// Сцена боя «как в файтинге» над полем шариков (01.12; v14 03.12 — бойцы-актёры с приёмами). Свой рисунок, без чужих персонажей.
 // Каждый сбор на поле = удар героя: Bitcoin — джеб/кросс, DMT-NAT — пинок, TAP — блок, Trac — лечение, Ordinals — заряд.
 // Каскады = комбо (счётчик «КОМБО ×N»), фигуры Ordinals = спецудары, суперудар = серия, конец — добивание и K.O.
 // Лёгкая графика: один 2D-холст, фон рисуется один раз, без shadowBlur в кадре, частиц не больше 70.
 //
 // Как поменять бойцов: герой — BRAND.hero (sprites — рисованный KAI по позам, 03.12; skin — цвета; img — одна картинка, смотрит вправо),
-// босс — картинка media/art/boss-<id>.webp (смотрит влево). Позы героя — P ниже, приёмы — MOVES.
+// босс — картинка media/art/boss-<id>.webp (смотрит влево). Приёмы KAI — HM, реакции босса — RE, атаки боссов — BST/BA (v14).
 import { BRAND } from './brand.js';
 import { tile } from './tokens.js';
 
@@ -15,55 +15,6 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (x) => 1 - (1 - x) * (1 - x);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
-// ---- позы героя: углы от «вниз», плюс = вперёд (к боссу); локоть и колено — относительно верхней части ----
-// x, y — сдвиг (доли роста), lean — наклон корпуса, aF/aB — передняя/задняя рука [плечо, локоть], lF/lB — ноги [бедро, колено]
-const P = {
-  idle:   { x: 0,    y: 0,    lean: .14, aF: [.75, 1.85], aB: [.45, 2.0],  lF: [.38, -.3],  lB: [-.32, -.05] },
-  idle2:  { x: 0,    y: -.012, lean: .1, aF: [.7, 1.95],  aB: [.4, 2.1],   lF: [.38, -.36], lB: [-.32, -.1] },
-  wind:   { x: -.04, y: 0,    lean: .02, aF: [.55, 2.2],  aB: [.5, 2.0],   lF: [.32, -.4],  lB: [-.36, -.1] },
-  jab:    { x: .30,  y: 0,    lean: .38, aF: [1.62, .02], aB: [.5, 2.05],  lF: [.62, -.25], lB: [-.5, 0] },
-  wind2:  { x: -.05, y: 0,    lean: -.04, aF: [.7, 1.9],  aB: [.2, 2.3],   lF: [.3, -.4],   lB: [-.4, -.1] },
-  cross:  { x: .38,  y: 0,    lean: .48, aF: [.9, 1.7],   aB: [1.58, .02], lF: [.7, -.3],   lB: [-.55, .05] },
-  kwind:  { x: -.02, y: 0,    lean: -.1, aF: [.9, 1.7],   aB: [.2, 1.9],   lF: [1.0, -1.9], lB: [-.2, 0] },
-  kick:   { x: .34,  y: 0,    lean: -.42, aF: [.9, 1.8],  aB: [-.5, 1.4],  lF: [1.78, 0],   lB: [-.12, 0] },
-  block:  { x: -.04, y: 0,    lean: -.04, aF: [1.25, 2.45], aB: [1.05, 2.55], lF: [.42, -.4], lB: [-.36, -.1] },
-  heal:   { x: 0,    y: .02,  lean: -.12, aF: [.75, .35], aB: [.55, .4],   lF: [.3, -.1],   lB: [-.3, 0] },
-  palm:   { x: .26,  y: 0,    lean: .3,  aF: [1.5, .25],  aB: [1.35, .35], lF: [.55, -.25], lB: [-.45, 0] },
-  charge: { x: 0,    y: -.04, lean: .06, aF: [.35, 1.3],  aB: [.3, 1.35],  lF: [.62, -1.05], lB: [-.5, -.35] },
-  crouch: { x: .04,  y: -.1,  lean: .3,  aF: [.6, 2.2],   aB: [.4, 2.2],   lF: [.95, -1.6], lB: [-.2, -1.3] },
-  upper:  { x: .36,  y: .26,  lean: -.18, aF: [2.95, .15], aB: [.3, 1.9],  lF: [.7, -1.1],  lB: [-.4, -.2] },
-  fly:    { x: .46,  y: .32,  lean: -.55, aF: [.9, 1.6],  aB: [-.6, 1.2],  lF: [1.62, 0],   lB: [.7, -1.9] },
-  raise:  { x: .1,   y: .3,   lean: -.1, aF: [3.0, .1],   aB: [2.9, .2],   lF: [.6, -1.4],  lB: [-.2, -1.0] },
-  slam:   { x: .38,  y: -.06, lean: .6,  aF: [1.2, .1],   aB: [1.0, .2],   lF: [.9, -1.5],  lB: [-.6, 0] },
-  dash1:  { x: .5,   y: 0,    lean: .45, aF: [1.6, .02],  aB: [.6, 2.0],   lF: [.75, -.3],  lB: [-.6, 0] },
-  dash2:  { x: .55,  y: 0,    lean: .5,  aF: [.8, 1.8],   aB: [1.6, .02],  lF: [.8, -.3],   lB: [-.55, 0] },
-  hurt:   { x: -.16, y: 0,    lean: -.5, aF: [.2, .9],    aB: [-.5, .7],   lF: [.5, -.2],   lB: [-.2, -.5] },
-  ko:     { x: -.3,  y: 0,    lean: -.5, aF: [-.4, .3],   aB: [-.8, .2],   lF: [.4, 0],     lB: [.1, 0], fall: -1.45 },
-  win:    { x: 0,    y: 0,    lean: .02, aF: [3.05, .05], aB: [.45, 2.0],  lF: [.3, -.1],   lB: [-.3, 0] },
-};
-// приёмы: [поза, мс, событие] — 'hit' = удар долетел (урон, искры, хит-стоп)
-const MOVES = {
-  punch:   [['wind', 60], ['jab', 80, 'hit'], ['jab', 70], ['idle', 150]],
-  cross:   [['wind2', 60], ['cross', 85, 'hit'], ['cross', 70], ['idle', 150]],
-  kick:    [['kwind', 80], ['kick', 90, 'hit'], ['kick', 90], ['idle', 170]],
-  block:   [['block', 110, 'shield'], ['block', 170], ['jab', 80, 'hit'], ['idle', 150]],
-  heal:    [['heal', 130, 'heal'], ['heal', 180], ['palm', 80, 'hit'], ['idle', 150]],
-  charge:  [['charge', 130, 'charge'], ['charge', 170], ['palm', 80, 'hit'], ['idle', 150]],
-  upper:   [['crouch', 80], ['upper', 110, 'hit'], ['upper', 110], ['idle', 200]],
-  flykick: [['crouch', 80], ['fly', 140, 'hit'], ['fly', 90], ['idle', 210]],
-  slam:    [['raise', 130], ['slam', 90, 'hit'], ['slam', 120], ['idle', 200]],
-  super:   [['charge', 220, 'charge'], ['dash1', 80, 'hit'], ['dash2', 70, 'hit'], ['dash1', 70, 'hit'], ['upper', 110, 'hit'], ['upper', 160], ['idle', 220]],
-  hurt:    [['hurt', 70], ['hurt', 200], ['idle', 220]],
-  guard:   [['block', 70], ['block', 220], ['idle', 180]],
-  ko:      [['hurt', 110], ['ko', 520]],
-  win:     [['win', 320]],
-};
-// поза → спрайт рисованного KAI (BRAND.hero.sprites)
-const SPR = { idle: 'idle', idle2: 'idle', wind: 'guard', wind2: 'guard', kwind: 'guard', crouch: 'guard', block: 'guard',
-  jab: 'punch', cross: 'punch', palm: 'punch', upper: 'punch', slam: 'punch', dash1: 'punch', dash2: 'punch',
-  kick: 'kick', fly: 'kick', heal: 'win', charge: 'win', raise: 'win', win: 'win', hurt: 'hit', ko: 'hit' };
-const TOKEN_MOVE = Object.fromEntries(BRAND.tokens.map((t) => [t.id, t.move]));
-const SPECIAL_MOVE = { ape: 'upper', cat: 'flykick', puppet: 'slam', bomb: 'slam' };
 const TX = {
   ru: { combo: 'КОМБО', words: ['', '', 'КОМБО', 'ЖЁСТКО!', 'БРУТАЛЬНО!', 'НЕВЕРОЯТНО!'], sp: { ape: 'АПЕРКОТ РЯДА', cat: 'ЦВЕТНОЙ ШТОРМ', puppet: 'УДАР О ЗЕМЛЮ', bomb: '₿-БОМБА' },
     crit: 'КРИТ!', gold: 'СОКРОВИЩЕ', super: 'СУПЕРУДАР!', finish: 'ДОБИВАЙ!', ko: 'K.O.', win: 'ПОБЕДА', lose: 'ПОРАЖЕНИЕ', fight: 'БОЙ!', block: 'БЛОК', friend: 'ДРУГ В ДЕЛЕ!' },
@@ -84,8 +35,6 @@ export function createStage(canvas, opt) {
 
   // ---- состояние ----
   let clock = 0, freeze = 0, slow = 1, slowT = 0, shake = 0, flash = 0, flashCol = '255,255,255';
-  const H_ = { pose: { ...P.idle }, from: { ...P.idle }, keys: null, i: 0, t: 0, queue: [], aura: 0, auraCol: '0,240,255' };
-  const B = { x: 0, y: 0, rot: 0, sc: 1, flash: 0, ko: 0, act: null, t: 0, glow: 0, glowCol: '255,40,80' };
   let fx = [], parts = [], orbs = [], texts = [], over = null, finishSaid = false, combo = 0, comboT = 0;
 
   function resize() {
@@ -211,123 +160,226 @@ export function createStage(canvas, opt) {
     return c;
   }
 
-  // ---- герой: кости ----
-  function limb(x, y, a1, a2, l1, l2, dir) {
-    const ex = x + dir * Math.sin(a1) * l1, ey = y + Math.cos(a1) * l1;
-    const b = a1 + a2; const hx = ex + dir * Math.sin(b) * l2, hy = ey + Math.cos(b) * l2;
-    return [ex, ey, hx, hy];
-  }
-  function seg(pts, w, col) {
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    g.strokeStyle = skin.ink; g.lineWidth = w + 4; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke();
-    g.strokeStyle = col; g.lineWidth = w; g.stroke();
-  }
-  function drawHero(p) {
-    const f = F(), dir = 1;
-    const th = f * .25, sh = f * .25, T = f * .3, ua = f * .18, fa = f * .17, hs = f * .19;
-    // высота таза: самая низкая стопа стоит на полу
-    const footY = (l) => Math.cos(l[0]) * th + Math.cos(l[0] + l[1]) * sh;
-    const hipH = Math.max(footY(p.lF), footY(p.lB));
-    const bx = heroX() + p.x * f, by = ground() - p.y * f;
-    const hx = bx, hy = by - hipH;
-    g.save();
-    if (p.fall) { g.translate(bx, by); g.rotate(p.fall); g.translate(-bx, -by); }
-    const sp = spr[SPR[H_.cur] || 'idle'];
-    if (sp?.complete && sp.naturalWidth) {   // рисованный KAI: спрайт позы, наклон и подпрыгивание от костей
-      const s = f * 1.12, fx_ = bx, fy = by, bob = H_.keys ? 1 : 1 + Math.sin(clock * 5) * .018;
-      g.translate(fx_, fy); g.rotate(p.lean * .3); g.scale(1 / bob, bob);
-      g.drawImage(sp, -s / 2, -s * .985, s, s); g.restore();
-      H_.chest = [fx_, fy - s * .42]; H_.fist = [fx_ + s * .42, fy - s * .52]; H_.foot = [fx_ + s * .3, fy - s * .1];
-      return;
-    }
-    if (heroImg?.complete && heroImg.naturalWidth) {   // герой-картинка вместо рисованного (BRAND.hero.img)
-      const s = f * 1.15; g.translate(hx, by - s * .5); g.rotate(p.lean * .5); g.drawImage(heroImg, -s / 2, -s / 2, s, s); g.restore(); return;
-    }
-    const nx = hx + dir * Math.sin(p.lean) * T, ny = hy - Math.cos(p.lean) * T;
-    const sx = lerp(hx, nx, .88), sy = lerp(hy, ny, .88);
-    const t = clock;
-    // шарф развевается
-    const sw = Math.sin(t * 9) * f * .025, hx0 = nx + dir * Math.sin(p.lean) * hs * .3, hy0 = ny - Math.cos(p.lean) * hs * .3;
-    seg([hx0 - dir * f * .04, hy0, hx0 - dir * f * .13, hy0 + f * .01 + sw, hx0 - dir * f * .21, hy0 + f * .05 - sw], f * .028, skin.scarf);
-    // задние конечности
-    const lb = limb(hx, hy, p.lB[0], p.lB[1], th, sh, dir); seg([hx, hy, lb[0], lb[1], lb[2], lb[3]], f * .085, skin.limb);
-    g.fillStyle = skin.boot; g.fillRect(lb[2] - f * .03, lb[3] - f * .035, f * .09, f * .05);
-    const ab = limb(sx, sy, p.aB[0], p.aB[1], ua, fa, dir); seg([sx, sy, ab[0], ab[1], ab[2], ab[3]], f * .07, skin.limb);
-    g.fillStyle = skin.ink; g.beginPath(); g.arc(ab[2], ab[3], f * .055, 0, PI * 2); g.fill(); g.fillStyle = '#c86f10'; g.beginPath(); g.arc(ab[2], ab[3], f * .043, 0, PI * 2); g.fill();
-    // корпус
-    seg([hx, hy, nx, ny], f * .17, skin.body);
-    const cx = lerp(hx, nx, .58), cy = lerp(hy, ny, .58);
-    g.fillStyle = skin.ink; g.beginPath(); g.arc(cx, cy, f * .062, 0, PI * 2); g.fill();
-    g.fillStyle = skin.chest; g.beginPath(); g.arc(cx, cy, f * .05, 0, PI * 2); g.fill();
-    g.fillStyle = skin.ink; g.font = `900 ${Math.round(f * .07)}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('₿', cx, cy + 1);
-    seg([lerp(hx, nx, .08) - f * .07, lerp(hy, ny, .08), lerp(hx, nx, .08) + f * .07, lerp(hy, ny, .08)], f * .035, skin.scarf);   // пояс
-    // голова-шлем с визором
-    const hdx = nx + dir * Math.sin(p.lean) * hs * .55, hdy = ny - Math.cos(p.lean) * hs * .55;
-    g.save(); g.translate(hdx, hdy); g.rotate(p.lean * .6);
-    g.fillStyle = skin.ink; rr(-hs * .58, -hs * .62, hs * 1.16, hs * 1.16, hs * .28); g.fill();
-    g.fillStyle = '#1d0f4f'; rr(-hs * .5, -hs * .54, hs, hs, hs * .24); g.fill();
-    g.fillStyle = skin.visor; rr(-hs * .05, -hs * .2, hs * .52, hs * .22, hs * .08); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(hs * .08, -hs * .17, hs * .12, hs * .05);
-    g.fillStyle = skin.scarf; g.fillRect(-hs * .18, -hs * .78, hs * .1, hs * .22);   // антенна
-    g.restore();
-    // передние конечности
-    const lf = limb(hx, hy, p.lF[0], p.lF[1], th, sh, dir); seg([hx, hy, lf[0], lf[1], lf[2], lf[3]], f * .09, skin.limbF);
-    g.fillStyle = skin.boot; g.fillRect(lf[2] - f * .03, lf[3] - f * .035, f * .1, f * .05);
-    const af = limb(sx, sy, p.aF[0], p.aF[1], ua, fa, dir); seg([sx, sy, af[0], af[1], af[2], af[3]], f * .075, skin.limbF);
-    g.fillStyle = skin.ink; g.beginPath(); g.arc(af[2], af[3], f * .06, 0, PI * 2); g.fill(); g.fillStyle = skin.glove; g.beginPath(); g.arc(af[2], af[3], f * .048, 0, PI * 2); g.fill();
-    g.restore();
-    H_.fist = [af[2], af[3]]; H_.chest = [cx, cy]; H_.foot = [lf[2], lf[3]];
-  }
-  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
+  // =====================================================================================
+  // v14 (03.12, владелец: «в бою ничего не происходит — больше приёмов, руками, ногами»): бойцы-актёры с ключевыми кадрами.
+  // У актёра: сдвиг x (доли дистанции D, плюс — к сопернику), подъём y (доли роста F), наклон rot (плюс — вперёд),
+  // сжатие sx/sy, прозрачность, спрайт позы (KAI). Приём = список ключей [мс, цель, событие]. Шлейф-послеобразы на рывках.
+  // Камера приближает на спецприёмах, хит-стоп и замедление — на сильных ударах. Всё — один 2D-холст, без новых картинок для боссов.
+  // =====================================================================================
+  const D = () => bossX() - heroX();
+  const DK = () => D() * .5, DB = () => D() * .6;   // шаг KAI и босса: доли дистанции — чтобы кулак доставал до края соперника, а не входил в него
+  const actor = (dir) => ({ dir, x: 0, y: 0, rot: 0, sx: 1, sy: 1, a: 1, spr: 'idle', track: null, ti: 0, tt: 0, from: null, ev: null, queue: [], trail: [], lastX: 0, lastY: 0 });
+  const KAI = actor(1), BOSS = actor(-1);
+  KAI.aura = 0; KAI.auraCol = '0,240,255'; BOSS.flash = 0; BOSS.glow = 0; BOSS.glowCol = '255,40,80'; BOSS.dead = 0;
+  const K = (d, o = {}) => ({ d, ...o });
+  const FIELDS = ['x', 'y', 'rot', 'sx', 'sy', 'a'];
+  const HOME = { x: 0, y: 0, rot: 0, sx: 1, sy: 1, a: 1 };
+  // ---- приёмы KAI (спрайты: idle guard punch kick hit win run upper sweep special ko) ----
+  const HM = {
+    jab:   [K(70, { x: .14, spr: 'guard', sy: .97 }), K(60, { x: .34, spr: 'punch', sx: 1.06, ev: 'hit', re: 'push' }), K(90, { sx: 1 }), K(170, { ...HOME, spr: 'idle' })],
+    cross: [K(110, { x: .44, spr: 'run', rot: .1 }), K(60, { x: .54, spr: 'punch', rot: .12, sx: 1.08, ev: 'hit', re: 'push' }), K(100, { sx: 1, rot: 0 }), K(190, { ...HOME, spr: 'idle' })],
+    kick:  [K(90, { x: .26, y: .1, spr: 'guard', sy: .9 }), K(70, { x: .5, y: .06, spr: 'kick', rot: -.08, sy: 1, ev: 'hit', re: 'push' }), K(120, { y: 0, rot: 0 }), K(190, { ...HOME, spr: 'idle' })],
+    low:   [K(100, { x: .4, spr: 'run', sy: .92 }), K(70, { x: .52, y: -.05, spr: 'sweep', sy: .9, ev: 'hit', re: 'down' }), K(140, {}), K(200, { ...HOME, spr: 'idle' })],
+    spin:  [K(90, { x: .3, spr: 'guard', sy: .88 }), K(150, { x: .5, y: .16, spr: 'kick', rot: -6.28, sy: 1, ev: 'hit', re: 'push' }), K(0, { rot: 0 }), K(90, { y: 0, spr: 'kick', ev: 'hit', re: 'big' }), K(200, { ...HOME, spr: 'idle' })],
+    upper: [K(100, { x: .46, spr: 'run' }), K(70, { x: .55, spr: 'guard', sy: .78, sx: 1.1 }), K(90, { x: .58, y: .32, spr: 'upper', sy: 1.12, sx: .92, ev: 'hit', re: 'launch' }), K(160, { y: .2, sy: 1, sx: 1 }), K(140, { y: 0, sy: .9 }), K(200, { ...HOME, spr: 'idle' })],
+    throw: [K(110, { x: .5, spr: 'run' }), K(70, { x: .58, spr: 'punch', ev: 'grab' }), K(380, { x: .5, rot: -.35, spr: 'guard' }), K(90, { rot: -.1, ev: 'hit', re: 'none' }), K(220, { ...HOME, spr: 'idle' })],
+    fly:   [K(100, { x: .2, spr: 'guard', sy: .8 }), K(160, { x: .5, y: .45, spr: 'kick', rot: -.25, sy: 1 }), K(80, { x: .6, y: .2, ev: 'hit', re: 'big' }), K(160, { x: .4, y: 0, rot: 0 }), K(200, { ...HOME, spr: 'idle' })],
+    slam:  [K(120, { x: .2, y: .1, spr: 'guard', sy: .82 }), K(180, { x: .52, y: .7, spr: 'upper', sy: 1.1 }), K(110, { x: .58, y: 0, spr: 'punch', rot: .3, sy: .85, sx: 1.15, ev: 'hit', re: 'down', quake: 1 }), K(140, { rot: 0, sy: 1, sx: 1 }), K(200, { ...HOME, spr: 'idle' })],
+    block: [K(90, { x: -.04, spr: 'guard', ev: 'shield' }), K(160, { x: -.02 }), K(70, { x: .34, spr: 'punch', ev: 'hit', re: 'push' }), K(180, { ...HOME, spr: 'idle' })],
+    heal:  [K(140, { y: .06, spr: 'win', ev: 'heal' }), K(160, { y: 0 }), K(70, { x: .32, spr: 'punch', ev: 'hit', re: 'push' }), K(170, { ...HOME, spr: 'idle' })],
+    charge:[K(160, { x: -.04, spr: 'special', sy: .94, ev: 'charge' }), K(90, { x: .06, sx: 1.08, ev: 'blast' }), K(200, { x: .06, ev: 'hit', re: 'push' }), K(170, { ...HOME, spr: 'idle' })],
+    // спецприём (крупное комбо, спецфигуры): камера ближе, замедление, вспышка, серия ударов + апперкот + выстрел
+    rush:  [K(120, { x: .5, spr: 'run', rot: .15, ev: 'zoom' }), K(60, { x: .56, spr: 'punch', ev: 'hit', re: 'push' }), K(70, { x: .58, spr: 'kick', rot: -.1, ev: 'hit', re: 'push' }),
+            K(60, { x: .6, spr: 'punch', rot: .1, ev: 'hit', re: 'push' }), K(90, { x: .6, y: .35, spr: 'upper', ev: 'hit', re: 'launch' }), K(160, { x: .3, y: .1, spr: 'special', rot: 0, ev: 'blast' }), K(200, { x: .3, y: 0, ev: 'hit', re: 'big' }),
+            K(220, { ...HOME, spr: 'idle', ev: 'unzoom' })],
+    super: [K(260, { x: -.05, spr: 'special', sy: .9, ev: 'charge' }), K(110, { x: .55, spr: 'run', rot: .18, ev: 'zoom' }), K(60, { x: .58, spr: 'punch', ev: 'hit', re: 'push' }), K(60, { spr: 'kick', ev: 'hit', re: 'push' }),
+            K(60, { spr: 'punch', ev: 'hit', re: 'push' }), K(100, { y: .4, spr: 'upper', ev: 'hit', re: 'launch' }), K(170, { x: .35, y: .15, spr: 'special', ev: 'blast' }), K(160, { y: 0 }), K(240, { ...HOME, spr: 'idle', ev: 'unzoom' })],
+    hurt:  [K(70, { x: -.16, y: .04, rot: -.22, spr: 'hit', sx: .94 }), K(200, { x: -.2, rot: -.12 }), K(230, { ...HOME, spr: 'idle' })],
+    down:  [K(110, { x: -.3, y: .28, rot: -.8, spr: 'hit' }), K(150, { x: -.36, y: 0, rot: -1.45, spr: 'hit' }), K(380, {}), K(160, { x: -.2, rot: -.3, spr: 'guard' }), K(200, { ...HOME, spr: 'idle' })],
+    guard: [K(70, { x: -.08, spr: 'guard' }), K(220, { x: -.06 }), K(180, { ...HOME, spr: 'idle' })],
+    flip:  [K(140, { y: .45, rot: -3.14, spr: 'hit' }), K(140, { y: .1, rot: -6.28 }), K(0, { rot: 0 }), K(90, { y: 0, sy: .8 }), K(220, { ...HOME, spr: 'idle' })],
+    ko:    [K(110, { x: -.25, y: .2, rot: -.7, spr: 'hit' }), K(220, { x: -.32, y: 0, rot: 0, spr: 'ko' })],
+    win:   [K(160, { y: .25, spr: 'win', sy: 1.06 }), K(160, { y: 0, sy: .92 }), K(140, { sy: 1 }), K(160, { y: .2 }), K(160, { y: 0 })],
+    finish:[K(110, { x: .5, spr: 'run', rot: .15, ev: 'zoom' }), K(60, { x: .56, spr: 'punch', ev: 'hit', re: 'push' }), K(70, { spr: 'kick', ev: 'hit', re: 'push' }),
+            K(90, { y: .4, spr: 'upper', ev: 'hit', re: 'ko' }), K(260, { y: .1, spr: 'special', ev: 'blast' }), K(200, { x: .2, y: 0, spr: 'win', ev: 'unzoom' })],
+  };
+  const MOVE_NAME = { ru: { low: 'ПОДСЕЧКА', spin: 'ВЕРТУШКА', upper: 'АПЕРКОТ', throw: 'БРОСОК', fly: 'УДАР В ПРЫЖКЕ', slam: 'УДАР С НЕБА', rush: 'ШКВАЛ KAI', charge: 'ЗАРЯД ORDINALS', block: 'БЛОК + КОНТРА', heal: 'ЛЕЧЕНИЕ TRAC' },
+    en: { low: 'LEG SWEEP', spin: 'SPIN KICK', upper: 'UPPERCUT', throw: 'THROW', fly: 'FLYING KICK', slam: 'SKY SLAM', rush: 'KAI RUSH', charge: 'ORDINALS BLAST', block: 'BLOCK + COUNTER', heal: 'TRAC HEAL' } }[opt.lang === 'ru' ? 'ru' : 'en'];
+  // ---- реакции босса на удар ----
+  const RE = {
+    push:   [K(55, { x: -.1, rot: -.1, sx: .9, sy: 1.08 }), K(230, { x: 0, rot: 0, sx: 1, sy: 1 })],
+    big:    [K(70, { x: -.26, rot: -.22, sx: .86, sy: 1.12 }), K(160, { x: -.3, rot: -.1, sx: 1, sy: 1 }), K(260, { x: 0, rot: 0 })],
+    launch: [K(150, { x: -.14, y: .6, rot: -.7 }), K(260, { x: -.16, y: .3, rot: -1.6 }), K(150, { y: 0, rot: -6.28, sx: 1.2, sy: .78 }), K(0, { rot: 0 }), K(240, { x: 0, sx: 1, sy: 1 })],
+    down:   [K(110, { x: -.08, rot: -1.2, y: -.05, sy: .9 }), K(380, {}), K(260, { ...HOME })],
+    thrown: [K(140, { x: .4, y: .35, rot: .8 }), K(240, { x: 2.1, y: .7, rot: 3.14 }), K(140, { x: 2.25, y: 0, rot: 6.28, sx: 1.25, sy: .75, ev: 'quake' }), K(0, { rot: 0 }), K(220, { sx: 1, sy: 1 }), K(330, { x: 0 })],
+    ko:     [K(220, { x: -.4, y: .9, rot: -3 }), K(360, { x: -.9, y: .3, rot: -7, a: .3 })],
+    none:   [],
+  };
+  // ---- атаки боссов: у каждого свой характер (двигается всё тело + эффект приёма) ----
+  const BST = {
+    bear:   { atk: ['lunge', 'jump'], fx: 'claw', col: '120,220,255' },
+    whale:  { atk: ['jump', 'shoot'], fx: 'wave', col: '80,170,255' },
+    rug:    { atk: ['rug', 'dash'], fx: 'rug', col: '255,43,214' },
+    fud:    { atk: ['tele', 'shoot'], fx: 'fog', col: '177,108,255' },
+    gas:    { atk: ['shoot', 'lunge'], fx: 'gas', col: '160,255,90' },
+    paper:  { atk: ['shoot', 'spin'], fx: 'plane', col: '255,255,255' },
+    pump:   { atk: ['rocket', 'lunge'], fx: 'arrow', col: '60,255,138' },
+    bridge: { atk: ['dash', 'shoot'], fx: 'bolt', col: '0,240,255' },
+    liq:    { atk: ['chop', 'lunge'], fx: 'axe', col: '255,40,80' },
+    brrr:   { atk: ['shoot', 'jump'], fx: 'bill', col: '120,220,90' },
+  }[opt.boss] || { atk: ['lunge', 'jump'], fx: 'claw', col: '255,40,80' };
+  const BA = {   // приход к KAI — к ~480 мс (bossHit), потом отход домой
+    lunge:  [K(160, { x: -.1, sx: .9, sy: 1.08, rot: -.1 }), K(190, { x: .62, rot: .18, sx: 1.06, sy: .96 }), K(130, { x: .66, ev: 'swipe' })],
+    jump:   [K(140, { sy: .8, sx: 1.12 }), K(230, { x: .4, y: .85, rot: .2, sy: 1.1, sx: .92 }), K(130, { x: .62, y: 0, sy: .78, sx: 1.22, rot: 0, ev: 'stomp' })],
+    shoot:  [K(200, { x: -.07, rot: -.12, sy: 1.06 }), K(90, { x: .08, rot: .14, sy: .94, ev: 'proj' }), K(200, { x: .03, rot: 0, sy: 1 })],
+    spin:   [K(120, { sy: .9 }), K(360, { x: .62, rot: 12.56, sy: 1 })],
+    tele:   [K(150, { a: 0, sy: 1.3, sx: .6 }), K(0, { x: .68 }), K(150, { a: 1, sy: 1, sx: 1, ev: 'swipe' }), K(90, { rot: .25 })],
+    dash:   [K(100, { x: -.06, sy: .9 }), K(200, { x: .66, rot: .2, sy: 1 }), K(120, { ev: 'swipe' })],
+    rug:    [K(160, { rot: -.15, x: -.05 }), K(160, { x: .14, rot: .2, ev: 'rug' }), K(160, {})],
+    rocket: [K(140, { sy: .78, sx: 1.12 }), K(200, { y: 1.8, sx: .84, sy: 1.25 }), K(0, { x: .62 }), K(140, { y: 0, sy: .78, sx: 1.25, ev: 'stomp' })],
+    chop:   [K(170, { rot: -.35, x: .2, sy: 1.08 }), K(190, { x: .6, rot: .4, ev: 'slash' }), K(120, { rot: .3 })],
+  };
+  let atkN = 0, zoomT = 0, cam = { z: 1, tz: 1 }, speedT = 0, projs = [], rugFx = null, grabbed = false;
 
-  // ---- проигрыватель приёмов ----
-  function play(name, ev) { H_.queue.push({ name, ev }); if (!H_.keys) next(); }
-  function next() {
-    const m = H_.queue.shift(); if (!m) { H_.keys = null; return; }
-    H_.keys = MOVES[m.name]; H_.ev = m.ev || {}; H_.i = 0; H_.t = 0; H_.from = { ...H_.pose };
+  function setTrack(A, keys, ev = {}) { A.track = keys; A.ti = 0; A.tt = 0; A.ev = ev; A.from = null; }
+  function play(name, ev) { KAI.queue.push({ name, ev }); if (!KAI.track) nextHero(); }
+  function nextHero() {
+    const m = KAI.queue.shift(); if (!m) { KAI.track = null; return; }
+    setTrack(KAI, HM[m.name] || HM.jab, m.ev || {}); KAI.move = m.name;
+    if (MOVE_NAME[m.name] && !m.ev?.quiet) say(MOVE_NAME[m.name], W * .5, H * .9, '#FFE14D', .7, .75, true);
   }
-  function stepHero(dt) {
-    if (!H_.keys) {   // стойка: покачивание
-      if (!H_.hold) H_.cur = 'idle';
-      const k = (Math.sin(clock * 5) + 1) / 2; mix(H_.pose, P.idle, P.idle2, k); return;
-    }
-    const speed = H_.queue.length > 1 ? 1.8 : H_.queue.length ? 1.3 : 1;
-    H_.t += dt * 1000 * speed;
-    const [pose, ms, evName] = H_.keys[H_.i]; H_.cur = pose;
-    const k = Math.min(1, H_.t / ms);
-    mix(H_.pose, H_.from, P[pose], ease(k));
-    if (k >= 1) {
-      if (evName) fire(evName, H_.ev);
-      H_.i++; H_.t = 0; H_.from = { ...H_.pose };
-      if (H_.i >= H_.keys.length) {
-        // после добивания — поза победы и замереть; после падения — лежать
-        if (over === 'win' && H_.keys !== MOVES.win) { H_.keys = MOVES.win; H_.i = 0; H_.t = 0; return; }
-        if (over) { H_.hold = 1; return; }
-        next();
-      }
+  // шаг актёра по ключам; события — в момент прихода в ключ
+  function stepActor(A, dt, onEv, onDone) {
+    if (!A.track) return;
+    const speed = A === KAI ? (A.queue.length > 1 ? 1.7 : A.queue.length ? 1.3 : 1) : 1;
+    let left = dt * 1000 * speed;
+    while (A.track && left >= 0) {
+      const key = A.track[A.ti]; if (!key) { const t = A.track; A.track = null; onDone?.(t); return; }
+      if (!A.from) { A.from = {}; for (const f of FIELDS) A.from[f] = A[f]; if (key.spr) A.spr = key.spr; }
+      const need = key.d - A.tt;
+      if (left < need) { A.tt += left; left = -1; }
+      else { A.tt = key.d; left -= Math.max(need, 0) || 0.0001; }
+      const k = key.d ? Math.min(1, A.tt / key.d) : 1, e = ease(k);
+      for (const f of FIELDS) if (key[f] !== undefined) A[f] = lerp(A.from[f], key[f], e);
+      if (k >= 1) { if (key.ev) onEv(key.ev, key); A.ti++; A.tt = 0; A.from = null; if (A.ti >= A.track.length) { const t = A.track; A.track = null; onDone?.(t); return; } }
     }
   }
-  function mix(out, a, b, k) {
-    for (const key of ['x', 'y', 'lean', 'fall']) out[key] = lerp(a[key] || 0, b[key] || 0, k);
-    for (const key of ['aF', 'aB', 'lF', 'lB']) out[key] = [lerp(a[key][0], b[key][0], k), lerp(a[key][1], b[key][1], k)];
+  function heroEv(kind, key) {
+    const ev = KAI.ev || {};
+    if (kind === 'hit') fire('hit', { ...ev, re: key.re, quake: key.quake });
+    else if (kind === 'grab') { grabbed = true; setTrack(BOSS, RE.thrown); B_hitFx(.7); }
+    else if (kind === 'zoom') { cam.tz = 1.32; slow = .45; slowT = .5; flash = .55; flashCol = '255,255,255'; speedT = .6; zoomT = 1.4; }
+    else if (kind === 'unzoom') cam.tz = 1;
+    else if (kind === 'blast') { projs.push({ k: 'orb', x: heroX() + KAI.x * DK() + F() * .3, y: ground() - F() * (.55 + KAI.y), tx: bossX(), ty: ground() - F() * .5, t: 0, life: .2, col: '#FF9A1F', from: 'kai' }); }
+    else fire(kind, ev);
   }
-  // событие приёма
+  function B_hitFx(s = 1) { BOSS.flash = 1; spark(bossX() - BOSS.x * DB() - F() * .15, ground() - F() * (.5 + BOSS.y), '#FFFFFF', s); }
+  function bossReact(re, big) {
+    if (BOSS.dead || re === 'none') return;
+    if (grabbed && BOSS.track === RE.thrown) return;   // бросок доигрывает свою траекторию
+    let keys = RE[re] || (big ? RE.big : RE.push);
+    if (BOSS.y > .15 && (re === 'push' || re === 'big')) keys = [K(60, { y: BOSS.y + .12, rot: BOSS.rot - .4 }), K(240, { y: 0, rot: -6.28 }), K(0, { rot: 0 }), K(220, { ...HOME })];   // жонглирование в воздухе
+    setTrack(BOSS, keys);
+  }
+  function bossEv(kind) {
+    const kx = heroX() + KAI.x * DK(), ky = ground() - F() * .55;
+    if (kind === 'quake') { shake = 16; burst(bossX() - BOSS.x * DB(), ground() - 4, '#FFFFFF', 10, -1); }
+    else if (kind === 'stomp') { shake = 15; ring(kx + F() * .2, ground() - 6, '#' + 'FFFFFF', 1.6); burst(kx + F() * .3, ground() - 6, `rgb(${BST.col})`, 12, -1); }
+    else if (kind === 'swipe') { slashFx(kx + F() * .12, ky, BST.fx === 'claw' ? 3 : 1, `rgb(${BST.col})`); }
+    else if (kind === 'slash') { slashFx(kx + F() * .1, ky - F() * .1, 1, '#FF2850', true); }
+    else if (kind === 'proj') { const n = BST.fx === 'bill' || BST.fx === 'plane' ? 4 : BST.fx === 'bolt' ? 3 : 1;
+      for (let i = 0; i < n; i++) projs.push({ k: BST.fx, x: bossX() - F() * .3, y: ground() - F() * (.55 + rnd(-.15, .2)), tx: kx + F() * .1, ty: ky + rnd(-20, 15), t: -i * .05, life: .24 + i * .02, col: `rgb(${BST.col})`, from: 'boss' }); }
+    else if (kind === 'rug') rugFx = { t: 0 };
+  }
+  function slashFx(x, y, n, col, big) { for (let i = 0; i < n; i++) fx.push({ k: 'slash', x: x + i * 8, y: y + (i - (n - 1) / 2) * 14, col, s: big ? 1.6 : 1, t: -i * .04, life: .28 }); }
+  function ring(x, y, col, s) { fx.push({ k: 'ring', x, y, col, s, t: 0, life: .35 }); }
+
+  // ---- рисование бойцов ----
+  const SPR_FALL = { upper: 'punch', sweep: 'kick', special: 'punch', ko: 'hit', run: 'guard' };
+  const sprRaw = (k) => { const im = spr[k]; if (im?.complete && im.naturalWidth) return [k, im]; const f = SPR_FALL[k] || 'idle'; const im2 = spr[f] || spr.idle; return im2?.complete && im2.naturalWidth ? [f, im2] : [k, null]; };
+  // v14: скин KAI — подкрашенная копия спрайта (один раз на позу; работает и там, где нет ctx.filter)
+  const tinted = {};
+  const sprOf = (k) => {
+    const [key, im] = sprRaw(k); if (!im || !opt.skin) return im;
+    if (tinted[key]) return tinted[key];
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const q = c.getContext('2d');
+    q.drawImage(im, 0, 0); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = .38; q.fillStyle = opt.skin; q.fillRect(0, 0, c.width, c.height);
+    return (tinted[key] = c);
+  };
+  function drawKai(ghost) {
+    const A = ghost || KAI, s = F() * 1.12, cx = heroX() + A.x * DK(), by = ground() - A.y * F();
+    let k = A.spr; if (!A.track && !over && !ghost) k = 'idle';
+    let rot = A.rot; if (k === 'ko' && !spr.ko?.naturalWidth) rot = -1.45;   // нет картинки «лежит» — роняем спрайт удара
+    const im = sprOf(k); const breath = !A.track && !ghost ? 1 + Math.sin(clock * 5) * .02 : 1;
+    g.save(); g.globalAlpha = (ghost ? ghost.al : 1) * A.a;
+    g.translate(cx, by - s * .45); g.rotate(rot); g.scale(A.sx / breath, A.sy * breath); g.translate(0, s * .45);
+    if (im) g.drawImage(im, -s / 2, -s * .985, s, s); else { g.fillStyle = '#4B2BD6'; g.fillRect(-s * .2, -s * .8, s * .4, s * .8); }
+    g.restore();
+    if (!ghost) { KAI.chest = [cx, by - s * .42]; KAI.fist = [cx + s * .42, by - s * .52]; }
+  }
+  function drawBossA(ghost) {
+    if (!bossSprite) bossSprite = makeBoss();
+    const A = ghost || BOSS, s = H * (BRAND.art?.cut ? .9 : 1.02), cx = bossX() - A.x * DB(), cy = ground() - s * .46 - A.y * F();
+    const idle = !A.track && !ghost && !BOSS.dead;
+    const br = idle ? Math.sin(clock * 3.2) * .022 : 0, sway = idle ? Math.sin(clock * 1.7) * .03 : 0;
+    g.save(); g.globalAlpha = (ghost ? ghost.al : 1) * A.a;
+    if (!ghost) { g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(cx, ground() + 2, s * .28 / (1 + A.y), s * .05 / (1 + A.y), 0, 0, PI * 2); g.fill(); }
+    g.translate(cx, cy); g.rotate(-(A.rot + sway)); g.scale(A.sx * (1 - br * .5), A.sy * (1 + br));
+    if (!ghost && BOSS.glow > 0) { g.fillStyle = `rgba(${BOSS.glowCol},${BOSS.glow * .35})`; g.beginPath(); g.arc(0, 0, s * .45, 0, PI * 2); g.fill(); }
+    if (bossSprite) {
+      g.drawImage(bossSprite, -s / 2, -s / 2, s, s);
+      if (!ghost && BOSS.flash > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = BOSS.flash * .8 * A.a; g.drawImage(bossSprite, -s / 2, -s / 2, s, s); g.globalCompositeOperation = 'source-over'; }
+    } else { g.fillStyle = '#3a1f6e'; g.beginPath(); g.arc(0, 0, s * .3, 0, PI * 2); g.fill(); }
+    g.restore(); g.globalAlpha = 1;
+  }
+  // послеобразы на рывках: запоминаем 4 прошлых положения, когда актёр быстро двигается
+  function trail(A, dt) {
+    const v = Math.hypot(A.x - A.lastX, A.y - A.lastY) / Math.max(dt, 1e-3); A.lastX = A.x; A.lastY = A.y;
+    for (const t of A.trail) t.al -= dt * 2.2; A.trail = A.trail.filter((t) => t.al > 0);
+    if (v > 2.2 && A.trail.length < 4 && dt > 0) A.trail.push({ x: A.x, y: A.y, rot: A.rot, sx: A.sx, sy: A.sy, a: A.a, spr: A.spr, al: .38 });
+  }
+  // снаряды босса и KAI, ковёр, следы когтей
+  function drawProj(dt) {
+    for (const p of projs) p.t += dt;
+    projs = projs.filter((p) => {
+      if (p.t < 0) return true;
+      const k = Math.min(1, p.t / p.life), x = lerp(p.x, p.tx, k), y = lerp(p.y, p.ty, k) - Math.sin(k * PI) * (p.k === 'plane' ? 26 : p.k === 'wave' ? 6 : 14);
+      g.save(); g.translate(x, y); const s = F() * .16;
+      if (p.k === 'orb') { const gr = g.createRadialGradient(0, 0, 1, 0, 0, s * 1.3); gr.addColorStop(0, '#FFF3C4'); gr.addColorStop(.4, '#FF9A1F'); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, s * 1.3, 0, PI * 2); g.fill(); }
+      else if (p.k === 'wave') { g.strokeStyle = p.col; g.lineWidth = s * .35; g.beginPath(); g.arc(0, 0, s * 1.2, PI * .6, PI * 1.4); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+      else if (p.k === 'gas' || p.k === 'fog') { g.fillStyle = p.k === 'gas' ? 'rgba(160,255,90,.75)' : 'rgba(120,70,200,.8)'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(Math.cos(i * 1.7 + p.t * 9) * s * .5, Math.sin(i * 2.3) * s * .35, s * (.5 + i * .1), 0, PI * 2); g.fill(); } if (p.k === 'fog') { g.fillStyle = '#FF2850'; g.font = `900 ${Math.round(s)}px Unbounded`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 0); } }
+      else if (p.k === 'plane') { g.rotate(-.2); g.fillStyle = '#fff'; g.strokeStyle = '#0B0620'; g.lineWidth = 2; g.beginPath(); g.moveTo(-s * .8, 0); g.lineTo(s * .6, -s * .35); g.lineTo(s * .4, s * .3); g.closePath(); g.fill(); g.stroke(); }
+      else if (p.k === 'bill') { g.rotate(p.t * 14); g.fillStyle = '#4fbf6a'; g.strokeStyle = '#0B0620'; g.lineWidth = 2; g.fillRect(-s * .7, -s * .35, s * 1.4, s * .7); g.strokeRect(-s * .7, -s * .35, s * 1.4, s * .7); g.fillStyle = '#0d3a1c'; g.font = `900 ${Math.round(s * .5)}px Unbounded`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', 0, 1); }
+      else if (p.k === 'bolt') { g.strokeStyle = '#00F0FF'; g.lineWidth = 4; g.beginPath(); g.moveTo(s, -s * .3); g.lineTo(s * .2, s * .2); g.lineTo(0, -s * .2); g.lineTo(-s, s * .3); g.stroke(); g.fillStyle = '#B8FFFF'; g.font = `700 ${Math.round(s * .55)}px monospace`; g.fillText('01', -s * .3, -s * .35); }
+      else if (p.k === 'arrow') { g.fillStyle = '#FF2850'; g.beginPath(); g.moveTo(-s, 0); g.lineTo(0, -s * .55); g.lineTo(0, -s * .22); g.lineTo(s, -s * .22); g.lineTo(s, s * .22); g.lineTo(0, s * .22); g.lineTo(0, s * .55); g.closePath(); g.fill(); }
+      else { g.fillStyle = p.col; g.beginPath(); g.arc(0, 0, s * .6, 0, PI * 2); g.fill(); }
+      g.restore();
+      if (k >= 1) { if (p.from === 'kai') { B_hitFx(1.3); burst(p.tx, p.ty, '#FF9A1F', 12); } else { spark(p.tx, p.ty, p.col, 1); } return false; }
+      return true;
+    });
+    if (rugFx) {   // ковёр выезжает из-под босса к KAI и выдёргивается — KAI кувыркается
+      rugFx.t += dt; const k = Math.min(1, rugFx.t / .22), x1 = bossX() - F() * .2, x0 = lerp(x1, heroX() - F() * .3, ease(k)), gy = ground() - 3;
+      g.fillStyle = '#7a1f5c'; g.fillRect(x0, gy, x1 - x0, 7); g.fillStyle = '#ffb02e'; for (let x = x0 + 4; x < x1 - 4; x += 12) g.fillRect(x, gy + 2, 5, 3);
+      if (rugFx.t > .5) rugFx = null;
+    }
+  }
+  // событие удара/умения KAI
   function fire(kind, ev) {
-    const bx = bossX(), by = ground() - F() * .55;
+    const bx = bossX() - BOSS.x * DB(), by = ground() - F() * (.55 + BOSS.y);
     if (kind === 'hit') {
       const dmg = ev.parts ? ev.parts.shift() : ev.dmg;
-      const big = ev.big || (dmg || 0) >= 25;
-      freeze = big ? .11 : .06; shake = Math.max(shake, big ? 12 : 6); B.flash = 1;
-      B.x = Math.min(B.x + (big ? 26 : 14), 40); B.rot = big ? .12 : .06;
-      spark(lerp(H_.fist?.[0] ?? bx, bx, .55), by + rnd(-10, 10), ev.col || '#FFFFFF', big ? 1.6 : 1);
-      burst(bx - F() * .15, by, ev.col || '#FF9A1F', big ? 16 : 9);
-      // 03.12: цифра урона — ниже полосы КОМБО (баннер в верхней трети), крит — одной надписью с цифрой
+      const big = ev.re === 'big' || ev.re === 'launch' || ev.re === 'down' || ev.re === 'ko' || (dmg || 0) >= 25;
+      freeze = big ? .1 : .055; shake = Math.max(shake, big ? 13 : 6); BOSS.flash = 1;
+      spark(lerp(KAI.fist?.[0] ?? bx, bx, .6), by + rnd(-10, 10), ev.col || '#FFFFFF', big ? 1.6 : 1);
+      burst(bx - F() * .12, by, ev.col || '#FF9A1F', big ? 16 : 9);
+      if (ev.quake) { shake = 18; ring(bx, ground() - 4, '#FFD34D', 2); }
+      if (ev.re === 'ko') { BOSS.dead = 1; setTrack(BOSS, RE.ko); } else bossReact(ev.re || 'push', big);
       if (dmg) say((ev.crit ? tx.crit + ' ' : '') + '-' + dmg, Math.min(W - 40, bx + rnd(-16, 6)), H * .62, ev.crit ? '#FFD34D' : big ? '#FF2BD6' : '#FF9A1F', ev.crit ? 1.25 : big ? 1.2 : 1, .8, true);
-      if (ev.crit && dmg) { spark(bx - F() * .1, by - F() * .1, '#FFD34D', 2); fx.push({ k: 'ring', x: bx, y: by, col: '#FFFFFF', s: 2.2, t: 0, life: .35 }); }
+      if (ev.crit && dmg) { spark(bx - F() * .1, by - F() * .1, '#FFD34D', 2); ring(bx, by, '#FFFFFF', 2.2); }
       opt.onImpact?.(big, ev.crit);
-    } else if (kind === 'shield') { H_.aura = 1; H_.auraCol = '0,240,255'; say(tx.block + (ev.sh ? ' +' + ev.sh : ''), heroX(), ground() - F() * .98, '#00F0FF', .8, .7, true); }
-    else if (kind === 'heal') { H_.aura = 1; H_.auraCol = '60,255,138'; say('+' + (ev.heal || 0) + ' HP', heroX(), ground() - F() * .98, '#3CFF8A', .8, .7, true); burst(heroX(), ground() - F() * .5, '#3CFF8A', 10, -1); }
-    else if (kind === 'charge') { H_.aura = 1; H_.auraCol = '177,108,255'; burst(heroX(), ground() - F() * .5, '#B16CFF', 12, -1); }
+    } else if (kind === 'shield') { KAI.aura = 1; KAI.auraCol = '0,240,255'; fx.push({ k: 'hex', t: 0, life: .7 }); say(tx.block + (ev.sh ? ' +' + ev.sh : ''), heroX(), ground() - F() * .98, '#00F0FF', .8, .7, true); }
+    else if (kind === 'heal') { KAI.aura = 1; KAI.auraCol = '60,255,138'; say('+' + (ev.heal || 0) + ' HP', heroX(), ground() - F() * .98, '#3CFF8A', .8, .7, true); burst(heroX(), ground() - F() * .5, '#3CFF8A', 12, -1); }
+    else if (kind === 'charge') { KAI.aura = 1; KAI.auraCol = '255,154,31'; burst(heroX(), ground() - F() * .5, '#FFB02E', 12, -1); }
   }
   // ---- эффекты ----
   function spark(x, y, col, s = 1) { fx.push({ k: 'spark', x, y, col, s, t: 0, life: .22, a: rnd(0, PI) }); fx.push({ k: 'ring', x, y, col, s, t: 0, life: .3 }); }
@@ -338,40 +390,10 @@ export function createStage(canvas, opt) {
     }
   }
   function say(txt, x, y, col, s = 1, life = .9, small = false) { if (!small) texts = texts.filter((t) => t.small); texts.push({ txt, x, y, col, s, t: 0, life, small }); }   // крупная надпись — одна за раз
-  const banner = (txt, col, life = 1, s = 1) => say(txt, W / 2, H * .34, col, s * .85, life);   // 03.12: чуть меньше и выше — не закрывает цифры урона
-
-  // ---- босс ----
-  function bossAct(kind) { B.act = kind; B.t = 0; }
-  function stepBoss(dt) {
-    B.x *= Math.pow(.02, dt); B.rot *= Math.pow(.01, dt); B.flash = Math.max(0, B.flash - dt * 6); B.glow = Math.max(0, B.glow - dt * 1.5);
-    if (B.act === 'attack') {
-      B.t += dt; const t = B.t;
-      if (t < .16) B.y = -Math.sin(t / .16 * PI / 2) * 0, B.x = lerp(0, 16, t / .16), B.sc = 1 + t * .5;
-      else if (t < .3) B.x = lerp(16, -(bossX() - heroX()) * .55, ease((t - .16) / .14)), B.sc = 1.08;
-      else if (t < .6) B.x = lerp(-(bossX() - heroX()) * .55, 0, ease((t - .3) / .3)), B.sc = lerp(1.08, 1, (t - .3) / .3);
-      else { B.act = null; B.sc = 1; }
-    } else if (B.act === 'ko') {
-      B.t += dt; B.ko = Math.min(1, B.t / .9); B.x = 40 + B.ko * W * .12; B.rot = B.ko * .9; B.y = Math.sin(B.ko * PI) * H * .12 - B.ko * H * .05;
-    } else if (B.act === 'win') { B.t += dt; B.sc = 1 + Math.sin(B.t * 6) * .03; }
-    else { B.sc = 1 + Math.sin(clock * 3.2) * .015; B.y = Math.sin(clock * 3.2) * 2; }
-  }
-  function drawBoss() {
-    if (!bossSprite) bossSprite = makeBoss();
-    const s = H * (BRAND.art?.cut ? .9 : 1.02), cx = bossX() + B.x, cy = ground() - s * .46 - B.y;
-    g.save(); g.translate(cx, cy + s * .4); g.rotate(B.rot); g.scale(B.sc, B.sc); g.translate(0, -s * .4);
-    g.globalAlpha = 1 - B.ko * .55;
-    // тень на полу
-    g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(0, s * .42, s * .3, s * .05, 0, 0, PI * 2); g.fill();
-    if (B.glow > 0) { g.fillStyle = `rgba(${B.glowCol},${B.glow * .35})`; g.beginPath(); g.arc(0, 0, s * .45, 0, PI * 2); g.fill(); }
-    if (bossSprite) {
-      g.drawImage(bossSprite, -s / 2, -s / 2, s, s);
-      if (B.flash > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = B.flash * .8; g.drawImage(bossSprite, -s / 2, -s / 2, s, s); g.globalCompositeOperation = 'source-over'; }
-    } else { g.fillStyle = '#3a1f6e'; g.beginPath(); g.arc(0, 0, s * .3, 0, PI * 2); g.fill(); }
-    g.restore(); g.globalAlpha = 1;
-  }
+  const banner = (txt, col, life = 1, s = 1) => say(txt, W / 2, H * .34, col, s * .85, life);
 
   // ---- кадр ----
-  let raf = 0, last = performance.now();
+  let raf = 0, last = performance.now(), bossBackT = 0;
   function frame(now) {
     try { draw(now); } catch (e) { console.warn('stage', e); }   // сбой кадра не останавливает сцену
     raf = requestAnimationFrame(frame);
@@ -380,55 +402,84 @@ export function createStage(canvas, opt) {
   function draw(now) {
     if ((window.__bhq?.gen || 0) !== qgen) resize();
     const real = Math.min(.05, (now - last) / 1000); last = now; let dt = real;
-    if (freeze > 0) { freeze -= dt; dt = 0; }          // хит-стоп: всё замирает на миг
-    if (slowT > 0) { slowT -= dt; dt *= slow; } else slow = 1;
+    if (freeze > 0) { freeze -= dt; dt = 0; }          // хит-стоп
+    if (slowT > 0) { slowT -= real; dt *= slow; } else slow = 1;
     clock += dt;
-    if (!H_.hold) stepHero(dt); stepBoss(dt);
-    H_.aura = Math.max(0, H_.aura - dt * 1.4);
     if (!W) resize();
     if (!W || !H) return;
+    stepActor(KAI, dt, heroEv, () => {
+      if (over === 'win') { setTrack(KAI, HM.win); return; }
+      if (over) return;
+      nextHero();
+    });
+    stepActor(BOSS, dt, bossEv, (t) => {
+      if (t === RE.thrown) grabbed = false;
+      if (over === 'lose') setTrack(BOSS, [K(160, { y: .2, sy: 1.08 }), K(160, { y: 0, sy: .92 }), K(140, { sy: 1 })]);   // победный пляс
+    });
+    if (bossBackT > 0 && (bossBackT -= dt) <= 0 && !BOSS.dead) { const r = BOSS.rot % 6.2832; setTrack(BOSS, [K(0, { rot: r }), K(300, { ...HOME, sy: 1 })]); }
+    trail(KAI, dt); trail(BOSS, dt);
+    KAI.aura = Math.max(0, KAI.aura - dt * 1.4); BOSS.flash = Math.max(0, BOSS.flash - dt * 6); BOSS.glow = Math.max(0, BOSS.glow - dt * 1.5);
+    if (zoomT > 0 && (zoomT -= real) <= 0) cam.tz = 1;
+    cam.z = lerp(cam.z, cam.tz, Math.min(1, real * 7));
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!bg) bg = makeBg();
     shake *= Math.pow(.004, real);
     const ox = (Math.random() - .5) * shake, oy = (Math.random() - .5) * shake;
-    g.drawImage(bg, -6 + ox * .5, -4 + oy * .5, W + 12, H + 8);
-    g.translate(ox, oy);
+    // камера: приближение к середине между бойцами
+    const mx = (heroX() + KAI.x * DK() + bossX() - BOSS.x * DB()) / 2, my = ground() - F() * .6, zk = Math.min(1, (cam.z - 1) / .32);
+    const fxc = lerp(W / 2, mx, zk), fyc = lerp(H / 2, my, zk);
+    g.translate(W / 2 + ox, H / 2 + oy); g.scale(cam.z, cam.z); g.translate(-fxc, -fyc);
+    g.drawImage(bg, -6, -4, W + 12, H + 8);
     drawCoins(dt);
-    drawBoss();
-    if (H_.aura > 0) { const [cx, cy] = H_.chest || [heroX(), ground() - F() * .6]; const r = F() * (.55 + (1 - H_.aura) * .25); const gr = g.createRadialGradient(cx, cy, r * .2, cx, cy, r); gr.addColorStop(0, `rgba(${H_.auraCol},${H_.aura * .5})`); gr.addColorStop(1, `rgba(${H_.auraCol},0)`); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, PI * 2); g.fill(); }
-    g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(heroX() + H_.pose.x * F(), ground() + 2, F() * .22, F() * .04, 0, 0, PI * 2); g.fill();
-    drawHero(H_.pose);
+    for (const t of BOSS.trail) drawBossA(t);
+    drawBossA();
+    if (KAI.aura > 0) { const [cx, cy] = KAI.chest || [heroX(), ground() - F() * .6]; const r = F() * (.55 + (1 - KAI.aura) * .25); const gr = g.createRadialGradient(cx, cy, r * .2, cx, cy, r); gr.addColorStop(0, `rgba(${KAI.auraCol},${KAI.aura * .5})`); gr.addColorStop(1, `rgba(${KAI.auraCol},0)`); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(heroX() + KAI.x * DK(), ground() + 2, F() * .22 / (1 + KAI.y), F() * .04, 0, 0, PI * 2); g.fill();
+    for (const t of KAI.trail) drawKai(t);
+    drawKai();
     // шарики летят с поля в героя (заряжают удар)
     orbs = orbs.filter((o) => (o.t += dt) < o.life);
     for (const o of orbs) {
-      const k = ease(o.t / o.life), tx_ = H_.chest?.[0] ?? heroX(), ty = H_.chest?.[1] ?? ground() - F() * .6;
+      const k = ease(o.t / o.life), tx_ = KAI.chest?.[0] ?? heroX(), ty = KAI.chest?.[1] ?? ground() - F() * .6;
       const x = lerp(o.x, tx_, k), y = lerp(H + 10, ty, k) - Math.sin(k * PI) * H * .25, s = lerp(H * .14, H * .06, k);
-      g.globalAlpha = 1 - k * .3; g.drawImage(tile(o.t, 48), x - s / 2, y - s / 2, s, s); g.globalAlpha = 1;
+      g.globalAlpha = 1 - k * .3; g.drawImage(tile(o.tk, 48), x - s / 2, y - s / 2, s, s); g.globalAlpha = 1;
     }
+    drawProj(dt);
     for (const f of fx) f.t += dt;
     fx = fx.filter((f) => f.t < f.life);
     for (const f of fx) {
+      if (f.t < 0) continue;
       const k = f.t / f.life;
       if (f.k === 'spark') {
         g.strokeStyle = f.col; g.lineWidth = 3 * f.s; g.globalAlpha = 1 - k; g.beginPath();
         for (let i = 0; i < 8; i++) { const a = f.a + i * PI / 4, r1 = 6 * f.s + k * 10, r2 = (18 + k * 30) * f.s * (i % 2 ? .6 : 1); g.moveTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1); g.lineTo(f.x + Math.cos(a) * r2, f.y + Math.sin(a) * r2); }
         g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(f.x, f.y, (1 - k) * 9 * f.s, 0, PI * 2); g.fill();
       } else if (f.k === 'ring') { g.strokeStyle = f.col; g.globalAlpha = (1 - k) * .8; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 8 + k * 46 * f.s, 0, PI * 2); g.stroke(); }
-      else if (f.k === 'beam') { g.globalAlpha = (1 - k); g.strokeStyle = f.col; g.lineWidth = 7 * (1 - k) + 2; g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(f.x2, f.y2); g.stroke(); }
+      else if (f.k === 'slash') {   // след когтя/топора: дуга, которая прочерчивается и гаснет
+        const r = F() * .32 * f.s; g.globalAlpha = 1 - k; g.strokeStyle = f.col; g.lineWidth = 7 * f.s * (1 - k) + 2; g.lineCap = 'round';
+        g.beginPath(); g.arc(f.x + r * .6, f.y, r, PI * .75, PI * .75 + Math.min(1, k * 3) * PI * .6); g.stroke();
+        g.strokeStyle = '#FFFFFF'; g.lineWidth = 2; g.stroke();
+      } else if (f.k === 'hex') {   // щит TAP: шестигранник вокруг KAI
+        const [cx, cy] = KAI.chest || [heroX(), ground() - F() * .6], r = F() * (.5 + k * .1); g.globalAlpha = (1 - k) * .9; g.strokeStyle = '#00F0FF'; g.lineWidth = 3;
+        g.beginPath(); for (let i = 0; i <= 6; i++) { const a = i * PI / 3 + PI / 6; i ? g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.stroke();
+        g.fillStyle = 'rgba(0,240,255,.12)'; g.fill();
+      } else if (f.k === 'beam') { g.globalAlpha = (1 - k); g.strokeStyle = f.col; g.lineWidth = 7 * (1 - k) + 2; g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(f.x2, f.y2); g.stroke(); }
       g.globalAlpha = 1;
     }
     parts = parts.filter((p) => (p.t += dt) < p.life);
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.col; g.fillRect(p.x, p.y, p.s, p.s); }
     g.globalAlpha = 1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // 03.12: счётчик серии ударов (держится 1,6 с после каскада ×2+) — крупно в центре снизу, как в файтингах
+    // линии скорости на спецприёме (как в комиксе), поверх всего, в экранных координатах
+    if (speedT > 0) { speedT -= real; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.globalAlpha = Math.min(1, speedT * 2.5); g.beginPath();
+      for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2 + clock, r1 = Math.max(W, H) * .42, r2 = r1 + Math.max(W, H) * .3; g.moveTo(W / 2 + Math.cos(a) * r1, H / 2 + Math.sin(a) * r1 * .6); g.lineTo(W / 2 + Math.cos(a) * r2, H / 2 + Math.sin(a) * r2 * .6); }
+      g.stroke(); g.globalAlpha = 1; }
     if (comboT > 0) { comboT -= real; if (combo >= 2) {
       const a = Math.min(1, comboT / .3), sz = Math.max(18, H * .12) * (1 + Math.max(0, comboT - 1.3) * 1.5);
       g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       g.font = `900 ${Math.round(sz)}px Unbounded, system-ui`; g.lineWidth = sz * .2; g.strokeStyle = '#0B0620';
       const hx = W / 2, hy = H * .84; g.strokeText(`${combo} HITS`, hx, hy); g.fillStyle = combo >= 4 ? '#FF2BD6' : '#FFD34D'; g.fillText(`${combo} HITS`, hx, hy); g.globalAlpha = 1; } }
     if (flash > .02) { g.fillStyle = `rgba(${flashCol},${flash * .45})`; g.fillRect(0, 0, W, H); flash *= .86; }
-    // надписи: крупные — по центру с «ударом» масштаба, мелкие — всплывают
     texts = texts.filter((t) => (t.t += real) < t.life);
     for (const t of texts) {
       const k = t.t / t.life;
@@ -448,23 +499,30 @@ export function createStage(canvas, opt) {
   addEventListener('resize', resize);
   raf = requestAnimationFrame(frame);
   banner(tx.fight, '#FFFFFF', 1, 1.1);
+  setTrack(KAI, [K(140, { y: .2, spr: 'guard', sy: 1.06 }), K(140, { y: 0, sy: .9 }), K(160, { sy: 1, spr: 'idle' })]);   // выход на бой
+  setTrack(BOSS, [K(160, { x: .12, sy: 1.1 }), K(200, { x: 0, sy: .92 }), K(160, { sy: 1 })]);
+  const hitsOf = (name) => (HM[name] || []).filter((k) => k.ev === 'hit').length;
+  const split = (dmg, n) => { if (!dmg || n < 2) return null; const p = Array.from({ length: n }, () => Math.max(1, Math.floor(dmg / n))); p[n - 1] = Math.max(1, dmg - p.slice(0, -1).reduce((a, x) => a + x, 0)); return p; };
+  let lowFlip = 0;
 
   return {
     resize,
     // один сбор на поле: info = { dmg, heal, sh, sup, cascade, tokens: {id: n}, special, cols: [[col, id]] }
     strike(info) {
       const hits = info.cascade + 1;
-      for (const [c, t] of (info.cols || []).slice(0, 7)) orbs.push({ x: (c + .5) / 7 * W, t, life: rnd(.22, .32) });
+      for (const [c, t] of (info.cols || []).slice(0, 7)) orbs.push({ x: (c + .5) / 7 * W, tk: t, t: 0, life: rnd(.22, .32) });
       const top = Object.entries(info.tokens || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+      // приём: спецфигура → свой; 1 сбор → по значку; каскад: ×2 — подсечка/вертушка/бросок, ×3 — апперкот, ×4+ — шквал KAI (камера ближе)
       let name;
-      if (info.special) name = SPECIAL_MOVE[info.special] || 'upper';
-      else {
-        name = TOKEN_MOVE[top] || 'punch';
-        if (name === 'punch') { H_.alt = !H_.alt; if (H_.alt) name = 'cross'; }
-        if (hits === 3) name = 'upper'; else if (hits >= 4) name = 'flykick';
-      }
+      if (info.special) name = { ape: 'upper', cat: 'rush', puppet: 'slam', bomb: 'slam' }[info.special] || 'upper';
+      else if (hits >= 4) name = 'rush';
+      else if (hits === 3) name = Math.random() < .5 ? 'upper' : 'fly';
+      else if (hits === 2) name = ['low', 'spin', 'throw'][(lowFlip++) % 3];
+      else name = { btc: 'jab', nat: 'kick', tap: 'block', trac: 'heal', ord: 'charge' }[top] || 'jab';
+      if (name === 'jab' && (lowFlip++ % 2)) name = 'cross';
+      if (name === 'kick' && Math.random() < .35) name = 'low';
       const col = BRAND.tokens.find((t) => t.id === top)?.color || '#FF9A1F';
-      play(name, { dmg: info.dmg, heal: info.heal, sh: info.sh, col, big: !!info.special || hits >= 3, crit: info.crit });
+      play(name, { dmg: info.dmg, parts: split(info.dmg, hitsOf(name)), heal: info.heal, sh: info.sh, col, crit: info.crit });
       if (info.gold) { say(`${tx.gold} +${info.loot} ₿P`, W / 2, H * .66, '#FFD34D', .62, 1, true); burst(W / 2, H * .6, '#FFD34D', 14, -1); }
       combo = hits; comboT = 1.6;
       if (VOX && (info.gold || hits >= 2 || info.special)) coinRain(bossX() - F() * .1, ground() - F() * .6, info.gold ? 12 : 3 + hits * 2);
@@ -474,46 +532,50 @@ export function createStage(canvas, opt) {
       if (hits >= 3) { flash = .5; flashCol = '255,255,255'; }
     },
     superMove(dmg) {
-      const p = [Math.round(dmg * .2), Math.round(dmg * .2), Math.round(dmg * .2)]; p.push(dmg - p[0] - p[1] - p[2]);
-      play('super', { parts: p, big: true, col: '#FF2BD6' }); banner(tx.super, '#FF2BD6', 1.2, 1.05); slow = .55; slowT = .9;
+      KAI.queue.length = 0; play('super', { dmg, parts: split(dmg, hitsOf('super')), col: '#FF2BD6', quiet: 1 });
+      banner(tx.super, '#FF2BD6', 1.2, 1.05); slow = .55; slowT = .9;
     },
-    assist(dmg) { banner(tx.friend, '#00F0FF', 1, .85); play('flykick', { dmg, big: true, col: '#00F0FF' }); },
-    bossAttack() { bossAct('attack'); B.glow = 1; B.glowCol = '255,40,80'; },
+    assist(dmg) { banner(tx.friend, '#00F0FF', 1, .85); play('fly', { dmg, col: '#00F0FF', quiet: 1 }); },
+    bossAttack() {
+      if (over) return;
+      const st = BST.atk[atkN++ % BST.atk.length]; setTrack(BOSS, BA[st] || BA.lunge); BOSS.glow = 1; BOSS.glowCol = BST.col; BOSS.lastAtk = st;
+    },
     // удар босса долетел: hit — урон после щита, blocked — сколько снял щит
     bossHit(hit, blocked) {
       if (over) return;
-      H_.queue.length = 0; H_.from = { ...H_.pose };
-      if (hit > 0) { H_.keys = MOVES.hurt; H_.i = 0; H_.t = 0; shake = 14; flash = .8; flashCol = '255,40,80'; freeze = .09;
-        spark(heroX() + F() * .1, ground() - F() * .6, '#FF2850', 1.3); say('-' + hit, heroX(), ground() - F() * 1.1, '#FF2850', 1.2, .8, true); }
-      else { H_.keys = MOVES.guard; H_.i = 0; H_.t = 0; H_.aura = 1; H_.auraCol = '0,240,255'; spark(heroX() + F() * .25, ground() - F() * .6, '#00F0FF', 1); say(tx.block + ' 🛡', heroX(), ground() - F() * 1.1, '#00F0FF', 1, .8, true); }
+      KAI.queue.length = 0; bossBackT = .16;
+      if (hit > 0) {
+        const name = BOSS.lastAtk === 'rug' ? 'flip' : hit >= 18 ? 'down' : 'hurt';
+        setTrack(KAI, HM[name]); shake = 14; flash = .8; flashCol = '255,40,80'; freeze = .09;
+        spark(heroX() + KAI.x * DK() + F() * .1, ground() - F() * .6, '#FF2850', 1.3); say('-' + hit, heroX(), ground() - F() * 1.1, '#FF2850', 1.2, .8, true);
+      } else { setTrack(KAI, HM.guard); KAI.aura = 1; KAI.auraCol = '0,240,255'; fx.push({ k: 'hex', t: 0, life: .6 }); spark(heroX() + F() * .25, ground() - F() * .6, '#00F0FF', 1); say(tx.block + ' 🛡', heroX(), ground() - F() * 1.1, '#00F0FF', 1, .8, true); }
       if (blocked && hit > 0) say('🛡 ' + blocked, heroX() + F() * .4, ground() - F() * .9, '#00F0FF', .8, .7, true);
     },
-    // фишка босса (заморозка, лазер…): вспышка цвета и луч
+    // фишка босса (заморозка, туман…): вспышка цвета; у некоторых — свой эффект
     bossTrick(kind) {
       const col = { fog: '177,108,255', paper: '255,255,255', hack: '0,240,255', margin: '255,40,80', print: '120,220,90', freeze: '120,220,255', laser: '255,40,80', gas: '160,255,90', lock: '255,40,80', eat: '255,154,31', rug: '255,43,214', pump: '60,255,138', dump: '255,40,80' }[kind] || '255,43,214';
-      B.glow = 1; B.glowCol = col;
+      BOSS.glow = 1; BOSS.glowCol = col;
       if (kind === 'laser') fx.push({ k: 'beam', x: bossX() - F() * .2, y: ground() - F() * .8, x2: bossX() - F() * .2 + rnd(-30, 30), y2: H + 20, col: `rgb(${col})`, t: 0, life: .45 });
+      if (kind === 'print' || kind === 'pump') setTrack(BOSS, [K(140, { y: .15, sy: 1.12 }), K(160, { y: 0, sy: .9 }), K(140, { sy: 1 })]);
+      if (kind === 'print') coinRain(bossX(), ground() - F() * .8, 10);
     },
-    // Монстр Газа: каждый ход KAI платит HP
     fee(n) { say(`⛽ -${n}`, heroX(), ground() - F() * 1.02, '#B8FF7A', .75, .7, true); },
     lowHp() { if (finishSaid) return; finishSaid = true; banner(tx.finish, '#FF2850', 1.3, .9); },
-    // конец боя: победа — добивание, K.O. и поза победы; поражение — герой падает
+    // конец боя: победа — добивание (рывок, апперкот, выстрел, босс улетает), K.O., поза победы; поражение — KAI падает, босс пляшет
     end(kind) {
-      over = kind;
+      over = kind; KAI.queue.length = 0;
       if (kind === 'win') {
-        slow = .35; slowT = 1.1; H_.queue.length = 0; H_.from = { ...H_.pose };
-        H_.keys = MOVES.upper; H_.ev = { dmg: 0, big: true, col: '#FFD34D' }; H_.i = 0; H_.t = 0;
-        setTimeout(() => { bossAct('ko'); flash = 1; flashCol = '255,255,255'; shake = 18; banner(tx.ko, '#FFD34D', 1.4, 1.5); }, 420);
-        setTimeout(() => banner(tx.win, '#3CFF8A', 1.4, 1), 1500);
+        slow = .4; slowT = 1.3; setTrack(KAI, HM.finish, { dmg: 0, col: '#FFD34D' }); bossBackT = 0;
+        setTimeout(() => { flash = 1; flashCol = '255,255,255'; shake = 18; banner(tx.ko, '#FFD34D', 1.4, 1.5); }, 560);
+        setTimeout(() => banner(tx.win, '#3CFF8A', 1.4, 1), 1600);
       } else {
-        bossAct('win'); H_.queue.length = 0; H_.from = { ...H_.pose }; H_.keys = MOVES.ko; H_.i = 0; H_.t = 0;
-        shake = 16; flash = 1; flashCol = '255,40,80';
-        setTimeout(() => { banner(tx.ko, '#FF2850', 1.4, 1.5); }, 640);
+        setTrack(KAI, HM.ko); shake = 16; flash = 1; flashCol = '255,40,80';
+        setTimeout(() => { setTrack(BOSS, [K(160, { y: .2, sy: 1.08 }), K(160, { y: 0, sy: .92 }), K(140, { sy: 1 })]); banner(tx.ko, '#FF2850', 1.4, 1.5); }, 640);
         setTimeout(() => banner(tx.lose, '#A99BD6', 1.3, .9), 1500);
       }
     },
     stop() { cancelAnimationFrame(raf); removeEventListener('resize', resize); },
-    // для проверок
-    get debug() { return { pose: H_.pose, queue: H_.queue.length, fx: fx.length, parts: parts.length }; },
+    get debug() { return { move: KAI.move, kai: { x: +KAI.x.toFixed(2), y: +KAI.y.toFixed(2), spr: KAI.spr }, boss: { x: +BOSS.x.toFixed(2), y: +BOSS.y.toFixed(2), rot: +BOSS.rot.toFixed(2) }, queue: KAI.queue.length, fx: fx.length, parts: parts.length, zoom: +cam.z.toFixed(2) }; },
+    play: (name) => play(name, { dmg: 10, parts: split(10, hitsOf(name)) }),   // для видео и проверок
   };
 }

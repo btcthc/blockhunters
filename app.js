@@ -29,7 +29,7 @@ const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 const T = {
   ru: {
-    tag: 'Каждый остров — блок Bitcoin. Пробеги главу, собери блоки и побей босса значками движухи.',
+    tag: 'Бей боссов крипто-мира шариками: 3 в ряд — удар KAI, цепочка — серия приёмов.',
     play: '▶ Играть', quests: '🎁 Задания', coll: '🧩 Коллекция', top: '🏆 Лидеры', invite: '👥 Друг', free: '🏙 Город Биткоина · 90 с',
     map: 'Карта', again: '↻ Ещё раз', result: '// забег окончен', super: 'СУПЕР',
     level: (n) => `Остров ${n}`, bossLvl: 'Босс', goal: (g) => `Цель: ${g} очков`, goalHud: (s, g) => `${s} / ${g}`,
@@ -70,7 +70,7 @@ const T = {
     detail: (n, l) => `блоков ${n} · легендарных ${l}`, total: 'всего', best: 'рекорд', rounds: 'забегов',
   },
   en: {
-    tag: 'Every island is a Bitcoin block. Run the chapter, grab blocks and beat the boss with our movement’s tokens.',
+    tag: 'Beat crypto-world bosses with tokens: 3 in a row — KAI strikes, chains — hit combos.',
     play: '▶ Play', quests: '🎁 Quests', coll: '🧩 Collection', top: '🏆 Leaders', invite: '👥 Friend', free: '🏙 Bitcoin City · 90 s',
     map: 'Map', again: '↻ Again', result: '// run over', super: 'SUPER',
     level: (n) => `Island ${n}`, bossLvl: 'Boss', goal: (g) => `Goal: ${g} points`, goalHud: (s, g) => `${s} / ${g}`,
@@ -185,31 +185,31 @@ function renderPts() { $('ptsN').textContent = fmt(me.pts + live); $('qDot').cla
 
 // ---------- навигация ----------
 let screen = 'menu';
-const SCREENS = ['menu', 'map', 'hud', 'over', 'battle', 'bover'];
+const SCREENS = ['menu', 'map', 'bosses', 'hud', 'over', 'battle', 'bover'];
 function go(name) {
   closeSheets(); screen = name;
   // 03.12: меню — рисованная картинка (BRAND.art.menu): 3D-мир и шейдер в меню спят — легче для слабых телефонов
   const artMenu = name === 'menu' && !!BRAND.art?.menu;
   const fx = (name === 'menu' && !artMenu) || name === 'bover'; document.body.dataset.scr = name; fx ? bg.start() : bg.stop();
   SCREENS.forEach((s) => show(s, s === name));
-  const cover = name === 'map' || name === 'battle' || name === 'bover' || artMenu;
+  const cover = name === 'map' || name === 'bosses' || name === 'battle' || name === 'bover' || artMenu;
   game.sleep(cover); $('world').style.visibility = cover ? 'hidden' : '';
   const canBack = name !== 'menu' && name !== 'hud';
   show('bBack', canBack); canBack ? tg?.BackButton?.show() : tg?.BackButton?.hide();
   $('barR').innerHTML = '';
-  if (name === 'menu') { game.toMenu(); renderSub(); }
+  if (name === 'menu') { game.toMenu(); renderSub(); renderMenu(); }
   renderPts();
 }
 function back() {
   if (closeSheets()) return;
   if (screen === 'battle') { battle?.stop(); battle = null; stage?.stop(); stage = null; return openMap(); }
   if (screen === 'over' || screen === 'bover') return openMap();
-  if (screen === 'map') return go('menu');
+  if (screen === 'map' || screen === 'bosses') return go('menu');
 }
 $('bBack').onclick = back;
 function closeSheets() {
-  const open = ['top', 'invite', 'quests', 'coll'].some((s) => !$(s).classList.contains('hidden'));
-  ['top', 'invite', 'quests', 'coll'].forEach((s) => show(s, false)); return open;
+  const open = ['top', 'invite', 'quests', 'coll', 'tut', 'rew'].some((s) => !$(s).classList.contains('hidden'));
+  ['top', 'invite', 'quests', 'coll', 'tut', 'rew'].forEach((s) => show(s, false)); return open;
 }
 function sheet(id) { show(id); tg?.BackButton?.show(); }
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => { closeSheets(); if (screen === 'menu') tg?.BackButton?.hide(); }; });
@@ -239,7 +239,8 @@ function mapNodes(chId = 1) {
   const ox = (W - dw) / 2, oy = (H - dh) * (A.mapY ?? 0.5);
   return pts.map(([x, y]) => [Math.max(9, Math.min(91, (ox + x * dw) / W * 100)), (oy + y * dh) / H * 100]);
 }
-function openMap(i = chIdx) {
+function openMap() { openBosses(); }   // v14: вместо карты глав — выбор босса
+function openChapterMap(i = chIdx) {
   chIdx = i; go('map');
   const NODES = mapNodes(BRAND.chapters[chIdx].id);
   const ch = BRAND.chapters[chIdx], st = chState(ch.id);
@@ -292,7 +293,7 @@ function nodeTap(k) {
 // ---------- забег (остров) ----------
 let hunt = null;
 function startHunt(h) {
-  hunt = h; live = 0; inCity = false; show('miniMap', false); show('gateCard', false); go('hud');
+  hunt = h; live = 0; inCity = false; inBonus = false; show('miniMap', false); show('gateCard', false); go('hud');
   $('hGoal').textContent = h ? T.goalHud(0, h.goal) : '';
   show('hGoal', !!h);
   const lv = h ? BRAND.levels[h.k] : null;
@@ -320,12 +321,16 @@ function finishHunt() {
     $('bNext').textContent = !passed ? T.retry : hunt.k === 6 ? T.toBoss : T.next;
     $('bNext').onclick = () => { if (!passed) return startHunt(hunt); const ch = BRAND.chapters.find((c) => c.id === hunt.ch); if (hunt.k === 6) startBattle(ch); else startHunt({ ch: hunt.ch, k: hunt.k + 1, goal: ch.goal[hunt.k + 1] }); };
     show('bToMap', true);
+  } else if (inBonus) {
+    $('oDetail').textContent = T3.bonusDetail(G.n, G.g || 0, G.chests || 0); me.chests = (me.chests || 0) + (G.chests || 0);
+    $('bNext').textContent = T3.toBosses; $('bNext').onclick = openBosses; show('bToMap', false);
   } else if (inCity) {
     $('oDetail').textContent = T2.cityDetail(G.n, G.g || 0, G.secrets || 0) + (G.score > prevBest && G.score > 0 ? ' · ' + T.newBest : '');
     $('bNext').textContent = T2.again; $('bNext').onclick = startCity; show('bToMap', true);
   } else { $('bNext').textContent = T.play; $('bNext').onclick = () => openMap(); }
   $('bGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
-  $('bAgain').onclick = () => (inCity ? startCity() : startHunt(hunt));
+  $('bAgain').onclick = () => (inBonus ? startBonus() : inCity ? startCity() : startHunt(hunt));
+  show('bAgain', !inBonus || bonusState().ready); inBonus = false;
   save(); haptic('ok');
 }
 $('bToMap').onclick = () => openMap();
@@ -345,7 +350,7 @@ function startBattle(ch, pre = {}) {
   $('kHpT').style.width = $('bHpT').style.width = '100%';
   const cv = $('board');
   battle?.stop(); stage?.stop();
-  stage = createStage($('stage'), { boss: ch.boss, bossImg: `media/art/boss-${ch.boss}.webp`, lang, onImpact: (big, crit) => (crit ? sfx.crit() : sfx.hit(big)) });
+  stage = createStage($('stage'), { boss: ch.boss, bossImg: `media/art/boss-${ch.boss}.webp`, lang, skin: skinCol(), onImpact: (big, crit) => (crit ? sfx.crit() : sfx.hit(big)) });
   const boost = me.boost || {};
   taunt(b, 0);
   const sk = me.streak || 0; $('kStreak').textContent = T2.chip(streakMul(sk + 1)); show('kStreak', sk > 0);
@@ -369,7 +374,7 @@ function startBattle(ch, pre = {}) {
   // ₿-бомбы из забегов потрачены
   me.charge = Math.max(0, me.charge - Math.max(0, bombs - me.bombs) * BRAND.charge.per); me.bombs = Math.max(0, me.bombs - bombs); save();
   me.superNext = 0;
-  window.__battle = battle;
+  window.__battle = battle; window.__stage = stage;
   const fr = me.friends || 0; show('bFriend', fr > 0); $('bFriend').classList.remove('used');
   $('bFriend').onclick = () => { if (battle?.S.assisted) return; battle?.assist(20 + 5 * Math.min(fr, 6)); $('bFriend').classList.add('used'); toastMsg(lang === 'ru' ? '👥 Друг пришёл на помощь!' : '👥 Your friend jumps in!'); haptic('heavy'); };
 }
@@ -418,6 +423,7 @@ function endBattle(kind, S) {
   for (const [t, n] of Object.entries(S.popped)) me.coll[t] = (me.coll[t] || 0) + n;
   for (const [t, n] of Object.entries(S.made)) me.coll[t] = (me.coll[t] || 0) + n;
   const st = fightCh.daily ? {} : chState(fightCh.id); const b = BRAND.bosses[fightCh.boss];
+  const wasBeat = !!beat()[fightCh.boss];
   setTimeout(() => {
     battle?.stop(); battle = null; stage?.stop(); stage = null; go('bover');
     const win = kind === 'win';
@@ -437,7 +443,7 @@ function endBattle(kind, S) {
       if (fightCh.daily) {
         const d = (me.day ||= { date: today(), fights: 0, won: 0 }); const firstWin = !d.won; d.won = 1; if (firstWin) award(rw(BRAND.daily.win), 'daily-boss');
         $('boMain').textContent = T.fight; $('boMain').onclick = () => openDay(); $('boDetail').textContent += firstWin ? ' · ' + T.dayWin(BRAND.daily.win) : '';
-        show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); renderBossSub(true); haptic('ok'); save(); return;
+        show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); renderBossSub(true); haptic('ok'); afterFight(true, false); save(); return;
       }
       // 03.12 v12: награда за каждого босса; глава пройдена — когда побеждены все её боссы (сундук + очки главы)
       const id = fightCh.boss, first = !beat()[id]; beat()[id] = 1;
@@ -458,6 +464,7 @@ function endBattle(kind, S) {
     renderBossSub(win);
     show('boShare', win); $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
     $('boShare').onclick = () => shareLink(T.shareWinText(L(b)));
+    afterFight(win, win && !wasBeat && !fightCh.daily);
     save();
   }, kind === 'win' ? 2900 : 2600);   // 01.12: сначала добивание и K.O. на сцене
 }
@@ -605,7 +612,6 @@ function openColl() {
     return `<div class="ccard lv${lv} ${got ? '' : 'none'} ${it.hero ? 'hero' : ''}"><img src="${icon(it.id, 96)}" alt=""><b>${it.name}</b><span>${it.sub}</span><em>${T.lvl[lv]} · ${n}${nx ? ' / ' + nx : ''}</em></div>`;
   }).join('');
 }
-$('bColl').onclick = openColl;
 
 // ---------- лидеры и друг ----------
 function openTop() {
@@ -688,7 +694,7 @@ document.body.appendChild($('toast'));   // тост виден на всех э
 function hud() {
   const G = game.G;
   for (const ev of game.takeEvents()) {
-    if (ev.type === 'collect') { if (ev.kind === 'gold') toastMsg(T2.gold, true); else if (ev.kind !== 'chest') toastMsg(`+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend || ev.kind === 'gold' ? 'heavy' : 'light'); }
+    if (ev.type === 'collect') { if (ev.kind === 'gold') toastMsg(T2.gold, true); else if (ev.kind !== 'chest') toastMsg(inBonus ? `+${ev.pts} ₿P${ev.kind === 'runner' ? ' · ' + T3.runner : ''}` : `+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend || ev.kind === 'gold' ? 'heavy' : 'light'); }
     else if (ev.type === 'legend') { toastMsg(T.legend, true); haptic('medium'); }
     else if (ev.type === 'car') { toastMsg(T.haz.car); haptic('heavy'); }
     else if (ev.type === 'burn') { toastMsg(T.haz.burn, true); haptic('heavy'); }
@@ -704,6 +710,9 @@ function hud() {
     else if (ev.type === 'raided') { toastMsg(T2.raided, true); haptic('heavy'); }
     else if (ev.type === 'raidend') toastMsg(T2.raidEnd);
     else if (ev.type === 'gate') cityGate(ev.id);
+    else if (ev.type === 'wave') { toastMsg(T3.wave(ev.room)); haptic('light'); }
+    else if (ev.type === 'vchestup') { toastMsg(T3.vchestUp, true); haptic('medium'); }
+    else if (ev.type === 'vchest') { toastMsg(T3.vchest, true); haptic('heavy'); }
   }
   if (inCity && screen === 'hud' && (miniT = (miniT + 1) % 4) === 0) miniDraw();
   if (G.state === 'play' && screen === 'hud') {
@@ -721,7 +730,7 @@ function hud() {
 requestAnimationFrame(hud);
 window.__bg = bg;
 window.__game = game; window.__stars = STARS.enabled;
-window.__app = { startCity, cityGate, screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), streamBoss: (boss) => startBattle({ id: 'live', boss, daily: true }, { asked: 1 }), bosses: BRAND.bosses,openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go };
+window.__app = { startCity, cityGate, screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), streamBoss: (boss) => startBattle({ id: 'live', boss, daily: true }, { asked: 1 }), bosses: BRAND.bosses,openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go, startBonus, openBosses, openRew, showTut, renderMenu };
 void HERO_IDS; void ONLINE; void API; void initData;
 
 // код задания от бота: ?qv=<base64 JSON>.<подпись r||s> — проверяем подпись открытым ключом и что код наш и свежий
@@ -744,11 +753,189 @@ async function applyQuestCode(code) {
 }
 window.__applyQuestCode = applyQuestCode;
 
+// =====================================================================================
+// v14 (03.12, владелец: «при входе непонятно, что делать»): главный экран «В БОЙ», выбор босса, обучение в 3 шага,
+// награды (₿P, редкие токены, сундуки, усилители, скины KAI), бонус-забег 30 с в Хранилище — билет за победу или раз в 4 ч.
+// =====================================================================================
+const T3 = lang === 'ru' ? {
+  play: '⚔ В БОЙ', playSub: (n, t) => (n ? `боссы ${n}/${t} · бей любого` : 'шарики 3 в ряд = удары KAI'),
+  bonus: '🏃 Бонус-забег', bonusReady: (n) => (n > 1 ? `готов · билетов ${n}` : 'готов · 30 секунд'), bonusWait: (t) => `через ${t} · или победи босса`,
+  rew: '🎁 Награды', bossesT: '// ВЫБЕРИ БОССА', prog: (n, t) => `Побеждено ${n} из ${t} · после всех — финал: Станок BRRR`,
+  beat: '✓ ПОБЕЖДЁН · ещё раз', fight: '⚔ В БОЙ', finalLock: (n) => `🔒 откроется после всех (ещё ${n})`,
+  tut: [
+    ['Бой шариками', 'Меняй местами соседние значки: 3 в ряд — KAI бьёт. Цепочка — серия ударов, 4 и больше — спецприём. Bitcoin бьёт, DMT-NAT пинает, TAP — щит, Trac лечит, Ordinals копит суперудар.'],
+    ['Выбирай любого босса', '9 боссов крипто-мира — в любом порядке. Победишь всех — откроется финал: Печатный Станок BRRR.'],
+    ['Награды и бонус', 'За победу — ₿P, редкие токены, сундуки, усилители и скины KAI. И билет в бонус-забег: 30 секунд собираешь монеты в Хранилище биткоинов.'],
+  ],
+  next: 'Дальше ▶', go: '⚔ В бой!', skip: 'Пропустить',
+  rewH: '🎁 Награды', pts: 'Очки ₿P', rare: 'Редкие токены', chests: 'Сундуки', open: '📦 Открыть сундук', boosts: 'Усилители на следующий бой', skins: 'Скины KAI',
+  wear: 'Надеть', worn: '✓ надет', skinNeed: (n) => `победи ${n} боссов`, skinChest: 'выпадает из сундука', noBoost: 'пока нет — после победы выбери карту-бонус', coll: '🧩 Коллекция значков',
+  boostNames: { sh: (v) => `🛡 Щит ${v}`, sup: (v) => `⚡ Суперудар ${v}%`, bombs: (v) => `💣 ₿-бомбы ×${v}` },
+  chestGot: '📦 сундук', skinGot: (n) => `👕 скин «${n}»`, ticket: '🎟 билет в бонус-забег',
+  chestOpen: { pts: (v) => `📦 +${v} ₿P`, boost: (t) => `📦 Усилитель: ${t}`, rare: (t) => `📦 Редкие токены: ${t}`, skin: (n) => `📦 Новый скин KAI: ${n}` },
+  toBonus: '🏃 Бонус-забег · 30 с', nextBoss: '⚔ Следующий босс', toBosses: '⚔ К выбору босса', retry: '↻ Реванш',
+  runner: 'догнал беглянку!',
+  wave: (r) => `💰 Волна монет: ${({ gold: 'Хранилище', mine: 'Майнинг', srv: 'Серверная', pool: 'Мемпул' })[r] || ''}!`, vchestUp: '📦 Появился сундук — успей забрать!', vchest: '📦 Сундук твой — откроешь в «Наградах»',
+  bonusNo: 'Бонус-забег откроется после победы над боссом или через', bonusDetail: (n, g, c) => `монет ${n} · золотых ${g} · сундуков ${c}`, bonusHi: '🏃 Хранилище биткоинов: 30 секунд — хватай монеты, золотые дороже, красные FUD не трогай!',
+} : {
+  play: '⚔ FIGHT', playSub: (n, t) => (n ? `bosses ${n}/${t} · fight any` : 'match 3 tokens = KAI strikes'),
+  bonus: '🏃 Bonus run', bonusReady: (n) => (n > 1 ? `ready · ${n} tickets` : 'ready · 30 seconds'), bonusWait: (t) => `in ${t} · or beat a boss`,
+  rew: '🎁 Rewards', bossesT: '// PICK A BOSS', prog: (n, t) => `Beaten ${n} of ${t} · after all — the final: BRRR Printer`,
+  beat: '✓ BEATEN · again', fight: '⚔ FIGHT', finalLock: (n) => `🔒 opens after all (${n} left)`,
+  tut: [
+    ['Token fights', 'Swap neighbour tokens: 3 in a row — KAI strikes. Chains are hit combos, 4+ is a special move. Bitcoin punches, DMT-NAT kicks, TAP shields, Trac heals, Ordinals charge the super.'],
+    ['Pick any boss', '9 crypto-world bosses — in any order. Beat them all to unlock the final: the Great BRRR Printer.'],
+    ['Rewards and bonus', 'Each win gives ₿P, rare tokens, chests, boosters and KAI skins. Plus a bonus-run ticket: 30 seconds of grabbing coins in the Bitcoin Vault.'],
+  ],
+  next: 'Next ▶', go: '⚔ Fight!', skip: 'Skip',
+  rewH: '🎁 Rewards', pts: '₿P points', rare: 'Rare tokens', chests: 'Chests', open: '📦 Open a chest', boosts: 'Boosters for the next fight', skins: 'KAI skins',
+  wear: 'Wear', worn: '✓ on', skinNeed: (n) => `beat ${n} bosses`, skinChest: 'drops from chests', noBoost: 'none yet — pick a bonus card after a win', coll: '🧩 Token collection',
+  boostNames: { sh: (v) => `🛡 Shield ${v}`, sup: (v) => `⚡ Super ${v}%`, bombs: (v) => `💣 ₿ bombs ×${v}` },
+  chestGot: '📦 chest', skinGot: (n) => `👕 skin “${n}”`, ticket: '🎟 bonus-run ticket',
+  chestOpen: { pts: (v) => `📦 +${v} ₿P`, boost: (t) => `📦 Booster: ${t}`, rare: (t) => `📦 Rare tokens: ${t}`, skin: (n) => `📦 New KAI skin: ${n}` },
+  toBonus: '🏃 Bonus run · 30 s', nextBoss: '⚔ Next boss', toBosses: '⚔ Pick a boss', retry: '↻ Rematch',
+  runner: 'caught a runner!',
+  wave: (r) => `💰 Coin wave: ${({ gold: 'Vault', mine: 'Mining', srv: 'Servers', pool: 'Mempool' })[r] || ''}!`, vchestUp: '📦 A chest appeared — grab it!', vchest: '📦 Chest is yours — open it in Rewards',
+  bonusNo: 'The bonus run opens after a boss win or in', bonusDetail: (n, g, c) => `coins ${n} · gold ${g} · chests ${c}`, bonusHi: '🏃 Bitcoin Vault: 30 seconds — grab coins, gold is worth more, avoid red FUD!',
+};
+const RARE = BRAND.rare, SKINS = BRAND.skins;
+const rareIcon = (r, s = 40) => (r.logo ? `<img src="${icon(r.logo, s)}" alt="">` : `<i class="rsign" style="color:${r.color}">${r.sign}</i>`);
+function inv() { me.rare ||= {}; me.chests ||= 0; me.skins ||= ['base']; me.skin ||= 'base'; me.tickets ||= 0; me.bonusFree ||= 0; me.boost ||= {}; return me; }
+const skinCol = () => SKINS.find((s) => s.id === inv().skin)?.col || null;
+const beatN = () => ALL_BOSSES.filter((id) => beat()[id]).length;
+function bonusState() {
+  inv(); const now = Date.now(), free = now >= me.bonusFree;
+  return { ready: free || me.tickets > 0, free, tickets: me.tickets, wait: Math.max(0, me.bonusFree - now) };
+}
+const hm = (ms) => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин`.replace(' ч', lang === 'ru' ? ' ч' : 'h').replace(' мин', lang === 'ru' ? ' мин' : 'm') : `${m} ${lang === 'ru' ? 'мин' : 'min'}`; };
+function renderMenu() {
+  inv();
+  $('playT').textContent = T3.play; $('playSub').textContent = T3.playSub(beatN(), ALL_BOSSES.length);
+  const b = bonusState();
+  $('bonusT').textContent = T3.bonus; $('bonusSub').textContent = b.ready ? T3.bonusReady(b.tickets + (b.free ? 1 : 0)) : T3.bonusWait(hm(b.wait));
+  $('bBonus').classList.toggle('ready', b.ready);
+  $('rewT').textContent = T3.rew; show('rewDot', me.chests > 0);
+}
+setInterval(() => { if (screen === 'menu') renderMenu(); }, 30000);
+
+// ---------- выбор босса ----------
+function bossLock(id) {
+  const ci = BRAND.chapters.findIndex((c) => chBosses(c).includes(id)), ch = BRAND.chapters[ci];
+  if (ch.final && ch.boss === id && bossesLeft() > 0) return { ci, ch, why: T3.finalLock(bossesLeft()), final: 1 };
+  if (!chOpen(ci)) return { ci, ch, why: T.chLocked[ch.gate] || T.chLocked.ch2 };
+  return { ci, ch, why: null };
+}
+function openBosses() {
+  go('bosses');
+  $('bossesT').textContent = T3.bossesT; $('bossProg').textContent = T3.prog(beatN(), ALL_BOSSES.length);
+  const fin = BRAND.chapters.find((c) => c.final)?.boss;
+  const ids = [...ALL_BOSSES, fin].filter(Boolean);
+  $('bossGrid').innerHTML = ids.map((id) => {
+    const b = BRAND.bosses[id], lk = bossLock(id), done = beat()[id];
+    const st = lk.why ? lk.why : done ? T3.beat : T3.fight;
+    return `<button class="bcard2 ${done ? 'done' : ''} ${lk.why ? 'lock' : ''} ${id === fin ? 'final' : ''}" data-b="${id}"><i style="background-image:url(media/art/boss-${id}.webp)"></i><b>${L(b)}</b><span>${L(b.tip)}</span><em>${st}</em></button>`;
+  }).join('');
+  $('bossGrid').querySelectorAll('.bcard2').forEach((el) => { el.onclick = () => bossTap(el.dataset.b); });
+}
+function bossTap(id) {
+  const lk = bossLock(id);
+  if (lk.why) { toastMsg(lk.why, true); haptic('light'); if (lk.ch.gate === 'tg' && !lk.final) setTimeout(openQuests, 900); return; }
+  haptic('medium'); chIdx = lk.ci; startBattle({ ...lk.ch, boss: id });
+}
+
+// ---------- обучение ----------
+let tutI = 0;
+function showTut(i = 0) {
+  tutI = i; sheet('tut');
+  const [h, p] = T3.tut[i];
+  const vis = [
+    `<div class="tv">${['btc', 'btc', 'btc'].map((t) => `<img src="${icon(t, 64)}" alt="">`).join('')}<b>→</b><img class="k" src="media/toon/kai-punch.webp" alt=""></div>`,
+    `<div class="tv">${['bear', 'fud', 'gas', 'whale'].map((x) => `<img class="bf" src="media/art/boss-${x}.webp" alt="">`).join('')}<b>→</b><img class="bf big" src="media/art/boss-brrr.webp" alt=""></div>`,
+    `<div class="tv"><span class="chip">₿P</span>${RARE.slice(0, 3).map((r) => rareIcon(r, 48)).join('')}<span class="chip">📦</span><span class="chip">🏃</span></div>`,
+  ][i];
+  $('tutVis').innerHTML = vis; $('tutH').textContent = h; $('tutP').textContent = p;
+  $('tutDots').innerHTML = T3.tut.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  $('tutNext').textContent = i < T3.tut.length - 1 ? T3.next : T3.go; $('tutSkip').textContent = T3.skip;
+  $('tutNext').onclick = () => { if (tutI < T3.tut.length - 1) return showTut(tutI + 1); me.tut = 1; save(); show('tut', false); openBosses(); };
+  $('tutSkip').onclick = () => { me.tut = 1; save(); show('tut', false); if (screen === 'menu') tg?.BackButton?.hide(); };
+}
+$('bHelp').onclick = () => showTut(0);
+
+// ---------- награды ----------
+function openRew() {
+  inv(); sheet('rew'); $('rewH').textContent = T3.rewH;
+  const bo = me.boost || {}, boosts = [bo.sh && T3.boostNames.sh(bo.sh), bo.sup && T3.boostNames.sup(bo.sup), me.bombs && T3.boostNames.bombs(me.bombs)].filter(Boolean);
+  const nb = beatN();
+  $('rewBody').innerHTML = `
+    <div class="rsec"><h3>${T3.pts}</h3><div class="rbig">₿P ${fmt(me.pts)}</div></div>
+    <div class="rsec"><h3>${T3.rare}</h3><div class="rgrid">${RARE.map((r) => `<div class="rtok">${rareIcon(r, 56)}<b>${L(r)}</b><em>×${me.rare[r.id] || 0}</em></div>`).join('')}</div></div>
+    <div class="rsec"><h3>${T3.chests} · ${me.chests}</h3>${me.chests ? `<button class="btn main" id="rewOpen">${T3.open}</button>` : `<p class="sub">${T3.noBoost.split('—')[0].trim() === T3.noBoost ? '' : ''}${lang === 'ru' ? 'сундуки падают за первые победы над боссами и в бонус-забеге' : 'chests drop for first boss wins and in the bonus run'}</p>`}</div>
+    <div class="rsec"><h3>${T3.boosts}</h3><p class="sub">${boosts.length ? boosts.join(' · ') : T3.noBoost}</p></div>
+    <div class="rsec"><h3>${T3.skins}</h3><div class="sgrid">${SKINS.map((s) => {
+      const own = me.skins.includes(s.id), on = me.skin === s.id;
+      const cond = s.chest ? T3.skinChest : T3.skinNeed(s.need) + ` (${Math.min(nb, s.need)}/${s.need})`;
+      return `<button class="skin ${own ? 'own' : ''} ${on ? 'on' : ''}" data-s="${s.id}"><img src="media/toon/kai-idle.webp" alt="" style="${s.col ? `filter:drop-shadow(0 0 10px ${s.col}) drop-shadow(0 0 3px ${s.col})` : ''}"><b>${L(s)}</b><em>${on ? T3.worn : own ? T3.wear : '🔒 ' + cond}</em></button>`;
+    }).join('')}</div></div>
+    <button class="btn alt" id="rewColl">${T3.coll}</button>`;
+  $('rewOpen') && ($('rewOpen').onclick = openChest);
+  $('rewColl').onclick = () => { show('rew', false); openColl(); };
+  $('rewBody').querySelectorAll('.skin.own').forEach((el) => { el.onclick = () => { me.skin = el.dataset.s; save(); haptic('ok'); sfx.card?.(); openRew(); }; });
+}
+$('bColl').onclick = openRew;
+function pickW(list) { const tot = list.reduce((a, c) => a + c.w, 0); let r = Math.random() * tot; for (const c of list) if ((r -= c.w) < 0) return c; return list[0]; }
+function giveRare(n) { const got = {}; for (let i = 0; i < n; i++) { const r = RARE[(Math.random() * RARE.length) | 0]; me.rare[r.id] = (me.rare[r.id] || 0) + 1; got[r.id] = (got[r.id] || 0) + 1; } return got; }
+const rareTxt = (got) => Object.entries(got).map(([id, n]) => `${L(RARE.find((r) => r.id === id))} ×${n}`).join(', ');
+function openChest() {
+  inv(); if (me.chests <= 0) return; me.chests--;
+  let c = pickW(BRAND.chest2), msg;
+  const lockedChestSkin = SKINS.find((s) => s.chest && !me.skins.includes(s.id));
+  if (c.id === 'skin' && !lockedChestSkin) c = BRAND.chest2[0];
+  if (c.id === 'pts') { const v = Math.round(c.v[0] + Math.random() * (c.v[1] - c.v[0])); award(v, 'chest'); msg = T3.chestOpen.pts(v); }
+  else if (c.id === 'boost') { const k = Math.random(); let t; if (k < .4) { me.boost.sh = (me.boost.sh || 0) + 15; t = T3.boostNames.sh(15); } else if (k < .75) { me.boost.sup = Math.min(100, (me.boost.sup || 0) + 40); t = T3.boostNames.sup(40); } else { me.bombs += 1; t = T3.boostNames.bombs(1); } msg = T3.chestOpen.boost(t); }
+  else if (c.id === 'rare') msg = T3.chestOpen.rare(rareTxt(giveRare(c.v)));
+  else { me.skins.push(lockedChestSkin.id); msg = T3.chestOpen.skin(L(lockedChestSkin)); }
+  save(); sfx.coin?.(); haptic('ok'); toastMsg(msg, true); openRew(); renderMenu();
+}
+function unlockSkins() { inv(); const nb = beatN(), got = []; for (const s of SKINS) if (!s.chest && s.need && nb >= s.need && !me.skins.includes(s.id)) { me.skins.push(s.id); got.push(s); } return got; }
+// награды за бой: показываем «фишками» на экране итога
+function afterFight(win, first) {
+  inv(); const chips = [];
+  if (win) {
+    const got = giveRare(1 + (first ? 1 : 0) + (Math.random() < .3 ? 1 : 0));
+    for (const [id, n] of Object.entries(got)) { const r = RARE.find((x) => x.id === id); chips.push(`<span>${rareIcon(r, 32)}+${n} ${L(r)}</span>`); }
+    if (first || Math.random() < .25) { me.chests++; chips.push(`<span class="hot">${T3.chestGot}</span>`); }
+    me.tickets++; chips.push(`<span>${T3.ticket}</span>`);
+    for (const s of unlockSkins()) chips.push(`<span class="hot">${T3.skinGot(L(s))}</span>`);
+  }
+  $('boRew').innerHTML = chips.join(''); show('boRew', chips.length > 0);
+  const b = bonusState();
+  show('boBonus', b.ready); $('boBonus').textContent = T3.toBonus; $('boBonus').onclick = startBonus;
+  if (!fightCh.fromCity) {
+    if (win) { $('boMain').textContent = T3.nextBoss; $('boMain').onclick = openBosses; }
+    else if (!fightCh.daily) $('boMain').textContent = T3.retry;
+  }
+  $('boMap').textContent = T3.toBosses; save();
+}
+
+// ---------- бонус-забег 30 с (Хранилище биткоинов, world.js режим vault) ----------
+let inBonus = false;
+function startBonus() {
+  const b = bonusState();
+  if (!b.ready) { toastMsg(`${T3.bonusNo} ${hm(b.wait)}`, true); haptic('light'); return; }
+  if (b.free) me.bonusFree = Date.now() + BRAND.bonus.freeHours * 3600e3; else me.tickets--;
+  save();
+  hunt = null; inCity = false; inBonus = true; live = 0; show('miniMap', false); show('gateCard', false); show('hGoal', false); go('hud');
+  game.start({ vault: 1, time: BRAND.bonus.time });
+  haptic('medium'); setTimeout(() => toastMsg(T3.bonusHi, true), 250);
+}
+$('bBonus').onclick = startBonus;
+
 (async () => {
-  me = await loadLocal(); renderPts();
+  me = await loadLocal(); renderPts(); inv(); renderMenu();
   if (Q.get('stream') === '1') import('./stream.js').then((m) => m.startStream(window.__app, game));
   if (Q.get('qv')) { await applyQuestCode(Q.get('qv')); openQuests(); }
   // приглашение по ссылке ?startapp=play / map — сразу на карту
   const sp = tg?.initDataUnsafe?.start_param || Q.get('start') || '';
   if (sp === 'map' || sp === 'play') openMap();
+  else if (!me.tut && !Q.get('stream') && !Object.keys(beat()).length && !me.rounds) setTimeout(() => showTut(0), 600);
 })().finally(() => { $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 400); window.__ready = true; });

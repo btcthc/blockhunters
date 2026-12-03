@@ -6,7 +6,7 @@ export const BRAND = {
   points: { ru: 'очки', en: 'points', icon: '₿P' },
   // 03.12: герой — рисованный робот KAI (выбор владельца, вариант 1): спрайты поз media/toon/kai-<поза>.webp (game/tools/kai_art.py → kai_cut.py)
   hero: { id: 'kai', name: 'KAI', colors: ['#00F0FF', '#FF9A1F'],
-          sprites: { base: 'media/toon/kai-', list: ['idle', 'run', 'punch', 'kick', 'guard', 'hit', 'win'] } },
+          sprites: { base: 'media/toon/kai-', list: ['idle', 'run', 'punch', 'kick', 'guard', 'hit', 'win', 'upper', 'sweep', 'special', 'ko'] } },
   // рисованный стиль (03.12): ринг боя, меню; боссы и карта — media/art/ (вырезаны, прозрачный фон → cut)
   art: { arena: 'vox', ring: 'media/toon/ring.webp', ringFloor: .78, menu: 'media/art/map-ch1.webp', cut: true,
          // карта-город (media/art/map-ch1.webp, 768×1344): ринги 1–7 по дороге и башня босса — в долях картинки
@@ -154,5 +154,26 @@ export const BRAND = {
     { id: 'pts',    w: 6, v: 40, icon: '₿', ru: '+40 ₿P',                   en: '+40 ₿P' },
     { id: 'jack',   w: 1, v: 150, icon: '👑', ru: 'ДЖЕКПОТ +150 ₿P',         en: 'JACKPOT +150 ₿P' },
   ],
+  // v14 (03.12): редкие токены движухи — падают за победу и из сундуков (иконка: логотип из media/logos или знак)
+  rare: [
+    { id: 'trac',  ru: 'Trac',     en: 'Trac',     logo: 'trac' },
+    { id: 'tap',   ru: 'TAP',      en: 'TAP',      logo: 'tap' },
+    { id: 'gator', ru: 'Gator',    en: 'Gator',    sign: '🐊', color: '#3CFF8A' },
+    { id: 'ord',   ru: 'Ordinals', en: 'Ordinals', logo: 'ord' },
+  ],
+  // скины KAI: цвет подсветки и оттенок спрайта; need — сколько боссов победить, chest — выпадает из сундука
+  skins: [
+    { id: 'base',   col: null,      need: 0, ru: 'Классика',     en: 'Classic' },
+    { id: 'gold',   col: '#FFC400', need: 3, ru: 'Золотой',      en: 'Gold' },
+    { id: 'neon',   col: '#00F0FF', need: 6, ru: 'Неон',         en: 'Neon' },
+    { id: 'magma',  col: '#FF4A1A', chest: 1, ru: 'Магма',       en: 'Magma' },
+    { id: 'shadow', col: '#3DFF8A', need: 9, ru: 'Тень Станка',  en: 'Printer Shadow' },
+  ],
+  // сундук: что внутри (w — вес)
+  chest2: [
+    { id: 'pts',   w: 5, v: [40, 120] }, { id: 'boost', w: 3 }, { id: 'rare', w: 3, v: 3 }, { id: 'skin', w: 1 },
+  ],
+  // бонус-забег 30 с в Хранилище биткоинов: билет за каждую победу, бесплатно — раз в freeHours часов
+  bonus: { time: 30, freeHours: 4 },
 };
 export default BRAND;

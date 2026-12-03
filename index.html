@@ -9,9 +9,9 @@
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preload" href="fonts/unbounded-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=13">
+<link rel="stylesheet" href="app.css?v=14">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=12","./brand.js":"./brand.js?v=12","./tokens.js":"./tokens.js?v=11","./fighters.js":"./fighters.js?v=12","./sfx.js":"./sfx.js?v=11","./stream.js":"./stream.js?v=12","./world.js":"./world.js?v=13","./city.js":"./city.js?v=13"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=14","./brand.js":"./brand.js?v=14","./tokens.js":"./tokens.js?v=11","./fighters.js":"./fighters.js?v=14","./sfx.js":"./sfx.js?v=11","./stream.js":"./stream.js?v=12","./world.js":"./world.js?v=14","./city.js":"./city.js?v=14","./vault.js":"./vault.js?v=14"}}</script>
 </head>
 <body>
 <div id="world"></div>
@@ -35,17 +35,27 @@
   </div>
   <img class="menuHero" src="media/toon/kai-idle.webp" alt="KAI">
   <div class="bottom">
-    <button class="btn main" id="bPlay" data-t="play"></button>
+    <button class="btn main big" id="bPlay"><span id="playT"></span><small id="playSub"></small></button>
     <button class="subcta hidden" id="bSub"></button>
-    <button class="btn alt day" id="bDay" data-t="day"></button>
+    <div class="row2">
+      <button class="btn alt bonusb" id="bBonus"><span id="bonusT"></span><small id="bonusSub"></small></button>
+      <button class="btn alt day" id="bDay" data-t="day"></button>
+    </div>
     <div class="grid2">
       <button class="btn alt" id="bQuests"><span data-t="quests"></span><i class="dot hidden" id="qDot"></i></button>
-      <button class="btn alt" id="bColl" data-t="coll"></button>
+      <button class="btn alt" id="bColl"><span id="rewT"></span><i class="dot hidden" id="rewDot"></i></button>
       <button class="btn alt" id="bTop" data-t="top"></button>
       <button class="btn alt" id="bInvite" data-t="invite"></button>
     </div>
-    <button class="btn ghost" id="bFree" data-t="free"></button>
+    <button class="btn ghost hidden" id="bFree" data-t="free"></button>
   </div>
+  <button class="help" id="bHelp" aria-label="help">?</button>
+</section>
+
+<!-- v14: выбор босса — любой, в любом порядке; финал — Станок BRRR после всех -->
+<section id="bosses" class="screen hidden">
+  <div class="bhead"><div class="sticker" id="bossesT"></div><p class="sub" id="bossProg"></p></div>
+  <div class="bgrid" id="bossGrid"></div>
 </section>
 
 <!-- карта главы -->
@@ -118,12 +128,14 @@
     <div class="sub" id="boDetail"></div>
     <div class="stats" id="boStats"></div>
     <div class="lootbox" id="boLoot"></div>
+    <div class="rewrow hidden" id="boRew"></div>
     <div class="chestbox hidden" id="boChest"></div>
     <div class="cardsbox hidden" id="boCards"></div>
     <div class="subbox hidden" id="boSub"></div>
     <button class="btn gw cta" id="boGw"></button>
     <p class="micro" data-t="gwMicro"></p>
     <button class="btn main" id="boMain"></button>
+    <button class="btn alt bonusb hidden" id="boBonus"></button>
     <button class="btn alt" id="boShare" data-t="shareWin"></button>
     <button class="btn ghost" id="boMap" data-t="map"></button>
   </div>
@@ -145,6 +157,26 @@
     <div id="qHero"></div>
     <div id="qList"></div>
     <p class="sub" id="qNote"></p>
+  </div>
+</section>
+
+<!-- v14: обучение при первом входе (3 шага) -->
+<section id="tut" class="sheet hidden">
+  <div class="card tutcard">
+    <div class="tutvis" id="tutVis"></div>
+    <h2 id="tutH"></h2>
+    <p class="sub" id="tutP"></p>
+    <div class="tutdots" id="tutDots"></div>
+    <button class="btn main" id="tutNext"></button>
+    <button class="btn ghost" id="tutSkip"></button>
+  </div>
+</section>
+
+<!-- v14: награды — ₿P, редкие токены, сундуки, усилители, скины -->
+<section id="rew" class="sheet hidden">
+  <div class="card">
+    <div class="sheethead"><h2 id="rewH"></h2><button class="x" data-close>✕</button></div>
+    <div id="rewBody"></div>
   </div>
 </section>
 
@@ -178,6 +210,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=13"></script>
+<script type="module" src="app.js?v=14"></script>
 </body>
 </html>

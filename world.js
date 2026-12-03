@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BRAND } from './brand.js';
 import { buildCity } from './city.js';
+import { buildVault } from './vault.js';
 
 const Q = new URLSearchParams(location.search);
 let MODE = 'islands';   // v13: 'islands' — главы (острова), 'city' — большой город для бега (city.js)
@@ -336,7 +337,7 @@ const G = {
   camPos: new THREE.Vector3(0, 0, -1), fps: 0,
 };
 function islandTop(x, z) {
-  if (MODE === 'city') return 0;
+  if (MODE === 'city' || MODE === 'vault') return 0;
   let y = null;
   for (const g of islands) { const [w, d] = g.userData.size; if (Math.abs(x - g.position.x) <= w / 2 && Math.abs(z - g.position.z) <= d / 2) y = Math.max(y ?? -99, g.position.y); }
   return y;
@@ -355,6 +356,7 @@ const SOLIDS = [
 const KR = 0.45;   // «толщина» KAI
 // v13: в городе стены — тайлы-дома вокруг KAI (город ниже, city.js)
 function solidsNear(p) {
+  if (MODE === 'vault') { const out = [], [ci, cj] = VAULT.tileIJ(p.x, p.z), h = VAULT.TS / 2; for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const x = VAULT.tcX(i), z = VAULT.tcZ(j); if (VAULT.isSolidAt(x, z)) out.push([x, z, h, h]); } return out; }
   if (MODE !== 'city') return SOLIDS;
   const out = [], [ci, cj] = CITY.tileIJ(p.x, p.z), h = CITY.TS / 2;
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const x = CITY.tc(i), z = CITY.tc(j); if (CITY.isSolidAt(x, z)) out.push([x, z, h, h]); }
@@ -421,16 +423,20 @@ const ISL = scene.children.filter((o) => !o.isLight && o !== kai && o !== coins)
 const CITY = buildCity({ btcMat: M.btc, label }); scene.add(CITY.root);
 const cityWall = (x, z) => CITY.isSolidAt(x - KR, z - KR) || CITY.isSolidAt(x + KR, z - KR) || CITY.isSolidAt(x - KR, z + KR) || CITY.isSolidAt(x + KR, z + KR);
 const NAV_CITY = makeNav(0.5, -50, -50, 200, 200, cityWall);
+// v14: бонус-забег в помещениях — Хранилище биткоинов (vault.js)
+const VAULT = buildVault({ btcMat: M.btc, label }); scene.add(VAULT.root);
+const vWall = (x, z) => VAULT.isSolidAt(x - KR, z - KR) || VAULT.isSolidAt(x + KR, z - KR) || VAULT.isSolidAt(x - KR, z + KR) || VAULT.isSolidAt(x + KR, z + KR);
+const NAV_VAULT = makeNav(0.5, -31, -27, 124, 108, vWall);
 function setMode(m) {
-  if (MODE === m) return; MODE = m; const c = m === 'city';
-  ISL.forEach((ob) => { ob.visible = !c; }); CITY.root.visible = c; useNav(c ? NAV_CITY : NAV_IS);
+  if (MODE === m) return; MODE = m; const c = m === 'city', v = m === 'vault';
+  ISL.forEach((ob) => { ob.visible = !c && !v; }); CITY.root.visible = c; VAULT.root.visible = v; useNav(c ? NAV_CITY : v ? NAV_VAULT : NAV_IS);
 }
-const spotsNow = () => (MODE === 'city' ? CITY.spots : SPOTS);
+const spotsNow = () => (MODE === 'city' ? CITY.spots : MODE === 'vault' ? VAULT.spots : SPOTS);
 function freeSpot(near = null) {
   const S = spotsNow(), busy = new Set(G.blocks.map((b) => b.spot));
   const idx = (MODE !== 'city' && LV?.spots) || S.map((s, i) => i);
   const kx = near ? near[0] : kai.position.x, kz = near ? near[1] : kai.position.z;
-  const [dmin, dmax] = near ? [2, near[2]] : MODE === 'city' ? [5, 26] : [5, 1e9];
+  const [dmin, dmax] = near ? [2, near[2]] : MODE === 'city' ? [5, 26] : MODE === 'vault' ? [4, 22] : [5, 1e9];
   let cand = idx.filter((i) => { if (busy.has(i)) return false; const d = Math.hypot(S[i][0] - kx, S[i][1] - kz); return d > dmin && d < dmax; });
   if (!cand.length) cand = idx.filter((i) => !busy.has(i));
   return cand[(Math.random() * cand.length) | 0];
@@ -443,19 +449,21 @@ const cityKind = () => { const r = Math.random(); return r < 0.12 ? 'gold' : r <
 function spawn(kind = 'n', op = {}) {
   const spot = freeSpot(op.near); if (spot === undefined) return;
   const [x, z] = spotsNow()[spot]; const y = islandTop(x, z) ?? 0;
-  const legend = kind === 'legend', fud = kind === 'fud', gold = kind === 'gold', chest = kind === 'chest';
+  const legend = kind === 'legend', fud = kind === 'fud', gold = kind === 'gold', chest = kind === 'chest', runner = kind === 'runner';
   const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
-  const cube = new THREE.Mesh(blockGeo, fud ? mFud : legend ? mLegend : gold ? mGold : chest ? mChest : mBlock); cube.position.y = 1.4 + (op.fall || 0);
-  if (legend) cube.scale.setScalar(1.25); else if (gold || chest) cube.scale.setScalar(1.12); g.add(cube);
+  const coin = MODE === 'vault' && !chest && !fud;   // в Хранилище — монеты, а не кубы
+  const cube = new THREE.Mesh(coin ? vCoinGeo : blockGeo, fud ? mFud : legend ? mLegend : runner ? mRunner : gold ? mGold : chest ? mChest : coin ? mCoin : mBlock); cube.position.y = 1.4 + (op.fall || 0);
+  if (legend) cube.scale.setScalar(1.25); else if (gold || chest || runner) cube.scale.setScalar(coin ? 1.3 : 1.12); g.add(cube);
   const ring = new THREE.Mesh(ringGeo, legend ? M.mg : gold ? ringGold : chest ? ringChest : M.cy); ring.position.y = 0.1; g.add(ring);
   const num = legend ? LEGEND[(Math.random() * LEGEND.length) | 0] : 870000 + ((Math.random() * 55000) | 0);
-  const lab = label(fud ? 'FUD ✕' : gold ? '+5 ₿' : chest ? 'MEMPOOL' : fmt(num), fud ? '#ff2850' : legend ? '#ff4fae' : gold ? '#ffd35a' : chest ? '#c58bff' : '#5ff0ff'); lab.position.y = 3.3; g.add(lab);
+  const lab = coin ? null : label(fud ? 'FUD ✕' : gold ? '+5 ₿' : chest ? (MODE === 'vault' ? '📦' : 'MEMPOOL') : fmt(num), fud ? '#ff2850' : legend ? '#ff4fae' : gold ? '#ffd35a' : chest ? '#c58bff' : '#5ff0ff'); if (lab) { lab.position.y = 3.3; g.add(lab); }
   if (legend) { const sky = new THREE.Mesh(skyGeo, mSky); sky.position.y = 15; g.add(sky); }
   const life = op.life || (fud ? 9 : legend ? 8 : gold ? 10 : chest ? 12 : LV?.haz.fast ? 7 : 1e9);
-  G.blocks.push({ g, cube, lab, spot, kind, legend, fud, num, born: G.time, life, fall: op.fall || 0, rain: !!op.rain });
+  const life2 = MODE === 'vault' ? (fud ? 8 : chest ? 10 : 1e9) : life;
+  G.blocks.push({ g, cube, lab, spot, kind, legend, fud, num, born: G.time, life: life2, fall: op.fall || 0, rain: !!op.rain, mv: op.mv || null, ax: x, az: z, ph: Math.random() * 6.28, vx: 0, vz: 0 });
 }
 function removeBlock(b) {
-  scene.remove(b.g); b.lab.material.map.dispose(); b.lab.material.dispose(); G.blocks.splice(G.blocks.indexOf(b), 1);
+  scene.remove(b.g); if (b.lab) { b.lab.material.map.dispose(); b.lab.material.dispose(); } G.blocks.splice(G.blocks.indexOf(b), 1);
 }
 
 // ---------- уровни островов (шаг 2, 30.11): зона, опасности, FX ----------
@@ -494,7 +502,15 @@ const lavaS = { t: 0, phase: 'calm' };
 const carWorld = (c) => [trackIs.position.x + c.car.position.x, trackIs.position.z + c.car.position.z];
 function start(level = null) {
   while (G.blocks.length) removeBlock(G.blocks[0]);
-  setMode(level?.city ? 'city' : 'islands'); CITY.drones.forEach((d) => { d.on = false; d.d.visible = false; });
+  setMode(level?.city ? 'city' : level?.vault ? 'vault' : 'islands'); CITY.drones.forEach((d) => { d.on = false; d.d.visible = false; });
+  if (level?.vault) {   // v14: бонус-забег 30 с — монеты летают, крутятся, убегают, идут волнами
+    LV = { zones: null, spots: null, haz: {}, time: level.time || 30, legendEvery: 1e9, vault: 1 };
+    Object.assign(G, { state: 'play', time: 0, left: LV.time, score: 0, n: 0, l: 0, g: 0, fud: 0, hits: 0, stun: 0, target: null, path: null, pathFor: null, nextLegend: 1e9, nextFud: 1e9, events: [],
+      chests: 0, nextWave: 2.5, waves: 0, nextVFud: 7, chestAt: [9 + Math.random() * 6, 20 + Math.random() * 4] });
+    kai.position.set(VAULT.start[0], 0, VAULT.start[1]); G.camPos.set(VAULT.start[0], 0, VAULT.start[1]);
+    for (let i = 0; i < 10; i++) spawnV(i < 1 ? 'gold' : i < 3 ? 'runner' : 'n');
+    return;
+  }
   if (level?.city) {   // v13: город — 90 с, все виды блоков, FUD, события, входы к боссам
     LV = { zones: null, spots: null, haz: { fud: 1 }, time: level.time || 90, legendEvery: 14, city: 1 };
     Object.assign(G, { state: 'play', time: 0, left: LV.time, score: 0, n: 0, l: 0, g: 0, fud: 0, hits: 0, stun: 0, target: null, path: null, pathFor: null, nextLegend: 9 + Math.random() * 4, nextFud: 6, events: [],
@@ -510,6 +526,46 @@ function start(level = null) {
   lavaS.t = 0; lavaS.phase = 'calm';
   for (let i = 0; i < (LV.spots ? Math.min(5, LV.spots.length - 2) : 5); i++) spawn('n');
 }
+// v14: Хранилище — виды монет и их движение
+const vCoinGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.2, 18); vCoinGeo.rotateX(Math.PI / 2);
+const mCoin = new THREE.MeshLambertMaterial({ color: 0xff9a1f, emissive: 0xffffff, emissiveMap: btcE, emissiveIntensity: 1.2 });
+const mRunner = new THREE.MeshLambertMaterial({ color: 0xb16cff, emissive: new THREE.Color(0xff2bd6), emissiveIntensity: 0.9, emissiveMap: btcE });
+function spawnV(kind, op = {}) {
+  const mv = kind === 'runner' ? 'flee' : kind === 'gold' ? 'flee' : kind === 'fud' ? 'chase' : kind === 'chest' ? null : Math.random() < 0.45 ? 'fly' : 'hover';
+  spawn(kind, { ...op, mv });
+  const b = G.blocks[G.blocks.length - 1];
+  if (b && mv === 'fly') { const a = Math.random() * 6.28; b.vx = Math.cos(a) * 3.2; b.vz = Math.sin(a) * 3.2; }
+}
+const vaultKind = () => { const r = Math.random(); return r < 0.1 ? 'gold' : r < 0.28 ? 'runner' : 'n'; };
+function vMove(b, dx, dz) {   // шаг с отскоком от стен
+  const p = b.g.position, nx = p.x + dx, nz = p.z + dz;
+  if (!VAULT.isSolidAt(nx, p.z) && !vWall(nx, p.z)) p.x = nx; else { b.vx = -b.vx; return false; }
+  if (!VAULT.isSolidAt(p.x, nz) && !vWall(p.x, nz)) p.z = nz; else { b.vz = -b.vz; return false; }
+  return true;
+}
+function vaultPlay(dt) {
+  const kx = kai.position.x, kz = kai.position.z;
+  if (G.time >= G.nextWave) {   // волна монет в случайном зале
+    G.waves++; const sp = VAULT.spots[(Math.random() * VAULT.spots.length) | 0];
+    G.events.push({ type: 'wave', room: sp[2] });
+    for (let k = 0; k < 5 && G.blocks.length < 18; k++) spawnV(k === 0 && Math.random() < 0.5 ? 'gold' : vaultKind(), { near: [sp[0], sp[1], 9], fall: 8 + k * 3 });
+    G.nextWave = G.time + 5;
+  }
+  if (G.time >= G.nextVFud) { spawnV('fud', { near: [kx, kz, 14] }); G.nextVFud = G.time + 6 + Math.random() * 3; }
+  if (G.chestAt.length && G.time >= G.chestAt[0]) { G.chestAt.shift(); if (Math.random() < 0.6) { spawnV('chest'); G.events.push({ type: 'vchestup' }); } }
+  for (const b of G.blocks) {
+    if (!b.mv || b.fall) continue;
+    const p = b.g.position, dx = p.x - kx, dz = p.z - kz, d = Math.hypot(dx, dz) || 1;
+    if (b.mv === 'hover') { const r = 1.1, w = 1.6; const nx = b.ax + Math.cos(G.time * w + b.ph) * r, nz = b.az + Math.sin(G.time * w + b.ph) * r; if (!vWall(nx, nz)) p.set(nx, p.y, nz); }
+    else if (b.mv === 'fly') vMove(b, b.vx * dt, b.vz * dt);
+    else if (b.mv === 'flee') {
+      if (d < 7.5) { const sp = (b.kind === 'gold' ? 7.2 : 6.4) * dt; if (!vMove(b, dx / d * sp, dz / d * sp)) vMove(b, -dz / d * sp, dx / d * sp); }
+      else vMove(b, Math.cos(G.time + b.ph) * 1.2 * dt, Math.sin(G.time * 0.8 + b.ph) * 1.2 * dt);
+      if (Math.random() < dt * 12) burst(p.x, 1.2, p.z, 1, b.kind === 'gold' ? 0xffd35a : 0xff2bd6, 0.5, 1, 0.6);
+    } else if (b.mv === 'chase') { const sp = 2.6 * dt; vMove(b, -dx / d * sp, -dz / d * sp); }
+  }
+}
+
 // v13: город — площадки-шорткаты, секретные дворы, входы к боссам, дождь халвинга, облава Станка
 function cityPlay(dt) {
   const kx = kai.position.x, kz = kai.position.z;
@@ -568,7 +624,7 @@ function tap(clientX, clientY) {
     const gh = ray.intersectObjects(CITY.gates.map((gt) => gt.g), true);
     if (gh.length) { let ob = gh[0].object; while (ob && !ob.userData.gate) ob = ob.parent; if (ob) { const gt = ob.userData.gate; G.target = new THREE.Vector3(gt.fx, 0, gt.fz); return; } }
   }
-  const lim = MODE === 'city' ? [-49, 49, -49, 49] : [-30, 30, -22, 20];
+  const lim = MODE === 'city' ? [-49, 49, -49, 49] : MODE === 'vault' ? VAULT.lim : [-30, 30, -22, 20];
   if (ray.ray.intersectPlane(ground, hit)) G.target = new THREE.Vector3(THREE.MathUtils.clamp(hit.x, lim[0], lim[1]), 0, THREE.MathUtils.clamp(hit.z, lim[2], lim[3]));
 }
 function fitView() {
@@ -618,17 +674,19 @@ function gameStep(dt) {
       const bx = b.g.position.x, by = b.g.position.y + 1.4, bz = b.g.position.z;
       if (b.fud) { G.score = Math.max(0, G.score - 3); G.fud++; G.events.push({ type: 'fud', pts: -3 }); burst(bx, by, bz, 14, 0xff2850, 5, 5); removeBlock(b); continue; }
       const gold = b.kind === 'gold', chest = b.kind === 'chest', big = b.legend || gold || chest;
-      const pts = b.legend ? 10 : gold ? 5 : chest ? 3 : 1; G.score += pts; if (b.legend) G.l++; else G.n++; if (gold) G.g++;
+      const runner = b.kind === 'runner';
+      const pts = b.legend ? 10 : gold ? 5 : runner ? 3 : chest ? 3 : 1; G.score += pts; if (chest && LV.vault) G.chests++; if (b.legend) G.l++; else G.n++; if (gold) G.g++;
       burst(bx, by, bz, big ? 26 : 12, b.legend ? 0xff2bd6 : chest ? 0xb26bff : gold ? 0xffd35a : 0xff9a1f, big ? 7 : 5, big ? 9 : 6);
       G.events.push({ type: 'collect', legend: b.legend, kind: b.kind, pts, num: gold ? '₿ GOLD' : chest ? 'MEMPOOL' : fmt(b.num) }); removeBlock(b);
-      if (chest) { G.events.push({ type: 'chest' }); for (let k = 0; k < 3; k++) spawn('n', { near: [bx, bz, 11], fall: 6 + k * 3, life: 14, rain: 1 }); }
-      if (!b.legend && !b.rain) spawn(LV.city ? cityKind() : 'n');
-    } else if (G.time - b.born > b.life) { const wasN = !b.legend && !b.fud && !b.rain; G.events.push({ type: 'miss', num: fmt(b.num) }); removeBlock(b); if (wasN) spawn(LV.city ? cityKind() : 'n'); }
+      if (chest) { G.events.push({ type: LV.vault ? 'vchest' : 'chest' }); for (let k = 0; k < 3; k++) spawn('n', { near: [bx, bz, 11], fall: 6 + k * 3, life: 14, rain: 1 }); }
+      if (!b.legend && !b.rain && !LV.vault) spawn(LV.city ? cityKind() : 'n');
+    } else if (G.time - b.born > b.life) { const wasN = !b.legend && !b.fud && !b.rain; G.events.push({ type: 'miss', num: fmt(b.num) }); removeBlock(b); if (wasN && !LV.vault) spawn(LV.city ? cityKind() : 'n'); }
   }
   if (G.state === 'play') {
     if (G.time >= G.nextLegend) { spawn('legend'); G.events.push({ type: 'legend' }); G.nextLegend = G.time + LV.legendEvery - 2 + Math.random() * 5; }
     if (LV.haz.fud && G.time >= G.nextFud) { spawn('fud'); G.nextFud = G.time + (LV.city ? 4 : 5) + Math.random() * 4; }
     if (LV.city) cityPlay(dt);
+    if (LV.vault) vaultPlay(dt);
     if (LV.haz.cars && G.stun <= 0) for (const c of cars) { const [cx, cz] = carWorld(c); if (Math.hypot(cx - kai.position.x, cz - kai.position.z) < 1.1) { G.stun = 0.9; G.hits++; G.target = null; G.events.push({ type: 'car' }); burst(kai.position.x, 1, kai.position.z, 12, 0xffffff, 5, 4); break; } }
     if (LV.haz.lava) {
       lavaS.t += dt; const cyc = lavaS.t % 7;
@@ -645,6 +703,7 @@ function gameStep(dt) {
     if (G.left <= 0) { G.state = 'over'; G.target = null; G.events.push({ type: 'over' }); }
   }
   if (MODE === 'city') CITY.update(t, dt, kai.position.x, kai.position.z);
+  if (MODE === 'vault') VAULT.update(t, dt, kai.position.x, kai.position.z);
   shadow.position.set(kai.position.x, kai.position.y + 0.04, kai.position.z); shadow.scale.setScalar(board.visible ? 0.8 : 1);
   stepParts(dt);
   // камера: в игре — за KAI, в меню — общий план с медленным облётом
@@ -681,6 +740,7 @@ export const game = {
   kaiPos: () => ({ x: kai.position.x, z: kai.position.z }), goTo: (x, z) => { G.target = new THREE.Vector3(x, 0, z); },
   sleep: (on) => { sleeping = !!on; last = performance.now(); },
   toMenu: () => { G.state = 'menu'; G.target = null; while (G.blocks.length) removeBlock(G.blocks[0]); setMode('islands'); },
+  vault: { spots: VAULT.spots, size: VAULT.size },
   // v13: город
   path: (sx, sz, tx, tz) => findPath(sx, sz, tx, tz), isWall: (x, z) => !!wall[cellOf(x, z)],
   mode: () => MODE, pause: (on) => { if (G.state === 'play' || G.state === 'pause') G.state = on ? 'pause' : 'play'; last = performance.now(); },
