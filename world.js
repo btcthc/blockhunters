@@ -2,8 +2,10 @@
 // Лёгкий: изометрическая камера, инстансинг, без теней; свой bloom на 1/4 разрешения. Качество само снижается, если телефон не тянет.
 import * as THREE from 'three';
 import { BRAND } from './brand.js';
+import { buildCity } from './city.js';
 
 const Q = new URLSearchParams(location.search);
+let MODE = 'islands';   // v13: 'islands' — главы (острова), 'city' — большой город для бега (city.js)
 // 03.12 шаг 2: рисованный режим (BRAND.art): плоская заливка в 3 тона, чёрный контур по глубине, фон — нарисованный город. ?toon=0 — старый неон
 const TOON = !!BRAND.art && Q.get('toon') !== '0';
 const BLOOM = !TOON && Q.get('bloom') !== '0';
@@ -334,6 +336,7 @@ const G = {
   camPos: new THREE.Vector3(0, 0, -1), fps: 0,
 };
 function islandTop(x, z) {
+  if (MODE === 'city') return 0;
   let y = null;
   for (const g of islands) { const [w, d] = g.userData.size; if (Math.abs(x - g.position.x) <= w / 2 && Math.abs(z - g.position.z) <= d / 2) y = Math.max(y ?? -99, g.position.y); }
   return y;
@@ -350,18 +353,30 @@ const SOLIDS = [
   [14.8, -10, 1.3, 1.3], [19.2, -10, 1.3, 1.3], [25, -8, 2.75, 1], // колонны портала и рамка
 ];
 const KR = 0.45;   // «толщина» KAI
+// v13: в городе стены — тайлы-дома вокруг KAI (город ниже, city.js)
+function solidsNear(p) {
+  if (MODE !== 'city') return SOLIDS;
+  const out = [], [ci, cj] = CITY.tileIJ(p.x, p.z), h = CITY.TS / 2;
+  for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const x = CITY.tc(i), z = CITY.tc(j); if (CITY.isSolidAt(x, z)) out.push([x, z, h, h]); }
+  return out;
+}
 function collide(p) {
-  for (let it = 0; it < 2; it++) for (const [x, z, hw, hd] of SOLIDS) {
+  for (let it = 0; it < 2; it++) for (const [x, z, hw, hd] of solidsNear(p)) {
     const dx = p.x - x, dz = p.z - z, ox = hw + KR - Math.abs(dx), oz = hd + KR - Math.abs(dz);
     if (ox > 0 && oz > 0) { if (ox < oz) p.x += Math.sign(dx || 1) * ox; else p.z += Math.sign(dz || 1) * oz; }
   }
 }
 // сетка 0.5 м и поиск пути (A*): KAI обходит здания, а не упирается в них
-const GC = 0.5, GX0 = -32, GZ0 = -24, GNX = 128, GNZ = 92, wall = new Uint8Array(GNX * GNZ);
-for (let i = 0; i < GNX; i++) for (let j = 0; j < GNZ; j++) {
-  const x = GX0 + (i + 0.5) * GC, z = GZ0 + (j + 0.5) * GC;
-  wall[i * GNZ + j] = SOLIDS.some(([sx, sz, hw, hd]) => Math.abs(x - sx) < hw + KR && Math.abs(z - sz) < hd + KR) ? 1 : 0;
+// v13: две сетки — острова и город; активная подставляется в GC/GX0/…/wall (useNav)
+function makeNav(gc, x0, z0, nx, nz, isWall) {
+  const w = new Uint8Array(nx * nz);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) w[i * nz + j] = isWall(x0 + (i + 0.5) * gc, z0 + (j + 0.5) * gc) ? 1 : 0;
+  return { gc, x0, z0, nx, nz, wall: w, gScore: new Float32Array(nx * nz), from: new Int32Array(nx * nz), seen: new Uint8Array(nx * nz) };
 }
+let GC, GX0, GZ0, GNX, GNZ, wall, gScore, from, seen;
+function useNav(n) { ({ gc: GC, x0: GX0, z0: GZ0, nx: GNX, nz: GNZ, wall, gScore, from, seen } = n); }
+const NAV_IS = makeNav(0.5, -32, -24, 128, 92, (x, z) => SOLIDS.some(([sx, sz, hw, hd]) => Math.abs(x - sx) < hw + KR && Math.abs(z - sz) < hd + KR));
+useNav(NAV_IS);
 const cellOf = (x, z) => Math.min(GNX - 1, Math.max(0, Math.floor((x - GX0) / GC))) * GNZ + Math.min(GNZ - 1, Math.max(0, Math.floor((z - GZ0) / GC)));
 const cellXZ = (k) => [GX0 + (Math.floor(k / GNZ) + 0.5) * GC, GZ0 + (k % GNZ + 0.5) * GC];
 function nearestFree(k) {
@@ -374,7 +389,6 @@ function clear(ax, az, bx, bz) {   // прямая без стен?
   for (let s = 1; s <= n; s++) if (wall[cellOf(ax + (bx - ax) * s / n, az + (bz - az) * s / n)]) return false;
   return true;
 }
-const gScore = new Float32Array(GNX * GNZ), from = new Int32Array(GNX * GNZ), seen = new Uint8Array(GNX * GNZ);
 function findPath(sx, sz, tx, tz) {
   const s = nearestFree(cellOf(sx, sz)), goal = nearestFree(cellOf(tx, tz));
   const [gx, gz] = wall[cellOf(tx, tz)] ? cellXZ(goal) : [tx, tz];
@@ -402,23 +416,43 @@ function findPath(sx, sz, tx, tz) {
   while (i < cells.length) { let j = cells.length - 1; while (j > i && !clear(cx, cz, cells[j][0], cells[j][1])) j--; out.push(cells[j]); [cx, cz] = cells[j]; i = j + 1; }
   return out;
 }
-function freeSpot() {
-  const busy = G.blocks.map((b) => b.spot);
-  const pool = LV?.spots || SPOTS.map((s, i) => i);
-  let cand = pool.filter((i) => !busy.includes(i) && Math.hypot(SPOTS[i][0] - kai.position.x, SPOTS[i][1] - kai.position.z) > 5);
-  if (!cand.length) cand = pool.filter((i) => !busy.includes(i));
+// ---------- v13: большой город (city.js) — свой набор точек, своя сетка пути, острова прячутся ----------
+const ISL = scene.children.filter((o) => !o.isLight && o !== kai && o !== coins);
+const CITY = buildCity({ btcMat: M.btc, label }); scene.add(CITY.root);
+const cityWall = (x, z) => CITY.isSolidAt(x - KR, z - KR) || CITY.isSolidAt(x + KR, z - KR) || CITY.isSolidAt(x - KR, z + KR) || CITY.isSolidAt(x + KR, z + KR);
+const NAV_CITY = makeNav(0.5, -50, -50, 200, 200, cityWall);
+function setMode(m) {
+  if (MODE === m) return; MODE = m; const c = m === 'city';
+  ISL.forEach((ob) => { ob.visible = !c; }); CITY.root.visible = c; useNav(c ? NAV_CITY : NAV_IS);
+}
+const spotsNow = () => (MODE === 'city' ? CITY.spots : SPOTS);
+function freeSpot(near = null) {
+  const S = spotsNow(), busy = new Set(G.blocks.map((b) => b.spot));
+  const idx = (MODE !== 'city' && LV?.spots) || S.map((s, i) => i);
+  const kx = near ? near[0] : kai.position.x, kz = near ? near[1] : kai.position.z;
+  const [dmin, dmax] = near ? [2, near[2]] : MODE === 'city' ? [5, 26] : [5, 1e9];
+  let cand = idx.filter((i) => { if (busy.has(i)) return false; const d = Math.hypot(S[i][0] - kx, S[i][1] - kz); return d > dmin && d < dmax; });
+  if (!cand.length) cand = idx.filter((i) => !busy.has(i));
   return cand[(Math.random() * cand.length) | 0];
 }
-function spawn(legend = false, fud = false) {
-  const spot = freeSpot(); if (spot === undefined) return;
-  const [x, z] = SPOTS[spot]; const y = islandTop(x, z) ?? 0;
+// виды блоков: n — обычный ₿ (+1), legend (+10), fud (−3), gold — золотой (+5), chest — мемпул-сундук (+3 и выпускает 3 блока)
+const mGold = new THREE.MeshLambertMaterial({ color: 0xffd35a, emissive: new THREE.Color(0xffa31a), emissiveIntensity: 1.1, emissiveMap: btcE });
+const mChest = new THREE.MeshLambertMaterial({ color: 0x8a4dff, emissive: new THREE.Color(0xb26bff), emissiveIntensity: 1.0, emissiveMap: codeE });
+const ringGold = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd35a).multiplyScalar(1.5) }), ringChest = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xb26bff).multiplyScalar(1.5) });
+const cityKind = () => { const r = Math.random(); return r < 0.12 ? 'gold' : r < 0.2 ? 'chest' : 'n'; };
+function spawn(kind = 'n', op = {}) {
+  const spot = freeSpot(op.near); if (spot === undefined) return;
+  const [x, z] = spotsNow()[spot]; const y = islandTop(x, z) ?? 0;
+  const legend = kind === 'legend', fud = kind === 'fud', gold = kind === 'gold', chest = kind === 'chest';
   const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
-  const cube = new THREE.Mesh(blockGeo, fud ? mFud : legend ? mLegend : mBlock); cube.position.y = 1.4; if (legend) cube.scale.setScalar(1.25); g.add(cube);
-  const ring = new THREE.Mesh(ringGeo, legend ? M.mg : M.cy); ring.position.y = 0.1; g.add(ring);
+  const cube = new THREE.Mesh(blockGeo, fud ? mFud : legend ? mLegend : gold ? mGold : chest ? mChest : mBlock); cube.position.y = 1.4 + (op.fall || 0);
+  if (legend) cube.scale.setScalar(1.25); else if (gold || chest) cube.scale.setScalar(1.12); g.add(cube);
+  const ring = new THREE.Mesh(ringGeo, legend ? M.mg : gold ? ringGold : chest ? ringChest : M.cy); ring.position.y = 0.1; g.add(ring);
   const num = legend ? LEGEND[(Math.random() * LEGEND.length) | 0] : 870000 + ((Math.random() * 55000) | 0);
-  const lab = label(fud ? 'FUD ✕' : fmt(num), fud ? '#ff2850' : legend ? '#ff4fae' : '#5ff0ff'); lab.position.y = 3.3; g.add(lab);
+  const lab = label(fud ? 'FUD ✕' : gold ? '+5 ₿' : chest ? 'MEMPOOL' : fmt(num), fud ? '#ff2850' : legend ? '#ff4fae' : gold ? '#ffd35a' : chest ? '#c58bff' : '#5ff0ff'); lab.position.y = 3.3; g.add(lab);
   if (legend) { const sky = new THREE.Mesh(skyGeo, mSky); sky.position.y = 15; g.add(sky); }
-  G.blocks.push({ g, cube, lab, spot, legend, fud, num, born: G.time, life: fud ? 9 : legend ? 8 : LV?.haz.fast ? 7 : 1e9 });
+  const life = op.life || (fud ? 9 : legend ? 8 : gold ? 10 : chest ? 12 : LV?.haz.fast ? 7 : 1e9);
+  G.blocks.push({ g, cube, lab, spot, kind, legend, fud, num, born: G.time, life, fall: op.fall || 0, rain: !!op.rain });
 }
 function removeBlock(b) {
   scene.remove(b.g); b.lab.material.map.dispose(); b.lab.material.dispose(); G.blocks.splice(G.blocks.indexOf(b), 1);
@@ -460,12 +494,69 @@ const lavaS = { t: 0, phase: 'calm' };
 const carWorld = (c) => [trackIs.position.x + c.car.position.x, trackIs.position.z + c.car.position.z];
 function start(level = null) {
   while (G.blocks.length) removeBlock(G.blocks[0]);
+  setMode(level?.city ? 'city' : 'islands'); CITY.drones.forEach((d) => { d.on = false; d.d.visible = false; });
+  if (level?.city) {   // v13: город — 90 с, все виды блоков, FUD, события, входы к боссам
+    LV = { zones: null, spots: null, haz: { fud: 1 }, time: level.time || 90, legendEvery: 14, city: 1 };
+    Object.assign(G, { state: 'play', time: 0, left: LV.time, score: 0, n: 0, l: 0, g: 0, fud: 0, hits: 0, stun: 0, target: null, path: null, pathFor: null, nextLegend: 9 + Math.random() * 4, nextFud: 6, events: [],
+      padLock: null, gateLock: null, found: new Set(), secrets: 0, nextRain: 24, rainWarned: false, nextRaid: 42, raid: 0, raids: 0, rains: 0, pads: 0 });
+    kai.position.set(CITY.start[0], 0, CITY.start[1]); G.camPos.set(CITY.start[0], 0, CITY.start[1]);
+    for (let i = 0; i < 11; i++) spawn(i < 2 ? 'gold' : i < 3 ? 'chest' : 'n');
+    return;
+  }
   LV = level ? { zones: level.zones || null, haz: level.haz || {}, time: level.time || 60, legendEvery: level.legendEvery || 13 } : { zones: null, haz: {}, time: 60, legendEvery: 13 };
   LV.spots = LV.zones ? zoneSpots(LV.zones) : null;
   Object.assign(G, { state: 'play', time: 0, left: LV.time, score: 0, n: 0, l: 0, fud: 0, hits: 0, stun: 0, target: null, path: null, pathFor: null, nextLegend: LV.legendEvery * 0.7 + Math.random() * 4, nextFud: 4, events: [] });
   if (LV.spots) { const [x, z] = SPOTS[LV.spots[(Math.random() * LV.spots.length) | 0]]; kai.position.set(x + 1.5, 0, z + 1.5); collide(kai.position); } else kai.position.set(4.2, 0, 4.6);
   lavaS.t = 0; lavaS.phase = 'calm';
-  for (let i = 0; i < (LV.spots ? Math.min(5, LV.spots.length - 2) : 5); i++) spawn(false);
+  for (let i = 0; i < (LV.spots ? Math.min(5, LV.spots.length - 2) : 5); i++) spawn('n');
+}
+// v13: город — площадки-шорткаты, секретные дворы, входы к боссам, дождь халвинга, облава Станка
+function cityPlay(dt) {
+  const kx = kai.position.x, kz = kai.position.z;
+  if (G.padLock && Math.hypot(G.padLock[0] - kx, G.padLock[1] - kz) > 2) G.padLock = null;
+  if (!G.padLock) for (const p of CITY.pads) if (Math.hypot(p.x - kx, p.z - kz) < 1.3) {
+    burst(kx, 1, kz, 18, p.secret ? 0xff2bd6 : 0x19e3ff, 5, 8);
+    kai.position.set(p.tx, kai.position.y, p.tz); G.camPos.set(p.tx, 0, p.tz); G.padLock = [p.tx, p.tz];
+    G.target = null; G.path = null; G.pads++; burst(p.tx, 1, p.tz, 18, p.secret ? 0xff2bd6 : 0x19e3ff, 5, 8);
+    G.events.push({ type: 'pad', secret: p.secret }); break;
+  }
+  for (const s of CITY.secrets) {
+    const k = s.i * 100 + s.j;
+    if (!G.found.has(k) && Math.hypot(s.x - kx, s.z - kz) < 1.8) { G.found.add(k); G.secrets++; G.score += 5; burst(s.x, 1, s.z, 24, 0xffd35a, 6, 9); G.events.push({ type: 'secret', pts: 5, n: G.secrets, of: CITY.secrets.length }); }
+  }
+  for (const gt of CITY.gates) {
+    const d = Math.hypot(gt.fx - kx, gt.fz - kz);
+    if (G.gateLock === gt.id) { if (d > 3.2) G.gateLock = null; }
+    else if (d < 0.9) { G.gateLock = gt.id; G.events.push({ type: 'gate', id: gt.id, final: !!gt.final }); }
+  }
+  // дождь халвинга: блоки сыплются с неба вокруг KAI
+  if (!G.rainWarned && G.time >= G.nextRain - 2) { G.rainWarned = true; G.events.push({ type: 'rainwarn' }); }
+  if (G.time >= G.nextRain) {
+    G.rains++; G.events.push({ type: 'rain' });
+    for (let k = 0; k < 6; k++) spawn(k === 0 ? 'gold' : 'n', { near: [kx, kz, 14], fall: 14 + k * 4, life: 11, rain: 1 });
+    G.nextRain += 35; G.rainWarned = false;
+  }
+  // облава Станка: три станочка-дрона летят за KAI 12 с
+  if (!G.raid && G.time >= G.nextRaid) {
+    G.raid = 12; G.raids++; G.events.push({ type: 'raid' });
+    const [px, pz] = CITY.printer; const near = Math.hypot(px - kx, pz - kz) < 30;
+    CITY.drones.forEach((d, k) => { const a = k * 2.1 + Math.random(); d.x = near ? px + (k - 1) * 6 : kx + Math.cos(a) * 18; d.z = near ? pz : kz + Math.sin(a) * 18; d.on = true; d.d.visible = true; });
+  }
+  if (G.raid > 0) {
+    G.raid -= dt;
+    CITY.drones.forEach((d, k) => {
+      if (!d.on) return;
+      const ox = Math.cos(G.time * 1.3 + k * 2.1) * 1.5, oz = Math.sin(G.time * 1.3 + k * 2.1) * 1.5;
+      const dx = kx + ox - d.x, dz = kz + oz - d.z, l = Math.hypot(dx, dz) || 1, sp = Math.min(l, 5.4 * dt);
+      d.x += dx / l * sp; d.z += dz / l * sp; d.d.position.set(d.x, 2.2 + Math.sin(G.time * 5 + k) * 0.3, d.z); d.d.rotation.y = G.time * 2;
+      if (G.stun <= 0 && Math.hypot(kx - d.x, kz - d.z) < 1.3) {
+        G.stun = 0.8; G.hits++; G.score = Math.max(0, G.score - 2); G.target = null; G.path = null;
+        burst(kx, 1.5, kz, 16, 0x3dff8a, 6, 6); G.events.push({ type: 'raided', pts: -2 });
+        const a = Math.random() * 6.28; d.x = kx + Math.cos(a) * 9; d.z = kz + Math.sin(a) * 9;
+      }
+    });
+    if (G.raid <= 0) { G.raid = 0; G.nextRaid = G.time + 40; CITY.drones.forEach((d) => { if (d.on) burst(d.x, 2, d.z, 10, 0x3dff8a, 4, 4); d.on = false; d.d.visible = false; }); G.events.push({ type: 'raidend' }); }
+  }
 }
 function tap(clientX, clientY) {
   if (G.state !== 'play') return;
@@ -473,17 +564,22 @@ function tap(clientX, clientY) {
   // сначала — попали ли в блок (он выше земли), потом — точка на земле
   const hits = ray.intersectObjects(G.blocks.map((b) => b.cube), false);
   if (hits.length) { const b = G.blocks.find((x) => x.cube === hits[0].object); G.target = new THREE.Vector3(b.g.position.x, 0, b.g.position.z); return; }
-  if (ray.ray.intersectPlane(ground, hit)) G.target = new THREE.Vector3(THREE.MathUtils.clamp(hit.x, -30, 30), 0, THREE.MathUtils.clamp(hit.z, -22, 20));
+  if (MODE === 'city') {   // тап по входу-арене — бежим к его двери
+    const gh = ray.intersectObjects(CITY.gates.map((gt) => gt.g), true);
+    if (gh.length) { let ob = gh[0].object; while (ob && !ob.userData.gate) ob = ob.parent; if (ob) { const gt = ob.userData.gate; G.target = new THREE.Vector3(gt.fx, 0, gt.fz); return; } }
+  }
+  const lim = MODE === 'city' ? [-49, 49, -49, 49] : [-30, 30, -22, 20];
+  if (ray.ray.intersectPlane(ground, hit)) G.target = new THREE.Vector3(THREE.MathUtils.clamp(hit.x, lim[0], lim[1]), 0, THREE.MathUtils.clamp(hit.z, lim[2], lim[3]));
 }
 function fitView() {
   const a = innerWidth / innerHeight;
-  const zoom = G.state === 'play' ? Math.min(20, Math.max(11, 12.5 / a)) : Math.min(46, Math.max(19, 27 / a));
+  const zoom = G.state === 'play' || G.state === 'pause' ? Math.min(20, Math.max(11, 12.5 / a)) : Math.min(46, Math.max(19, 27 / a));
   fit(zoom);
 }
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 let t = 0;
 function gameStep(dt) {
-  t += dt; G.time += dt;
+  t += dt; if (G.state !== 'pause') G.time += dt;
   // жизнь мира (как в xworld)
   cars.forEach((c) => { c.u = (c.u + dt * 0.06) % 1; const p = curve.getPointAt(c.u), tg = curve.getTangentAt(c.u); c.car.position.set(p.x, 0, p.z); c.car.rotation.y = Math.atan2(-tg.z, tg.x); });
   blades.rotation.z = t * 1.2; exc.userData.arm.rotation.z = 0.55 + Math.sin(t * 1.5) * 0.25;
@@ -514,19 +610,25 @@ function gameStep(dt) {
   coins.instanceMatrix.needsUpdate = true;
   // блоки
   for (const b of [...G.blocks]) {
-    b.cube.rotation.y += dt * (b.legend ? 2.2 : 1.1); b.cube.position.y = 1.4 + Math.sin(t * 3 + b.spot) * 0.15;
+    b.cube.rotation.y += dt * (b.legend || b.kind === 'gold' ? 2.2 : 1.1);
+    if (b.fall > 0) { b.fall = Math.max(0, b.fall - dt * 26); if (!b.fall) burst(b.g.position.x, 0.6, b.g.position.z, 10, 0xffb02e, 5, 5); }
+    b.cube.position.y = 1.4 + b.fall + Math.sin(t * 3 + b.spot) * 0.15;
     if (G.state !== 'play') continue;
-    if (Math.hypot(b.g.position.x - kai.position.x, b.g.position.z - kai.position.z) < 1.7) {
+    if (!b.fall && Math.hypot(b.g.position.x - kai.position.x, b.g.position.z - kai.position.z) < 1.7) {
       const bx = b.g.position.x, by = b.g.position.y + 1.4, bz = b.g.position.z;
       if (b.fud) { G.score = Math.max(0, G.score - 3); G.fud++; G.events.push({ type: 'fud', pts: -3 }); burst(bx, by, bz, 14, 0xff2850, 5, 5); removeBlock(b); continue; }
-      const pts = b.legend ? 10 : 1; G.score += pts; if (b.legend) G.l++; else G.n++;
-      burst(bx, by, bz, b.legend ? 26 : 12, b.legend ? 0xff2bd6 : 0xff9a1f, b.legend ? 7 : 5, b.legend ? 9 : 6);
-      G.events.push({ type: 'collect', legend: b.legend, pts, num: fmt(b.num) }); removeBlock(b); if (!b.legend) spawn(false);
-    } else if (G.time - b.born > b.life) { const wasN = !b.legend && !b.fud; G.events.push({ type: 'miss', num: fmt(b.num) }); removeBlock(b); if (wasN) spawn(false); }
+      const gold = b.kind === 'gold', chest = b.kind === 'chest', big = b.legend || gold || chest;
+      const pts = b.legend ? 10 : gold ? 5 : chest ? 3 : 1; G.score += pts; if (b.legend) G.l++; else G.n++; if (gold) G.g++;
+      burst(bx, by, bz, big ? 26 : 12, b.legend ? 0xff2bd6 : chest ? 0xb26bff : gold ? 0xffd35a : 0xff9a1f, big ? 7 : 5, big ? 9 : 6);
+      G.events.push({ type: 'collect', legend: b.legend, kind: b.kind, pts, num: gold ? '₿ GOLD' : chest ? 'MEMPOOL' : fmt(b.num) }); removeBlock(b);
+      if (chest) { G.events.push({ type: 'chest' }); for (let k = 0; k < 3; k++) spawn('n', { near: [bx, bz, 11], fall: 6 + k * 3, life: 14, rain: 1 }); }
+      if (!b.legend && !b.rain) spawn(LV.city ? cityKind() : 'n');
+    } else if (G.time - b.born > b.life) { const wasN = !b.legend && !b.fud && !b.rain; G.events.push({ type: 'miss', num: fmt(b.num) }); removeBlock(b); if (wasN) spawn(LV.city ? cityKind() : 'n'); }
   }
   if (G.state === 'play') {
-    if (G.time >= G.nextLegend) { spawn(true); G.events.push({ type: 'legend' }); G.nextLegend = G.time + LV.legendEvery - 2 + Math.random() * 5; }
-    if (LV.haz.fud && G.time >= G.nextFud) { spawn(false, true); G.nextFud = G.time + 5 + Math.random() * 4; }
+    if (G.time >= G.nextLegend) { spawn('legend'); G.events.push({ type: 'legend' }); G.nextLegend = G.time + LV.legendEvery - 2 + Math.random() * 5; }
+    if (LV.haz.fud && G.time >= G.nextFud) { spawn('fud'); G.nextFud = G.time + (LV.city ? 4 : 5) + Math.random() * 4; }
+    if (LV.city) cityPlay(dt);
     if (LV.haz.cars && G.stun <= 0) for (const c of cars) { const [cx, cz] = carWorld(c); if (Math.hypot(cx - kai.position.x, cz - kai.position.z) < 1.1) { G.stun = 0.9; G.hits++; G.target = null; G.events.push({ type: 'car' }); burst(kai.position.x, 1, kai.position.z, 12, 0xffffff, 5, 4); break; } }
     if (LV.haz.lava) {
       lavaS.t += dt; const cyc = lavaS.t % 7;
@@ -542,6 +644,7 @@ function gameStep(dt) {
     G.left = Math.max(0, LV.time - G.time);
     if (G.left <= 0) { G.state = 'over'; G.target = null; G.events.push({ type: 'over' }); }
   }
+  if (MODE === 'city') CITY.update(t, dt, kai.position.x, kai.position.z);
   shadow.position.set(kai.position.x, kai.position.y + 0.04, kai.position.z); shadow.scale.setScalar(board.visible ? 0.8 : 1);
   stepParts(dt);
   // камера: в игре — за KAI, в меню — общий план с медленным облётом
@@ -577,5 +680,10 @@ export const game = {
   G, start, tap, markers, takeEvents: () => G.events.splice(0), solids: SOLIDS,
   kaiPos: () => ({ x: kai.position.x, z: kai.position.z }), goTo: (x, z) => { G.target = new THREE.Vector3(x, 0, z); },
   sleep: (on) => { sleeping = !!on; last = performance.now(); },
-  toMenu: () => { G.state = 'menu'; G.target = null; while (G.blocks.length) removeBlock(G.blocks[0]); },
+  toMenu: () => { G.state = 'menu'; G.target = null; while (G.blocks.length) removeBlock(G.blocks[0]); setMode('islands'); },
+  // v13: город
+  path: (sx, sz, tx, tz) => findPath(sx, sz, tx, tz), isWall: (x, z) => !!wall[cellOf(x, z)],
+  mode: () => MODE, pause: (on) => { if (G.state === 'play' || G.state === 'pause') G.state = on ? 'pause' : 'play'; last = performance.now(); },
+  end: () => { G.state = 'over'; G.target = null; },
+  city: { tiles: CITY.tiles, TS: CITY.TS, TN: CITY.TN, gates: CITY.gates, pads: CITY.pads, secrets: CITY.secrets, setGates: CITY.setGates, drones: CITY.drones },
 };

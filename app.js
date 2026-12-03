@@ -30,7 +30,7 @@ const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const T = {
   ru: {
     tag: 'Каждый остров — блок Bitcoin. Пробеги главу, собери блоки и побей босса значками движухи.',
-    play: '▶ Играть', quests: '🎁 Задания', coll: '🧩 Коллекция', top: '🏆 Лидеры', invite: '👥 Друг', free: 'Свободная охота · 60 с',
+    play: '▶ Играть', quests: '🎁 Задания', coll: '🧩 Коллекция', top: '🏆 Лидеры', invite: '👥 Друг', free: '🏙 Город Биткоина · 90 с',
     map: 'Карта', again: '↻ Ещё раз', result: '// забег окончен', super: 'СУПЕР',
     level: (n) => `Остров ${n}`, bossLvl: 'Босс', goal: (g) => `Цель: ${g} очков`, goalHud: (s, g) => `${s} / ${g}`,
     next: '▶ Дальше', toBoss: '⚔ К боссу', retry: '↻ Ещё раз',
@@ -71,7 +71,7 @@ const T = {
   },
   en: {
     tag: 'Every island is a Bitcoin block. Run the chapter, grab blocks and beat the boss with our movement’s tokens.',
-    play: '▶ Play', quests: '🎁 Quests', coll: '🧩 Collection', top: '🏆 Leaders', invite: '👥 Friend', free: 'Free hunt · 60 s',
+    play: '▶ Play', quests: '🎁 Quests', coll: '🧩 Collection', top: '🏆 Leaders', invite: '👥 Friend', free: '🏙 Bitcoin City · 90 s',
     map: 'Map', again: '↻ Again', result: '// run over', super: 'SUPER',
     level: (n) => `Island ${n}`, bossLvl: 'Boss', goal: (g) => `Goal: ${g} points`, goalHud: (s, g) => `${s} / ${g}`,
     next: '▶ Next', toBoss: '⚔ To the boss', retry: '↻ Retry',
@@ -118,12 +118,23 @@ const T2 = lang === 'ru' ? {
   cardsTitle: '🎴 Выбери карту-бонус', cardsGot: (t) => `Твоя карта: ${t}`, chip: (m) => `🔥×${m}`,
   bossProg: (n, t) => `Боссы ${n}/${t} · бей любого`, finalLocked: (n) => `🔒 Станок BRRR откроется, когда победишь всех боссов (осталось ${n})`,
   finalOpen: '🖨 Все боссы повержены — Станок BRRR ждёт!', finalWin: `👑 СТАНОК ОСТАНОВЛЕН! Ты прошёл ${GN}`, toMap: '🗺 К карте', chDone: (n) => `🏁 Глава пройдена: +${n} ₿P`,
+  // v13: город
+  cityHi: '🏙 Город Биткоина: собирай ₿, ищи 3 тайных двора, заходи в двери боссов', toCity: '🏙 В город', again: '🏙 Ещё забег',
+  gold: '+5 ₿ ЗОЛОТОЙ БЛОК', chest: '📦 Мемпул-сундук! Вылетели ещё 3 блока', pad: '🌀 Телепорт — шорткат через город', padSecret: '🌀 Тайный телепорт!',
+  secret: (n, of) => `🗝 Тайный двор ${n}/${of} · +5`, rainWarn: '⛈ Халвинг близко — сейчас посыплются блоки!', rain: '⛈ ДОЖДЬ ХАЛВИНГА — лови блоки!',
+  raid: '🖨 Облава Станка! Беги от дронов BRRR', raided: '🖨 Дрон BRRR догнал: −2', raidEnd: '🖨 Облава кончилась',
+  gateGo: '⚔ В бой', gateNo: '🏃 Бежать дальше', gateBeaten: '✓ уже побеждён — можно ещё раз', cityDetail: (n, g, s) => `блоков ${n} · золотых ${g} · тайных дворов ${s}/3`,
 } : {
   streak: (n, m) => `🔥 Win streak ${n} · reward ×${m}`, streakLost: (n) => `Streak of ${n} lost — start a new one`,
   loot: (p, g, c, k) => `Fight loot +${p} ₿P · treasures ${g} · best combo ×${c} · crits ${k}`,
   cardsTitle: '🎴 Pick a bonus card', cardsGot: (t) => `Your card: ${t}`, chip: (m) => `🔥×${m}`,
   bossProg: (n, t) => `Bosses ${n}/${t} · fight any`, finalLocked: (n) => `🔒 The BRRR Printer opens after you beat every boss (${n} left)`,
   finalOpen: '🖨 All bosses down — the BRRR Printer awaits!', finalWin: `👑 PRINTER STOPPED! You beat ${GN}`, toMap: '🗺 To the map', chDone: (n) => `🏁 Chapter cleared: +${n} ₿P`,
+  cityHi: '🏙 Bitcoin City: grab ₿, find 3 secret yards, enter boss doors', toCity: '🏙 Back to the city', again: '🏙 Run again',
+  gold: '+5 ₿ GOLD BLOCK', chest: '📦 Mempool chest! 3 more blocks popped out', pad: '🌀 Teleport — a shortcut across town', padSecret: '🌀 Secret teleport!',
+  secret: (n, of) => `🗝 Secret yard ${n}/${of} · +5`, rainWarn: '⛈ Halving is near — blocks incoming!', rain: '⛈ HALVING RAIN — catch the blocks!',
+  raid: '🖨 Printer raid! Run from the BRRR drones', raided: '🖨 A BRRR drone got you: −2', raidEnd: '🖨 Raid is over',
+  gateGo: '⚔ Fight', gateNo: '🏃 Keep running', gateBeaten: '✓ already beaten — fight again', cityDetail: (n, g, s) => `blocks ${n} · gold ${g} · secret yards ${s}/3`,
 };
 document.documentElement.lang = lang;
 document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = T[e.dataset.t]; });
@@ -281,7 +292,7 @@ function nodeTap(k) {
 // ---------- забег (остров) ----------
 let hunt = null;
 function startHunt(h) {
-  hunt = h; live = 0; go('hud');
+  hunt = h; live = 0; inCity = false; show('miniMap', false); show('gateCard', false); go('hud');
   $('hGoal').textContent = h ? T.goalHud(0, h.goal) : '';
   show('hGoal', !!h);
   const lv = h ? BRAND.levels[h.k] : null;
@@ -291,7 +302,7 @@ function startHunt(h) {
 }
 function starsFor(score, goal) { return score >= goal * 2 ? 3 : score >= Math.ceil(goal * 1.5) ? 2 : score >= goal ? 1 : 0; }
 function finishHunt() {
-  const G = game.G; go('over'); $('arrows').innerHTML = '';
+  const G = game.G; go('over'); $('arrows').innerHTML = ''; show('miniMap', false); show('gateCard', false);
   live = 0;
   const prevBest = me.best;
   me.rounds++; me.total += G.score; me.legend += G.l; me.best = Math.max(me.best, G.score);
@@ -309,9 +320,12 @@ function finishHunt() {
     $('bNext').textContent = !passed ? T.retry : hunt.k === 6 ? T.toBoss : T.next;
     $('bNext').onclick = () => { if (!passed) return startHunt(hunt); const ch = BRAND.chapters.find((c) => c.id === hunt.ch); if (hunt.k === 6) startBattle(ch); else startHunt({ ch: hunt.ch, k: hunt.k + 1, goal: ch.goal[hunt.k + 1] }); };
     show('bToMap', true);
+  } else if (inCity) {
+    $('oDetail').textContent = T2.cityDetail(G.n, G.g || 0, G.secrets || 0) + (G.score > prevBest && G.score > 0 ? ' · ' + T.newBest : '');
+    $('bNext').textContent = T2.again; $('bNext').onclick = startCity; show('bToMap', true);
   } else { $('bNext').textContent = T.play; $('bNext').onclick = () => openMap(); }
   $('bGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
-  $('bAgain').onclick = () => startHunt(hunt);
+  $('bAgain').onclick = () => (inCity ? startCity() : startHunt(hunt));
   save(); haptic('ok');
 }
 $('bToMap').onclick = () => openMap();
@@ -437,6 +451,7 @@ function endBattle(kind, S) {
       const nextOpen = chDone && chOpen(chIdx + 1);
       $('boMain').textContent = nextOpen ? `▶ ${lang === 'ru' ? 'Глава' : 'Chapter'} ${BRAND.chapters[chIdx + 1].id}` : T2.toMap;
       $('boMain').onclick = () => nextOpen ? openMap(chIdx + 1) : openMap();
+      if (fightCh.fromCity) { $('boMain').textContent = T2.toCity; $('boMain').onclick = startCity; }
       haptic('ok');
     } else { $('boMain').textContent = T.fight; $('boMain').onclick = () => fightCh.daily ? openDay() : startBattle(fightCh); }
     if (!win || fightCh.daily) show('boChest', false);
@@ -609,24 +624,88 @@ $('bTop').onclick = openTop; $('bInvite').onclick = openInvite;
 $('bShare').onclick = () => shareLink(T.shareText);
 $('bCopy').onclick = async () => { try { await navigator.clipboard.writeText(refLink()); $('bCopy').textContent = T.copied; } catch {} };
 $('bPlay').onclick = () => openMap(chOpen(1) && chState(1).boss ? 1 : 0);
-$('bFree').onclick = () => startHunt(null);
+$('bFree').onclick = () => startCity();
+
+// ---------- v13: город Биткоина (city.js) — большой забег, входы к боссам, миникарта ----------
+let inCity = false;
+const cityLocks = () => BRAND.chapters.flatMap((c, k) => (chOpen(k) ? [] : chBosses(c)));
+function startCity() {
+  hunt = null; inCity = true; live = 0; go('hud'); show('hGoal', false); show('gateCard', false); show('miniMap', true);
+  game.start({ city: 1, time: BRAND.city?.time || 90 });
+  game.city.setGates(beat(), bossesLeft() === 0, cityLocks());
+  miniBase = null; haptic('medium'); setTimeout(() => toastMsg(T2.cityHi, true), 250);
+}
+function bankRun() {   // вошёл к боссу посреди забега — очки забега засчитываем
+  const G = game.G; game.end(); inCity = false; show('miniMap', false); $('arrows').innerHTML = '';
+  if (G.score > 0) { me.rounds++; me.total += G.score; me.legend += G.l; me.best = Math.max(me.best, G.score); me.charge += G.n + G.l * 5; award(G.score, 'hunt'); save(); }
+}
+function cityGate(id) {
+  const ci = BRAND.chapters.findIndex((c) => chBosses(c).includes(id)), ch = BRAND.chapters[ci], b = BRAND.bosses[id];
+  if (!ch || !b) return;
+  if (ch.final && ch.boss === id && bossesLeft() > 0) { toastMsg(T2.finalLocked(bossesLeft()), true); haptic('light'); return; }
+  if (!chOpen(ci)) { toastMsg(T.chLocked[ch.gate] || T.locked, true); haptic('light'); return; }
+  game.pause(true); haptic('medium');
+  $('gcImg').style.backgroundImage = `url(media/art/boss-${id}.webp)`; $('gcName').textContent = L(b).toUpperCase();
+  $('gcTip').textContent = L(b.tip); $('gcSay').textContent = beat()[id] ? T2.gateBeaten : '«' + (L(b.say)?.[0] || '') + '»';
+  $('gcGo').textContent = T2.gateGo; $('gcNo').textContent = T2.gateNo; show('gateCard', true);
+  $('gcGo').onclick = () => { show('gateCard', false); bankRun(); chIdx = ci; startBattle({ ...ch, boss: id, fromCity: 1 }); };
+  $('gcNo').onclick = () => { show('gateCard', false); game.pause(false); };
+}
+// миникарта: круг в углу, повёрнута как камера; тап — KAI бежит туда
+let miniBase = null; const MM_ROT = -30 * Math.PI / 180;
+function miniDraw() {
+  const C = game.city, cv = $('miniMap'), x = cv.getContext('2d'), W = cv.width, N = C.TN;
+  if (!miniBase) {
+    miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = N * 6; const b = miniBase.getContext('2d');
+    const COL = { '#': '#2b3354', s: '#2b3354', P: '#1f8a4c', G: '#ff9a1f', '.': '#0b0e1a', '$': '#0b0e1a', o: '#3b2a63', S: '#ffb02e', g: '#1d5a30', t: '#2f9a4a' };
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { b.fillStyle = COL[C.tiles[i][j]] || '#0b0e1a'; b.fillRect(i * 6, j * 6, 6, 6); }
+  }
+  x.clearRect(0, 0, W, W); x.save(); x.translate(W / 2, W / 2); x.rotate(MM_ROT); x.translate(-W / 2, -W / 2);
+  x.drawImage(miniBase, 0, 0, W, W);
+  const k = W / (N * C.TS), off = (N * C.TS) / 2, P = (wx, wz) => [(wx + off) * k, (wz + off) * k], G = game.G;
+  const dot = (wx, wz, r, c) => { const [a, bb] = P(wx, wz); x.fillStyle = c; x.beginPath(); x.arc(a, bb, r, 0, 7); x.fill(); };
+  for (const s of C.secrets) if (G.found?.has(s.i * 100 + s.j)) dot(s.x, s.z, 4, '#ffd35a');
+  for (const p of C.pads) if (!p.secret) dot(p.x, p.z, 2.5, '#19e3ff');
+  for (const gt of C.gates) dot(gt.fx, gt.fz, gt.final ? 5 : 3.5, beat()[gt.id] ? '#3dff8a' : gt.final ? '#ff4f6a' : '#ff9a1f');
+  for (const bl of G.blocks) dot(bl.g.position.x, bl.g.position.z, bl.kind === 'gold' || bl.legend ? 3 : 2, bl.fud ? '#ff2850' : bl.legend ? '#ff4fae' : bl.kind === 'gold' ? '#ffd35a' : bl.kind === 'chest' ? '#c58bff' : '#ffb02e');
+  for (const d of C.drones) if (d.on) dot(d.x, d.z, 3.5, '#3dff8a');
+  const kp = game.kaiPos(); dot(kp.x, kp.z, 4.5, '#ffffff'); dot(kp.x, kp.z, 2.5, '#19e3ff');
+  x.restore();
+}
+$('miniMap').addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); if (!inCity || game.G.state !== 'play') return;
+  const r = $('miniMap').getBoundingClientRect(), C = game.city;
+  let px = e.clientX - r.left - r.width / 2, py = e.clientY - r.top - r.height / 2;
+  const c = Math.cos(-MM_ROT), sn = Math.sin(-MM_ROT); [px, py] = [px * c - py * sn, px * sn + py * c];
+  const size = C.TN * C.TS; game.goTo(px / r.width * size, py / r.height * size); haptic('light');
+});
 
 // ---------- управление и HUD забега ----------
 $('world').addEventListener('pointerdown', (e) => { if (game.G.state === 'play') { game.tap(e.clientX, e.clientY); haptic('light'); } });
-let toastT = 0;
+let toastT = 0, miniT = 0;
 function toastMsg(text, lg) { const t = $('toast'); t.textContent = text; t.className = 'on' + (lg ? ' lg' : ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, lg ? 1600 : 1400); }
 document.body.appendChild($('toast'));   // тост виден на всех экранах
 function hud() {
   const G = game.G;
   for (const ev of game.takeEvents()) {
-    if (ev.type === 'collect') { toastMsg(`+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend ? 'heavy' : 'light'); }
+    if (ev.type === 'collect') { if (ev.kind === 'gold') toastMsg(T2.gold, true); else if (ev.kind !== 'chest') toastMsg(`+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend || ev.kind === 'gold' ? 'heavy' : 'light'); }
     else if (ev.type === 'legend') { toastMsg(T.legend, true); haptic('medium'); }
     else if (ev.type === 'car') { toastMsg(T.haz.car); haptic('heavy'); }
     else if (ev.type === 'burn') { toastMsg(T.haz.burn, true); haptic('heavy'); }
     else if (ev.type === 'fud') { toastMsg(T.haz.fud, true); haptic('heavy'); }
     else if (ev.type === 'lavawarn') { toastMsg(T.haz.warn, true); haptic('medium'); }
     else if (ev.type === 'over') finishHunt();
+    else if (ev.type === 'chest') { toastMsg(T2.chest, true); haptic('medium'); }
+    else if (ev.type === 'pad') { toastMsg(ev.secret ? T2.padSecret : T2.pad, ev.secret); haptic('medium'); }
+    else if (ev.type === 'secret') { toastMsg(T2.secret(ev.n, ev.of), true); haptic('heavy'); }
+    else if (ev.type === 'rainwarn') { toastMsg(T2.rainWarn, true); haptic('medium'); }
+    else if (ev.type === 'rain') { toastMsg(T2.rain, true); haptic('heavy'); }
+    else if (ev.type === 'raid') { toastMsg(T2.raid, true); haptic('heavy'); }
+    else if (ev.type === 'raided') { toastMsg(T2.raided, true); haptic('heavy'); }
+    else if (ev.type === 'raidend') toastMsg(T2.raidEnd);
+    else if (ev.type === 'gate') cityGate(ev.id);
   }
+  if (inCity && screen === 'hud' && (miniT = (miniT + 1) % 4) === 0) miniDraw();
   if (G.state === 'play' && screen === 'hud') {
     if (live !== G.score) { live = G.score; renderPts(); }
     if (hunt) { $('hGoal').textContent = T.goalHud(G.score, hunt.goal); $('hGoal').classList.toggle('ok', G.score >= hunt.goal); }
@@ -642,7 +721,7 @@ function hud() {
 requestAnimationFrame(hud);
 window.__bg = bg;
 window.__game = game; window.__stars = STARS.enabled;
-window.__app = { screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), streamBoss: (boss) => startBattle({ id: 'live', boss, daily: true }, { asked: 1 }), bosses: BRAND.bosses,openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go };
+window.__app = { startCity, cityGate, screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), streamBoss: (boss) => startBattle({ id: 'live', boss, daily: true }, { asked: 1 }), bosses: BRAND.bosses,openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go };
 void HERO_IDS; void ONLINE; void API; void initData;
 
 // код задания от бота: ?qv=<base64 JSON>.<подпись r||s> — проверяем подпись открытым ключом и что код наш и свежий
