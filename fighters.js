@@ -9,6 +9,8 @@ import { BRAND } from './brand.js';
 import { tile } from './tokens.js';
 
 const PI = Math.PI;
+// 03.12: арена «вокс» по референсу владельца (BRAND.art.arena = 'vox'); ?arena=ring — прежний рисованный ринг
+const VOX = BRAND.art?.arena === 'vox' && new URLSearchParams(location.search).get('arena') !== 'ring';
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (x) => 1 - (1 - x) * (1 - x);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -64,9 +66,9 @@ const TOKEN_MOVE = Object.fromEntries(BRAND.tokens.map((t) => [t.id, t.move]));
 const SPECIAL_MOVE = { ape: 'upper', cat: 'flykick', puppet: 'slam', bomb: 'slam' };
 const TX = {
   ru: { combo: 'КОМБО', words: ['', '', 'КОМБО', 'ЖЁСТКО!', 'БРУТАЛЬНО!', 'НЕВЕРОЯТНО!'], sp: { ape: 'АПЕРКОТ РЯДА', cat: 'ЦВЕТНОЙ ШТОРМ', puppet: 'УДАР О ЗЕМЛЮ', bomb: '₿-БОМБА' },
-    super: 'СУПЕРУДАР!', finish: 'ДОБИВАЙ!', ko: 'K.O.', win: 'ПОБЕДА', lose: 'ПОРАЖЕНИЕ', fight: 'БОЙ!', block: 'БЛОК', friend: 'ДРУГ В ДЕЛЕ!' },
+    crit: 'КРИТ!', gold: 'СОКРОВИЩЕ', super: 'СУПЕРУДАР!', finish: 'ДОБИВАЙ!', ko: 'K.O.', win: 'ПОБЕДА', lose: 'ПОРАЖЕНИЕ', fight: 'БОЙ!', block: 'БЛОК', friend: 'ДРУГ В ДЕЛЕ!' },
   en: { combo: 'COMBO', words: ['', '', 'COMBO', 'BRUTAL!', 'SAVAGE!', 'UNSTOPPABLE!'], sp: { ape: 'ROW UPPERCUT', cat: 'COLOR STORM', puppet: 'GROUND SLAM', bomb: '₿-BOMB' },
-    super: 'SUPER MOVE!', finish: 'FINISH IT!', ko: 'K.O.', win: 'YOU WIN', lose: 'YOU LOSE', fight: 'FIGHT!', block: 'BLOCK', friend: 'FRIEND JOINS!' },
+    crit: 'CRIT!', gold: 'TREASURE', super: 'SUPER MOVE!', finish: 'FINISH IT!', ko: 'K.O.', win: 'YOU WIN', lose: 'YOU LOSE', fight: 'FIGHT!', block: 'BLOCK', friend: 'FRIEND JOINS!' },
 };
 
 export function createStage(canvas, opt) {
@@ -84,10 +86,10 @@ export function createStage(canvas, opt) {
   let clock = 0, freeze = 0, slow = 1, slowT = 0, shake = 0, flash = 0, flashCol = '255,255,255';
   const H_ = { pose: { ...P.idle }, from: { ...P.idle }, keys: null, i: 0, t: 0, queue: [], aura: 0, auraCol: '0,240,255' };
   const B = { x: 0, y: 0, rot: 0, sc: 1, flash: 0, ko: 0, act: null, t: 0, glow: 0, glowCol: '255,40,80' };
-  let fx = [], parts = [], orbs = [], texts = [], over = null, finishSaid = false;
+  let fx = [], parts = [], orbs = [], texts = [], over = null, finishSaid = false, combo = 0, comboT = 0;
 
   function resize() {
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr = Math.min(devicePixelRatio || 1, window.__bhq?.cap || 2); qgen = window.__bhq?.gen || 0;
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W || !H) return;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     bg = null; bossSprite = null;
@@ -96,11 +98,77 @@ export function createStage(canvas, opt) {
   const ground = () => H * 0.93;
   const heroX = () => W * 0.25, bossX = () => W * 0.74;
 
+  // ---- 03.12 арена «вокс» (референс владельца): чёрная ночь, тёмные кубы с неоновой кромкой циан, оранжевый «Станок» сыплет ₿-монеты.
+  // Рисуется один раз в холст; в кадре — только монеты (готовый спрайт, до 18 штук).
+  const PR = () => ({ x: W * .5, y: H * .3, s: Math.max(16, H * .085) });   // Станок: центр верхней грани, полуширина
+  function cube(b, cx, cy, s, h, lit = 0) {
+    const t = s * .5;
+    b.fillStyle = lit ? '#ff6a1f' : '#151a24'; b.beginPath(); b.moveTo(cx, cy - t); b.lineTo(cx + s, cy); b.lineTo(cx, cy + t); b.lineTo(cx - s, cy); b.closePath(); b.fill();
+    b.fillStyle = lit ? '#e2470f' : '#0d1119'; b.beginPath(); b.moveTo(cx - s, cy); b.lineTo(cx, cy + t); b.lineTo(cx, cy + t + h); b.lineTo(cx - s, cy + h); b.closePath(); b.fill();
+    b.fillStyle = lit ? '#c23508' : '#080a10'; b.beginPath(); b.moveTo(cx, cy + t); b.lineTo(cx + s, cy); b.lineTo(cx + s, cy + h); b.lineTo(cx, cy + t + h); b.closePath(); b.fill();
+    if (lit) return;
+    b.strokeStyle = 'rgba(0,240,255,.28)'; b.lineWidth = 1; b.beginPath(); b.moveTo(cx - s, cy); b.lineTo(cx, cy - t); b.lineTo(cx + s, cy); b.moveTo(cx, cy + t); b.lineTo(cx, cy + t + h); b.stroke();
+    // неон у основания (как в референсе): широкая полупрозрачная линия + тонкая яркая
+    const base = () => { b.beginPath(); b.moveTo(cx - s, cy + h); b.lineTo(cx, cy + t + h); b.lineTo(cx + s, cy + h); };
+    b.strokeStyle = 'rgba(0,240,255,.22)'; b.lineWidth = 6; base(); b.stroke();
+    b.strokeStyle = '#3ff6ff'; b.lineWidth = 1.6; base(); b.stroke();
+  }
+  function voxArena(b) {
+    b.fillStyle = '#04050a'; b.fillRect(0, 0, W, H);
+    const pr = PR();
+    const glow = b.createRadialGradient(pr.x, pr.y, pr.s * .5, pr.x, pr.y, H * .9); glow.addColorStop(0, 'rgba(255,90,20,.42)'); glow.addColorStop(.4, 'rgba(255,60,10,.1)'); glow.addColorStop(1, 'rgba(255,60,10,0)');
+    b.fillStyle = glow; b.fillRect(0, 0, W, H);
+    // дальний ряд: башни из кубов разной высоты (силуэты)
+    const gy = ground(), u = Math.max(14, H * .075);
+    for (let i = 0, x = -u; x < W + u; i++, x += u * 1.9) { const h = H * (.12 + ((i * 37) % 7) / 7 * .28); cube(b, x, gy - h - u * .9, u, h); }
+    // Станок: оранжевый куб со свитком (сюжет: Великий Печатный Станок)
+    b.save(); b.shadowColor = '#ff5a14'; b.shadowBlur = pr.s * 1.2; cube(b, pr.x, pr.y, pr.s, pr.s * 1.2, 1); b.restore();
+    cube(b, pr.x, pr.y, pr.s, pr.s * 1.2, 1);
+    b.strokeStyle = '#ffd34d'; b.lineWidth = Math.max(1.2, pr.s * .07); b.font = `900 ${Math.round(pr.s * .9)}px Unbounded, system-ui`; b.textAlign = 'center'; b.textBaseline = 'middle';
+    b.save(); b.translate(pr.x - pr.s * .5, pr.y + pr.s * .85); b.transform(1, .5, 0, 1, 0, 0); b.strokeText('₿', 0, 0); b.restore();
+    b.fillStyle = '#9fdcff'; b.strokeStyle = '#2a6a9a'; b.lineWidth = 1;   // свиток
+    b.save(); b.translate(pr.x + pr.s * .55, pr.y + pr.s * .45); b.transform(1, -.5, 0, 1, 0, 0); b.fillRect(-pr.s * .3, 0, pr.s * .6, pr.s * .95); b.strokeRect(-pr.s * .3, 0, pr.s * .6, pr.s * .95);
+    b.fillStyle = '#2a6a9a'; for (let k = 0; k < 4; k++) b.fillRect(-pr.s * .2, pr.s * (.18 + k * .17), pr.s * .4, Math.max(1, pr.s * .05)); b.restore();
+    // пол: два ряда кубов-плит, бойцы стоят на них
+    for (let row = 0; row < 2; row++) for (let x = (row ? u : 0) - u, i = 0; x < W + u * 2; x += u * 2, i++) cube(b, x, gy - u * .25 + row * u * .5, u, H);
+    // монеты, лежащие на кубах
+    for (let i = 0; i < 7; i++) { const x = (i * 0.151 + 0.06) % 1 * W, y = gy - u * .1 + ((i * 13) % 3) * 4; b.drawImage(coinSpr(), x - u * .35, y - u * .35, u * .7, u * .7); }
+    const v = b.createRadialGradient(W / 2, H * .55, H * .35, W / 2, H * .55, W * .8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.65)');
+    b.fillStyle = v; b.fillRect(0, 0, W, H);
+  }
+  // монета ₿: спрайт рисуется один раз (с мягким свечением)
+  let coinC = null;
+  function coinSpr() {
+    if (coinC) return coinC;
+    const z = 64; coinC = document.createElement('canvas'); coinC.width = coinC.height = z; const q = coinC.getContext('2d'), m = z / 2;
+    const gl = q.createRadialGradient(m, m, z * .2, m, m, z * .5); gl.addColorStop(0, 'rgba(255,110,20,.8)'); gl.addColorStop(1, 'rgba(255,80,10,0)'); q.fillStyle = gl; q.fillRect(0, 0, z, z);
+    q.fillStyle = '#ff7a1a'; q.beginPath(); q.arc(m, m, z * .3, 0, PI * 2); q.fill();
+    q.strokeStyle = '#ffd34d'; q.lineWidth = z * .045; q.beginPath(); q.arc(m, m, z * .24, 0, PI * 2); q.stroke();
+    q.fillStyle = '#fff3c4'; q.font = `900 ${Math.round(z * .3)}px Unbounded, system-ui`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('₿', m, m + 1);
+    return coinC;
+  }
+  // монеты в кадре: Станок сыплет понемногу, на сильных ударах и сокровищах — дождь из босса
+  let coins = [], coinT = 0;
+  function coinRain(x, y, n, up = 1) { for (let i = 0; i < n && coins.length < 26; i++) coins.push({ x, y, vx: rnd(-90, 90), vy: rnd(-260, -60) * up, r: rnd(0, PI * 2), vr: rnd(-8, 8), s: rnd(.55, 1), t: 0 }); }
+  function drawCoins(dt) {
+    if (!VOX) return;
+    const pr = PR(); coinT -= dt;
+    if (coinT <= 0) { coinT = rnd(.35, .8); coins.length < 18 && coins.push({ x: pr.x + rnd(-pr.s * .5, pr.s * .5), y: pr.y + pr.s * 1.6, vx: rnd(-30, 30), vy: rnd(10, 60), r: 0, vr: rnd(-4, 4), s: rnd(.45, .75), t: 0 }); }
+    const gy = ground(), cs = Math.max(10, H * .07), sp = coinSpr();
+    coins = coins.filter((c) => (c.t += dt) < 2.4 && c.y < gy + 4);
+    for (const c of coins) {
+      c.vy += 600 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt;
+      const w = cs * c.s * Math.abs(Math.cos(c.r)) + 1, h = cs * c.s;   // вращение монеты — сжатие по ширине
+      g.globalAlpha = c.t > 2 ? (2.4 - c.t) / .4 : 1; g.drawImage(sp, c.x - w / 2, c.y - h / 2, w, h);
+    }
+    g.globalAlpha = 1;
+  }
   // ---- фон: ночь, город из блоков, неоновый пол — рисуется один раз ----
   function makeBg() {
     const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     const b = c.getContext('2d'); b.scale(dpr, dpr);
-    if (ringImg?.complete && ringImg.naturalWidth) {   // рисованный ринг на крыше (FLUX), по ширине сцены, пол ринга — у ног бойцов
+    if (VOX) { voxArena(b); return c; }
+    if (!VOX && ringImg?.complete && ringImg.naturalWidth) {   // рисованный ринг на крыше (FLUX), по ширине сцены, пол ринга — у ног бойцов
       const iw = ringImg.naturalWidth, ih = ringImg.naturalHeight, rf = BRAND.art.ringFloor || .8, gy = ground();
       const k = Math.max(W / iw, H / ih, gy / (ih * rf), (H - gy) / (ih * (1 - rf))) * 1.02;   // пол ринга (доля rf высоты арта) — на линии ног
       const dw = iw * k, dh = ih * k; b.drawImage(ringImg, (W - dw) / 2, gy - dh * rf, dw, dh);
@@ -253,8 +321,9 @@ export function createStage(canvas, opt) {
       B.x = Math.min(B.x + (big ? 26 : 14), 40); B.rot = big ? .12 : .06;
       spark(lerp(H_.fist?.[0] ?? bx, bx, .55), by + rnd(-10, 10), ev.col || '#FFFFFF', big ? 1.6 : 1);
       burst(bx - F() * .15, by, ev.col || '#FF9A1F', big ? 16 : 9);
-      if (dmg) say('-' + dmg, bx + rnd(-24, 8), by - F() * .05, big ? '#FF2BD6' : '#FF9A1F', big ? 1.3 : 1, .8, true);
-      opt.onImpact?.(big);
+      if (dmg) say('-' + dmg, bx + rnd(-24, 8), by - F() * .05, ev.crit ? '#FFD34D' : big ? '#FF2BD6' : '#FF9A1F', ev.crit ? 1.6 : big ? 1.3 : 1, .8, true);
+      if (ev.crit && dmg) { say(tx.crit, bx - F() * .05, by - F() * .42, '#FFD34D', 1.05, .7, true); spark(bx - F() * .1, by - F() * .1, '#FFD34D', 2); fx.push({ k: 'ring', x: bx, y: by, col: '#FFFFFF', s: 2.2, t: 0, life: .35 }); }
+      opt.onImpact?.(big, ev.crit);
     } else if (kind === 'shield') { H_.aura = 1; H_.auraCol = '0,240,255'; say(tx.block + (ev.sh ? ' +' + ev.sh : ''), heroX(), ground() - F() * .98, '#00F0FF', .8, .7, true); }
     else if (kind === 'heal') { H_.aura = 1; H_.auraCol = '60,255,138'; say('+' + (ev.heal || 0) + ' HP', heroX(), ground() - F() * .98, '#3CFF8A', .8, .7, true); burst(heroX(), ground() - F() * .5, '#3CFF8A', 10, -1); }
     else if (kind === 'charge') { H_.aura = 1; H_.auraCol = '177,108,255'; burst(heroX(), ground() - F() * .5, '#B16CFF', 12, -1); }
@@ -306,7 +375,9 @@ export function createStage(canvas, opt) {
     try { draw(now); } catch (e) { console.warn('stage', e); }   // сбой кадра не останавливает сцену
     raf = requestAnimationFrame(frame);
   }
+  let qgen = 0;
   function draw(now) {
+    if ((window.__bhq?.gen || 0) !== qgen) resize();
     const real = Math.min(.05, (now - last) / 1000); last = now; let dt = real;
     if (freeze > 0) { freeze -= dt; dt = 0; }          // хит-стоп: всё замирает на миг
     if (slowT > 0) { slowT -= dt; dt *= slow; } else slow = 1;
@@ -321,6 +392,7 @@ export function createStage(canvas, opt) {
     const ox = (Math.random() - .5) * shake, oy = (Math.random() - .5) * shake;
     g.drawImage(bg, -6 + ox * .5, -4 + oy * .5, W + 12, H + 8);
     g.translate(ox, oy);
+    drawCoins(dt);
     drawBoss();
     if (H_.aura > 0) { const [cx, cy] = H_.chest || [heroX(), ground() - F() * .6]; const r = F() * (.55 + (1 - H_.aura) * .25); const gr = g.createRadialGradient(cx, cy, r * .2, cx, cy, r); gr.addColorStop(0, `rgba(${H_.auraCol},${H_.aura * .5})`); gr.addColorStop(1, `rgba(${H_.auraCol},0)`); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, PI * 2); g.fill(); }
     g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(heroX() + H_.pose.x * F(), ground() + 2, F() * .22, F() * .04, 0, 0, PI * 2); g.fill();
@@ -348,6 +420,12 @@ export function createStage(canvas, opt) {
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.col; g.fillRect(p.x, p.y, p.s, p.s); }
     g.globalAlpha = 1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // 03.12: счётчик серии ударов (держится 1,6 с после каскада ×2+) — крупно в центре снизу, как в файтингах
+    if (comboT > 0) { comboT -= real; if (combo >= 2) {
+      const a = Math.min(1, comboT / .3), sz = Math.max(18, H * .12) * (1 + Math.max(0, comboT - 1.3) * 1.5);
+      g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.font = `900 ${Math.round(sz)}px Unbounded, system-ui`; g.lineWidth = sz * .2; g.strokeStyle = '#0B0620';
+      const hx = W / 2, hy = H * .84; g.strokeText(`${combo} HITS`, hx, hy); g.fillStyle = combo >= 4 ? '#FF2BD6' : '#FFD34D'; g.fillText(`${combo} HITS`, hx, hy); g.globalAlpha = 1; } }
     if (flash > .02) { g.fillStyle = `rgba(${flashCol},${flash * .45})`; g.fillRect(0, 0, W, H); flash *= .86; }
     // надписи: крупные — по центру с «ударом» масштаба, мелкие — всплывают
     texts = texts.filter((t) => (t.t += real) < t.life);
@@ -385,7 +463,10 @@ export function createStage(canvas, opt) {
         if (hits === 3) name = 'upper'; else if (hits >= 4) name = 'flykick';
       }
       const col = BRAND.tokens.find((t) => t.id === top)?.color || '#FF9A1F';
-      play(name, { dmg: info.dmg, heal: info.heal, sh: info.sh, col, big: !!info.special || hits >= 3 });
+      play(name, { dmg: info.dmg, heal: info.heal, sh: info.sh, col, big: !!info.special || hits >= 3, crit: info.crit });
+      if (info.gold) { say(`${tx.gold} +${info.loot} ₿P`, W / 2, H * .66, '#FFD34D', .62, 1, true); burst(W / 2, H * .6, '#FFD34D', 14, -1); }
+      combo = hits; comboT = 1.6;
+      if (VOX && (info.gold || hits >= 2 || info.special)) coinRain(bossX() - F() * .1, ground() - F() * .6, info.gold ? 12 : 3 + hits * 2);
       if (info.special) banner(tx.sp[info.special] || '', '#FFD34D', .9, .8);
       else if (hits >= 2) banner(`${tx.combo} ×${hits}`, hits >= 4 ? '#FF2BD6' : '#00F0FF', 1, 1 + Math.min(hits, 6) * .04);
       if (hits >= 3) say(tx.words[Math.min(hits, 5)], W / 2, H * .56, '#FFD34D', .7, .9, true);

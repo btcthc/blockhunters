@@ -7,21 +7,43 @@ import { BRAND } from './brand.js';
 import { tile, TOKEN_IDS } from './tokens.js';
 
 const N = 7;
+const VOX = BRAND.art?.arena === 'vox' && new URLSearchParams(location.search).get('arena') !== 'ring';
 const SPECIAL = { ape: 1, cat: 1, puppet: 1, bomb: 1 };
 const rnd = (n) => (Math.random() * n) | 0;
 const ease = (x) => 1 - (1 - x) * (1 - x);
+// 03.12: качество под телефон — если 1,5 с подряд кадры дольше 21 мс (<48 к/с), чёткость холстов боя снижается 2 → 1,5 → 1,2
+// (fighters.js берёт тот же QL.cap). ?q=low — сразу низкое.
+export const QL = window.__bhq ||= { cap: new URLSearchParams(location.search).get('q') === 'low' ? 1.2 : 2, slow: 0, gen: 0 };
 
 export function createBattle(canvas, opt) {
   const boss = BRAND.bosses[opt.boss];
+  // 03.12 баланс: бой должен быть напряжённым — у босса больше здоровья, бьёт сильнее, щит и лечение скромнее (BRAND.balance)
+  const BAL = Object.assign({ hp: 1.35, hit: 1.6, heal: 2, shield: 2, shieldMax: 30 }, BRAND.balance || {});
   const S = {
-    bossHp: boss.hp, bossMax: boss.hp, kaiHp: 100, kaiMax: 100, shield: opt.shield || 0, superP: opt.superStart || 0,
+    bossHp: Math.round(boss.hp * BAL.hp), bossMax: Math.round(boss.hp * BAL.hp), kaiHp: 100, kaiMax: 100, shield: opt.shield || 0, superP: opt.superStart || 0,
     moves: 0, toBoss: boss.every, over: null, combo: 0, dealt: 0, popped: {}, made: {},
+    loot: 0, gold: 0, crits: 0, maxCombo: 0,   // 03.12: ₿P за бой (сокровища + комбо), криты, лучший каскад
   };
+  const LOOT = BRAND.loot || { gold: 15, combo: 3, goldChance: 0.035, goldMax: 2, crit: 0.1, critMul: 1.5 };
   const g = canvas.getContext('2d');
   let W = 0, cell = 0, dpr = 1, boardBg = null;
   // фон поля в стиле комикса: тёмно-синяя страница с точечным растром, клетки — скруглённые плашки с контуром
   function comicBoard() {
     const c = document.createElement('canvas'); c.width = c.height = Math.round(W * dpr); const b = c.getContext('2d'); b.scale(dpr, dpr);
+    if (VOX) {   // 03.12 по референсу владельца: чёрное поле, клетки — торцы тёмных кубов с неоновой кромкой циан
+      b.fillStyle = '#04050a'; b.fillRect(0, 0, W, W);
+      const gl = b.createRadialGradient(W / 2, 0, 0, W / 2, 0, W); gl.addColorStop(0, 'rgba(255,90,20,.16)'); gl.addColorStop(1, 'rgba(255,90,20,0)'); b.fillStyle = gl; b.fillRect(0, 0, W, W);
+      for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
+        const x = q * cell + cell * 0.05, y = r * cell + cell * 0.05, w = cell * 0.9, d = cell * 0.08;
+        b.fillStyle = '#07090f'; b.fillRect(x, y + w - d, w, d);                                   // грань куба снизу
+        b.fillStyle = (r + q) % 2 ? '#121722' : '#161c29'; b.fillRect(x, y, w, w - d);              // торец
+        b.fillStyle = 'rgba(255,255,255,.05)'; b.fillRect(x, y, w, cell * 0.04);
+        b.strokeStyle = 'rgba(0,240,255,.13)'; b.lineWidth = 6; b.beginPath(); b.moveTo(x, y + w); b.lineTo(x + w, y + w); b.stroke();
+        b.strokeStyle = 'rgba(63,246,255,.75)'; b.lineWidth = 1.2; b.beginPath(); b.moveTo(x + 1, y + w - 0.5); b.lineTo(x + w - 1, y + w - 0.5); b.stroke();
+        b.strokeStyle = 'rgba(0,240,255,.16)'; b.lineWidth = 1; b.strokeRect(x + 0.5, y + 0.5, w - 1, w - 1);
+      }
+      return c;
+    }
     b.fillStyle = '#1b2a4a'; b.fillRect(0, 0, W, W);
     b.fillStyle = 'rgba(255,255,255,.07)'; const st = Math.max(5, cell / 7);
     for (let y = 0; y < W; y += st) for (let x = (y / st) % 2 ? st / 2 : 0; x < W; x += st) { b.beginPath(); b.arc(x, y, st * 0.18, 0, Math.PI * 2); b.fill(); }
@@ -35,10 +57,21 @@ export function createBattle(canvas, opt) {
   let grid = [];               // grid[r][c] = { t, ice, y (анимация падения), pop (0..1), id }
   let sel = null, busy = false, hint = null, idle = 0, fx = [], shake = 0, flash = 0;
   let uid = 0;
-  const cellOf = (t) => ({ t, ice: 0, y: 0, pop: 0, id: ++uid, sx: 0, sy: 0 });
+  const cellOf = (t) => ({ t, ice: 0, y: 0, pop: 0, id: ++uid, sx: 0, sy: 0, land: 0, gold: 0 });
+  // 03.12: частицы поля (осколки шариков), лучи спецфигур, ударные кольца — лёгкие: fillRect/линии, максимум 140
+  let bp = [], beams = [];
+  const tokCol = (t) => BRAND.tokens.find((x) => x.id === t)?.color || (t === 'bomb' ? '#FF2BD6' : '#FFD34D');
+  function shards(r, c, col, n = 6, sp = 1) {
+    const x = (c + 0.5) * cell, y = (r + 0.5) * cell;
+    for (let i = 0; i < n && bp.length < 140; i++) {
+      const a = Math.random() * Math.PI * 2, v = (60 + Math.random() * 160) * sp * (cell / 50);
+      bp.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80 * sp, col: i % 3 ? col : '#FFFFFF', t: 0, life: 0.35 + Math.random() * 0.3, s: cell * (0.07 + Math.random() * 0.07) });
+    }
+    beams.push({ k: 'ring', x, y, col, t: 0, life: 0.28 });
+  }
 
   function resize() {
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr = Math.min(devicePixelRatio || 1, QL.cap);
     W = canvas.clientWidth; cell = W / N;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(W * dpr);
   }
@@ -50,7 +83,7 @@ export function createBattle(canvas, opt) {
       for (let c = 0; c < N; c++) {
         let t; do { t = TOKEN_IDS[rnd(TOKEN_IDS.length)]; } while (
           (c >= 2 && grid[r][c - 1].t === t && grid[r][c - 2].t === t) || (r >= 2 && grid[r - 1][c].t === t && grid[r - 2][c].t === t));
-        const x = cellOf(t); x.y = -(N - r) - 2 - Math.random(); grid[r].push(x);
+        const x = cellOf(t); x.y = N + 1 + (N - r) * 0.15 + Math.random() * 0.5; grid[r].push(x);   // 03.12: y — сколько клеток над местом (раньше было со знаком минус, и шарики «всплывали» снизу)
       }
     }
     for (let i = 0; i < (opt.bombs || 0); i++) { const r = 2 + rnd(N - 2), c = rnd(N); grid[r][c].t = 'bomb'; }
@@ -102,33 +135,45 @@ export function createBattle(canvas, opt) {
   // ---------- удары ----------
   function popCells(set, cascade) {
     // set: Map key→[r,c]; считаем силу по значкам
-    let dmg = 0, heal = 0, sh = 0, sup = 0, special = null;
-    const mult = 1 + cascade * 0.5, tokens = {}, cols = [];
+    let dmg = 0, heal = 0, sh = 0, sup = 0, special = null, gold = 0, crit = false;
+    const mult = 1 + cascade * 0.4, tokens = {}, cols = [];
     const SP_RANK = { cat: 4, puppet: 3, ape: 2, bomb: 1 };
     for (const [r, c] of set.values()) {
       const x = grid[r][c]; if (!x || x.pop) continue;
       x.pop = 0.001;
       const t = x.t; S.popped[t] = (S.popped[t] || 0) + 1;
+      shards(r, c, tokCol(t), SPECIAL[t] ? 10 : 5, SPECIAL[t] ? 1.4 : 1);
+      if (x.gold) { gold++; shards(r, c, '#FFD34D', 10, 1.3); fx.push({ txt: `+${LOOT.gold} ₿P`, x: (c + 0.5) * cell, y: (r + 0.3) * cell, t: 0, col: '#FFD34D', big: 1 }); }
       if (SPECIAL[t]) { if (!special || SP_RANK[t] > SP_RANK[special]) special = t; } else { tokens[t] = (tokens[t] || 0) + 1; cols.push([c, t]); }
       if (t === 'btc' || t === 'bomb') dmg += 6; else if (t === 'nat') dmg += 4.5; else dmg += 3;
-      if (t === 'tap') sh += 3; if (t === 'trac') heal += 3; if (t === 'ord') sup += 7;
+      if (t === 'tap') sh += BAL.shield; if (t === 'trac') heal += BAL.heal; if (t === 'ord') sup += 7;
       // лёд рядом трескается
       for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const y = grid[r + dr]?.[c + dc]; if (y?.ice) y.ice = 0; }
     }
     dmg = Math.round(dmg * mult);
+    // 03.12: крит ×1,5 — шанс 10% и +5% за каждую ступень каскада
+    if (dmg && Math.random() < LOOT.crit + Math.min(cascade, 4) * 0.05) { crit = true; dmg = Math.round(dmg * LOOT.critMul); S.crits++; }
+    // ₿P за бой: сокровища и каскады (×2 = +3, ×3 = +6 …) — копятся в S.loot, начисляются в конце боя
+    const loot = gold * LOOT.gold + cascade * LOOT.combo; S.gold += gold; S.loot += loot; S.maxCombo = Math.max(S.maxCombo, cascade + 1);
     if (boss.trick === 'twin' && S.bossHp > S.bossMax * 0.51) dmg = Math.round(dmg * 0.5);   // 51%: пока у близнецов больше половины — урон вдвое меньше
     S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg;
-    S.kaiHp = Math.min(S.kaiMax, S.kaiHp + heal); S.shield = Math.min(40, S.shield + sh); S.superP = Math.min(100, S.superP + sup);
-    opt.onStrike?.({ dmg, heal, sh, sup, cascade, tokens, special, cols });
+    S.kaiHp = Math.min(S.kaiMax, S.kaiHp + heal); S.shield = Math.min(BAL.shieldMax, S.shield + sh); S.superP = Math.min(100, S.superP + sup);
+    opt.onStrike?.({ dmg, heal, sh, sup, cascade, tokens, special, cols, crit, gold, loot });
+    if (cascade >= 1) { let cx = 0, cy = 0, n = 0; for (const [r, c] of set.values()) { cx += c; cy += r; n++; } if (n) fx.push({ txt: `×${cascade + 1}`, x: (cx / n + 0.5) * cell, y: (cy / n + 0.5) * cell, t: 0, col: cascade >= 3 ? '#FF2BD6' : '#00F0FF', big: 1 }); }
     if (dmg) { shake = Math.min(14, 4 + dmg / 6); opt.onHit?.(dmg, cascade); }
     // 01.12: числа урона, щита и лечения теперь на сцене файтинга (fighters.js), не на поле
   }
   // действие спецфигуры: добавляет клетки в set
   function trigger(r, c, set, partnerColor) {
     const x = grid[r][c]; const k = (a, b) => a * N + b;
-    if (x.t === 'ape') { for (let i = 0; i < N; i++) set.set(k(r, i), [r, i]); }
-    else if (x.t === 'cat') { const col = partnerColor || TOKEN_IDS[rnd(TOKEN_IDS.length)]; for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) if (grid[a][b].t === col) set.set(k(a, b), [a, b]); set.set(k(r, c), [r, c]); }
-    else if (x.t === 'puppet' || x.t === 'bomb') { for (let a = r - 1; a <= r + 1; a++) for (let b = c - 1; b <= c + 1; b++) if (grid[a]?.[b]) set.set(k(a, b), [a, b]); }
+    if (x.t === 'ape') { for (let i = 0; i < N; i++) set.set(k(r, i), [r, i]); beams.push({ k: 'row', y: (r + 0.5) * cell, col: '#FFD34D', t: 0, life: 0.4 }); }
+    else if (x.t === 'cat') {
+      const col = partnerColor || TOKEN_IDS[rnd(TOKEN_IDS.length)];
+      for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) if (grid[a][b].t === col) { set.set(k(a, b), [a, b]); beams.push({ k: 'zap', x: (c + 0.5) * cell, y: (r + 0.5) * cell, x2: (b + 0.5) * cell, y2: (a + 0.5) * cell, col: tokCol(col), t: 0, life: 0.45 }); }
+      set.set(k(r, c), [r, c]);
+    }
+    else if (x.t === 'puppet' || x.t === 'bomb') { for (let a = r - 1; a <= r + 1; a++) for (let b = c - 1; b <= c + 1; b++) if (grid[a]?.[b]) set.set(k(a, b), [a, b]); beams.push({ k: 'blast', x: (c + 0.5) * cell, y: (r + 0.5) * cell, col: '#FF2BD6', t: 0, life: 0.45 }); shake = 12; }
+    opt.onSpecial?.(x.t);
   }
   // цепочка: спецфигуры, попавшие в set, тоже срабатывают
   function expand(set) {
@@ -169,12 +214,27 @@ export function createBattle(canvas, opt) {
   async function gravity() {
     for (let c = 0; c < N; c++) {
       let w = N - 1;
-      for (let r = N - 1; r >= 0; r--) if (grid[r][c]) { const x = grid[r][c]; if (w !== r) { x.y = r - w; grid[w][c] = x; grid[r][c] = null; } w--; }
-      for (let r = w, k = 1; r >= 0; r--, k++) { const x = cellOf(TOKEN_IDS[rnd(TOKEN_IDS.length)]); x.y = -(w + 1) - k * 0.2; grid[r][c] = x; }
+      for (let r = N - 1; r >= 0; r--) if (grid[r][c]) { const x = grid[r][c]; if (w !== r) { x.y = w - r; grid[w][c] = x; grid[r][c] = null; } w--; }
+      for (let r = w, k = 1; r >= 0; r--, k++) { const x = cellOf(TOKEN_IDS[rnd(TOKEN_IDS.length)]); x.y = (w + 1) + k * 0.15; if (Math.random() < LOOT.goldChance && goldOn() < LOOT.goldMax) x.gold = 1; grid[r][c] = x; }
     }
+    await fall();
+  }
+  const goldOn = () => { let n = 0; for (const row of grid) for (const x of row) if (x?.gold) n++; return n; };
+  // 03.12: падение с ускорением (как под силой тяжести), волна по столбцам и «пружинка» при приземлении
+  async function fall(base = 90, per = 60) {
     const start = grid.map((row) => row.map((x) => x.y));
-    await anim(260, (k) => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) grid[r][c].y = start[r][c] * (1 - ease(k)); });
-    for (const row of grid) for (const x of row) x.y = 0;
+    const T = (d, c) => d > 0 ? base + per * Math.sqrt(d) + c * 12 : 0;
+    let max = 0; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) max = Math.max(max, T(start[r][c], c));
+    if (!max) return;
+    await anim(max, (k) => {
+      const ms = k * max;
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const d = start[r][c]; if (d <= 0) continue; const x = grid[r][c];
+        const q = Math.min(1, ms / T(d, c)); x.y = d * (1 - q * q);
+        if (q >= 1 && !x.landed) { x.landed = 1; x.land = Math.min(1, 0.4 + d * 0.15); }
+      }
+    });
+    for (const row of grid) for (const x of row) { x.y = 0; x.landed = 0; }
   }
   function anim(ms, f) {
     return new Promise((res) => { const t0 = performance.now(); const step = () => { const k = Math.min(1, (performance.now() - t0) / ms); f(k); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
@@ -185,7 +245,7 @@ export function createBattle(canvas, opt) {
     if (busy || S.over) return;
     const A = grid[a[0]][a[1]], B = grid[b[0]][b[1]];
     if (A.ice || B.ice) { opt.onToast?.('ice'); return; }
-    busy = true; hint = null; idle = 0; sel = null;
+    busy = true; hint = null; idle = 0; sel = null; opt.onSwap?.();
     await slide(a, b); swap(a, b);
     const spA = SPECIAL[A.t], spB = SPECIAL[B.t];
     if (spA || spB) {
@@ -217,7 +277,7 @@ export function createBattle(canvas, opt) {
     opt.onBoss?.('attack');
     await anim(380, () => {});
     S.turns = (S.turns || 0) + 1;
-    let hit = boss.trick === 'pump' ? (S.turns % 2 ? 6 : boss.hit + 12) : boss.hit;   // памп-н-дамп: слабый / сильный удар по очереди
+    let hit = Math.round((boss.trick === 'pump' ? (S.turns % 2 ? 6 : boss.hit + 12) : boss.hit) * BAL.hit);   // памп-н-дамп: слабый / сильный удар по очереди
     if (S.rage) hit = Math.round(hit * S.rage);   // 30.11: «опасный бой» эфира (stream.js) — босс в ярости; в игре S.rage нет
     const blocked = Math.min(S.shield, hit); S.shield -= blocked; hit -= blocked;
     S.kaiHp = Math.max(0, S.kaiHp - hit); flash = 1; opt.onBossHit?.(hit, blocked);
@@ -296,9 +356,25 @@ export function createBattle(canvas, opt) {
   });
 
   // ---------- рисование ----------
+  // золотое кольцо сокровища — рисуется один раз на размер
+  let goldC = null;
+  function goldRing(ts) {
+    if (goldC?.width === ts) return goldC;
+    goldC = document.createElement('canvas'); goldC.width = goldC.height = ts; const q = goldC.getContext('2d'), m = ts / 2;
+    q.lineWidth = ts * 0.1; q.strokeStyle = '#0B0620'; q.beginPath(); q.arc(m, m, ts * 0.45, 0, Math.PI * 2); q.stroke();
+    q.lineWidth = ts * 0.06; q.strokeStyle = '#FFD34D'; q.stroke();
+    q.fillStyle = '#FFD34D'; q.strokeStyle = '#0B0620'; q.lineWidth = ts * 0.025;   // корона-«сундук» сверху
+    q.beginPath(); q.moveTo(m - ts * 0.16, ts * 0.13); q.lineTo(m - ts * 0.16, ts * 0.02); q.lineTo(m - ts * 0.08, ts * 0.08); q.lineTo(m, 0); q.lineTo(m + ts * 0.08, ts * 0.08); q.lineTo(m + ts * 0.16, ts * 0.02); q.lineTo(m + ts * 0.16, ts * 0.13); q.closePath(); q.fill(); q.stroke();
+    return goldC;
+  }
   let raf = 0, last = performance.now();
+  let skip = 0;
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const real = (now - last) / 1000, dt = Math.min(0.05, real); last = now;
+    if (real < 0.2) { QL.slow = real > 0.021 ? QL.slow + real : Math.max(0, QL.slow - real * 0.5); if (QL.slow > 1.5 && QL.cap > 1.2) { QL.cap = QL.cap > 1.5 ? 1.5 : 1.2; QL.slow = 0; QL.gen++; resize(); boardBg = null; } }
+    // поле стоит (ход игрока думает): перерисовка через кадр — экономия батареи и видеокарты
+    const live = busy || bp.length || beams.length || fx.length || marks.length || sel || shake > 0.3 || flash > 0.02 || down;
+    if (!live && (skip ^= 1)) { raf = requestAnimationFrame(frame); return; }
     idle += dt; if (!busy && !S.over && idle > 6 && !hint) hint = findMove();
     shake *= 0.86; flash *= 0.9;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, W);
@@ -323,7 +399,17 @@ export function createBattle(canvas, opt) {
       if (isHint) s *= 1 + Math.sin(now / 160) * 0.05;
       g.globalAlpha = x.pop ? 1 - x.pop : 1;
       const img = x.t === 'bomb' ? tile('btc', ts, { bomb: true }) : tile(x.t, ts);
-      const d = cell * s; g.drawImage(img, px + (cell - d) / 2, py + (cell - d) / 2, d, d);
+      // спецфигура: вращающийся ореол; сокровище: золотое кольцо с бликом
+      if (SPECIAL[x.t] && !x.pop) {
+        const cx = px + cell / 2, cy = py + cell / 2, R = cell * (0.47 + Math.sin(now / 180 + x.id) * 0.03);
+        g.strokeStyle = x.t === 'bomb' ? '#FF2BD6' : '#FFD34D'; g.lineWidth = cell * 0.06; g.setLineDash([cell * 0.12, cell * 0.09]); g.lineDashOffset = -now / 40;
+        g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+      }
+      if (x.land > 0.02) {   // приземление: сплющился и распрямился
+        const q = Math.sin(x.land * Math.PI) * x.land * 0.22, dw = cell * s * (1 + q), dh = cell * s * (1 - q);
+        g.drawImage(img, px + (cell - dw) / 2, py + cell - (cell - cell * s) / 2 - dh, dw, dh); x.land *= 0.82;
+      } else { const d = cell * s; g.drawImage(img, px + (cell - d) / 2, py + (cell - d) / 2, d, d); }
+      if (x.gold) { g.drawImage(goldRing(ts), px, py, cell, cell); const a = now / 300 + x.id; g.fillStyle = '#FFFFFF'; g.globalAlpha *= 0.5 + 0.5 * Math.sin(a * 2); g.beginPath(); g.arc(px + cell * (0.5 + Math.cos(a) * 0.36), py + cell * (0.5 + Math.sin(a) * 0.36), cell * 0.05, 0, Math.PI * 2); g.fill(); }
       g.globalAlpha = 1;
       if (x.ice) { const IC = { 1: ['rgba(170,230,255,.42)', '#cdf6ff'], 2: ['rgba(120,255,90,.40)', '#b8ff7a'], 3: ['rgba(255,40,80,.38)', '#ff6a86'] }[x.ice]; g.fillStyle = IC[0]; g.strokeStyle = IC[1]; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(px + 4, py + 4, cell - 8, cell - 8, 8) : g.rect(px + 4, py + 4, cell - 8, cell - 8); g.fill(); g.stroke();
         g.beginPath(); g.moveTo(px + cell * 0.3, py + cell * 0.25); g.lineTo(px + cell * 0.5, py + cell * 0.5); g.lineTo(px + cell * 0.42, py + cell * 0.75); g.stroke(); }
@@ -335,12 +421,26 @@ export function createBattle(canvas, opt) {
       g.fillStyle = '#FF2BD6'; g.beginPath(); g.arc(x, y, cell * 0.32, 0, Math.PI * 2); g.fill(); g.lineWidth = 3; g.strokeStyle = '#0B0620'; g.stroke();
       g.fillStyle = '#fff'; g.font = `900 ${Math.round(cell * 0.38)}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(mk.n), x, y + 1); g.textBaseline = 'alphabetic';
     }
+    // лучи спецфигур и кольца лопнувших шариков
+    beams = beams.filter((b) => (b.t += dt) < b.life);
+    for (const b of beams) {
+      const k = b.t / b.life; g.globalAlpha = 1 - k; g.strokeStyle = b.col;
+      if (b.k === 'ring') { g.lineWidth = cell * 0.08 * (1 - k) + 1; g.beginPath(); g.arc(b.x, b.y, cell * (0.25 + k * 0.45), 0, Math.PI * 2); g.stroke(); }
+      else if (b.k === 'row') { const h = cell * (0.9 - k * 0.6); g.fillStyle = b.col; g.fillRect(0, b.y - h / 2, W, h); g.fillStyle = '#FFFFFF'; g.fillRect(0, b.y - h / 6, W, h / 3); }
+      else if (b.k === 'zap') { g.lineWidth = cell * 0.09 * (1 - k) + 1.5; g.beginPath(); g.moveTo(b.x, b.y); const sx = (b.x2 - b.x) / 4, sy = (b.y2 - b.y) / 4; for (let i = 1; i < 4; i++) g.lineTo(b.x + sx * i + (Math.random() - 0.5) * cell * 0.4, b.y + sy * i + (Math.random() - 0.5) * cell * 0.4); g.lineTo(b.x2, b.y2); g.stroke(); }
+      else if (b.k === 'blast') { g.fillStyle = b.col; g.globalAlpha = (1 - k) * 0.45; g.beginPath(); g.arc(b.x, b.y, cell * (0.6 + k * 1.6), 0, Math.PI * 2); g.fill(); g.globalAlpha = 1 - k; g.lineWidth = cell * 0.12 * (1 - k) + 1; g.beginPath(); g.arc(b.x, b.y, cell * (0.5 + k * 1.9), 0, Math.PI * 2); g.stroke(); }
+    }
+    g.globalAlpha = 1;
+    bp = bp.filter((p) => (p.t += dt) < p.life);
+    for (const p of bp) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 900 * dt * (cell / 50); g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.col; const z = p.s * (1 - p.t / p.life * 0.5); g.fillRect(p.x - z / 2, p.y - z / 2, z, z); }
+    g.globalAlpha = 1;
     if (flash > 0.02) { g.fillStyle = `rgba(255,40,80,${flash * 0.35})`; g.fillRect(0, 0, W, W); }
     // всплывающие числа
     fx = fx.filter((f) => (f.t += dt) < 1.1);
     for (const f of fx) {
-      g.globalAlpha = 1 - f.t / 1.1; g.font = `900 ${f.big ? 30 : 20}px Unbounded, system-ui`; g.textAlign = 'center';
-      const y = (f.y || W * 0.12) - f.t * 50;
+      const pin = f.t < 0.12 ? 1.6 - f.t / 0.12 * 0.6 : 1;
+      g.globalAlpha = f.t > 0.7 ? 1 - (f.t - 0.7) / 0.4 : 1; g.font = `900 ${Math.round((f.big ? cell * 0.5 : cell * 0.36) * pin)}px Unbounded, system-ui`; g.textAlign = 'center'; g.lineJoin = 'round';
+      const y = (f.y || W * 0.12) - f.t * cell * 0.9;
       g.lineWidth = 5; g.strokeStyle = '#0B0620'; g.strokeText(f.txt, f.x, y); g.fillStyle = f.col; g.fillText(f.txt, f.x, y); g.globalAlpha = 1;
     }
     raf = requestAnimationFrame(frame);
@@ -348,7 +448,7 @@ export function createBattle(canvas, opt) {
   resize(); fill();
   // стартовое падение значков
   busy = true; anim(1, () => {}).then(gravityIn).then(() => { busy = false; opt.onState?.(S); });
-  async function gravityIn() { const start = grid.map((row) => row.map((x) => x.y)); await anim(520, (k) => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) grid[r][c].y = start[r][c] * (1 - ease(k)); }); for (const row of grid) for (const x of row) x.y = 0; }
+  async function gravityIn() { await fall(160, 90); }
   raf = requestAnimationFrame(frame);
   addEventListener('resize', resize);
   return {

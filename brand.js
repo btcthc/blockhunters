@@ -8,7 +8,7 @@ export const BRAND = {
   hero: { id: 'kai', name: 'KAI', colors: ['#00F0FF', '#FF9A1F'],
           sprites: { base: 'media/toon/kai-', list: ['idle', 'run', 'punch', 'kick', 'guard', 'hit', 'win'] } },
   // рисованный стиль (03.12): ринг боя, меню; боссы и карта — media/art/ (вырезаны, прозрачный фон → cut)
-  art: { ring: 'media/toon/ring.webp', ringFloor: .78, menu: 'media/art/map-ch1.webp', cut: true,
+  art: { arena: 'vox', ring: 'media/toon/ring.webp', ringFloor: .78, menu: 'media/art/map-ch1.webp', cut: true,
          // карта-город (media/art/map-ch1.webp, 768×1344): ринги 1–7 по дороге и башня босса — в долях картинки
          mapSize: [768, 1344], mapNodes: [[.35, .856], [.47, .74], [.31, .66], [.19, .628], [.21, .545], [.62, .55], [.73, .36], [.5, .17]],
          mapNodesCh: { 2: [[.2, .8], [.32, .71], [.47, .63], [.47, .55], [.38, .48], [.3, .41], [.45, .35], [.61, .24]],   // гавань Кита
@@ -122,5 +122,17 @@ export const BRAND = {
   daily: { fights: 5, win: 50, gasFee: 25, bearPct: -3, pumpPct: 5, rotate: ['rug', 'reg', 'whale', 'twin51', 'laser'] },
   // каждые N ₿-блоков из забегов = +1 ₿-бомба в начале боя (максимум max)
   charge: { per: 5, max: 3 },
+  // 03.12: добыча боя — сокровища (золотые шарики, шанс на новый шарик, не больше goldMax на поле), ₿P за каскад, криты
+  loot: { gold: 15, combo: 2, goldChance: 0.035, goldMax: 2, crit: 0.1, critMul: 1.5 },
+  // серия побед над боссами подряд: каждая следующая победа +10% к награде, до +50%; поражение сбрасывает
+  streak: { step: 0.1, max: 5 },
+  // карта-бонус после победы: 3 рубашкой вверх, выбираешь одну (w — вес, чем больше, тем чаще)
+  cards: [
+    { id: 'bomb',   w: 5, v: 1,  icon: '💣', ru: '₿-бомба на следующий бой', en: '₿ bomb for the next fight' },
+    { id: 'shield', w: 5, v: 15, icon: '🛡', ru: 'Щит 15 на следующий бой',  en: '15 shield for the next fight' },
+    { id: 'super',  w: 4, v: 40, icon: '⚡', ru: 'Суперудар заряжен на 40%', en: 'Super charged to 40%' },
+    { id: 'pts',    w: 6, v: 40, icon: '₿', ru: '+40 ₿P',                   en: '+40 ₿P' },
+    { id: 'jack',   w: 1, v: 150, icon: '👑', ru: 'ДЖЕКПОТ +150 ₿P',         en: 'JACKPOT +150 ₿P' },
+  ],
 };
 export default BRAND;

@@ -321,3 +321,33 @@ body.toon .arena{border:3px solid #0b0620;box-shadow:5px 5px 0 #ff2bd6}
 /* комиксовые плашки: тост — «облачко» с контуром и жёсткой тенью */
 body.toon #toast{background:#fff;color:#0b0620;border:3px solid #0b0620;box-shadow:4px 4px 0 #ff9a1f;border-radius:14px}
 body.toon .superb{border:3px solid #0b0620;box-shadow:3px 3px 0 #ff2bd6}
+
+/* 03.12: серия побед в бою, звук, добыча боя, карта-бонус */
+.streakc{flex:none;font:900 12px Unbounded;color:#0b0620;background:#FFD34D;border:3px solid #0b0620;border-radius:9px;padding:3px 6px;box-shadow:2px 2px 0 #ff2bd6;animation:beat 1.1s infinite}
+.superb.snd{width:36px;font-size:15px;color:#fff;border-color:var(--cy)}
+.lootbox{display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;font:700 12px Inter,system-ui;color:#E4DBFF}
+.lootbox:empty{display:none}
+.lootbox .fire{font:900 13px Unbounded;color:#FFD34D;text-shadow:2px 2px 0 #0b0620;animation:pop .5s}
+.cardsbox{display:flex;flex-direction:column;align-items:center;gap:8px;animation:pop .45s}
+.cardsbox>b{font:900 14px Unbounded;color:#fff;text-shadow:2px 2px 0 #ff2bd6}
+.cardsbox .cgot{margin:0;min-height:16px;font:700 13px Inter,system-ui;color:#FFD34D}
+.cards{display:flex;gap:10px;justify-content:center;perspective:600px}
+.bcard{position:relative;width:86px;height:112px;padding:0;border:0;background:none;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,1.6,.5,1);cursor:pointer}
+.bcard:not(.open):active{transform:scale(.94)}
+.bcard i{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:12px;border:3px solid #0b0620;backface-visibility:hidden;-webkit-backface-visibility:hidden;font-style:normal;box-shadow:4px 4px 0 #0b0620}
+.bcard .cback{background:repeating-linear-gradient(45deg,#6b2bff 0 10px,#5622d6 10px 20px);color:#FFD34D;font:900 38px Unbounded;text-shadow:3px 3px 0 #0b0620;animation:wob 1.6s ease-in-out infinite}
+.bcard:nth-child(2) .cback{animation-delay:.2s}.bcard:nth-child(3) .cback{animation-delay:.4s}
+.bcard .face{background:#fff;color:#0b0620;transform:rotateY(180deg);padding:6px;text-align:center}
+.bcard .face em{font-style:normal;font-size:30px;line-height:1}
+.bcard .face span{font:800 10px Unbounded;line-height:1.2}
+.bcard.open{transform:rotateY(180deg)}
+.bcard.mine .face{background:#FFD34D;box-shadow:0 0 0 3px #ff2bd6,4px 4px 0 #0b0620}
+.bcard.dim{opacity:.5}
+@keyframes wob{50%{transform:translateY(-4px) rotate(-2deg)}}
+#bover{justify-content:safe flex-end;overflow-y:auto;pointer-events:auto}
+#bover .chestbox{padding:8px}#bover .chestbox .cube.big{font-size:34px}
+/* 03.12 бой в стиле референса владельца: чёрная ночь, неоновая кромка циан, оранжевое свечение «Станка» */
+body.vox #battle{background:radial-gradient(90% 45% at 50% 18%,#3a1206 0,#07080d 55%,#030407 100%)}
+body.vox .arena{border:2px solid #3ff6ff;box-shadow:0 0 0 1px #0b0620,0 0 18px #00f0ff55;background:#04050a}
+body.vox #board{border:2px solid #3ff6ff;box-shadow:0 0 0 1px #0b0620,0 0 22px #00f0ff44,0 -6px 30px #ff5a1422}
+body.vox .legend{color:#9fb6c8}

@@ -8,6 +8,7 @@ import { createBattle } from './battle.js';
 import { icon, TOKEN_IDS, HERO_IDS, logosReady } from './tokens.js';
 import { createStage } from './fighters.js';
 import { createBg } from './bg.js';
+import { sfx } from './sfx.js';
 
 const tg = window.Telegram?.WebApp;
 const Q = new URLSearchParams(location.search);
@@ -106,6 +107,16 @@ const T = {
     detail: (n, l) => `blocks ${n} · legendary ${l}`, total: 'total', best: 'best', rounds: 'runs',
   },
 }[lang];
+// 03.12: серия побед, добыча боя, карта-бонус
+const T2 = lang === 'ru' ? {
+  streak: (n, m) => `🔥 Серия побед ${n} · награда ×${m}`, streakLost: (n) => `Серия ${n} прервана — начни новую`,
+  loot: (p, g, c, k) => `Добыча боя +${p} ₿P · сокровищ ${g} · лучшее комбо ×${c} · критов ${k}`,
+  cardsTitle: '🎴 Выбери карту-бонус', cardsGot: (t) => `Твоя карта: ${t}`, chip: (m) => `🔥×${m}`,
+} : {
+  streak: (n, m) => `🔥 Win streak ${n} · reward ×${m}`, streakLost: (n) => `Streak of ${n} lost — start a new one`,
+  loot: (p, g, c, k) => `Fight loot +${p} ₿P · treasures ${g} · best combo ×${c} · crits ${k}`,
+  cardsTitle: '🎴 Pick a bonus card', cardsGot: (t) => `Your card: ${t}`, chip: (m) => `🔥×${m}`,
+};
 document.documentElement.lang = lang;
 document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = T[e.dataset.t]; });
 
@@ -192,6 +203,7 @@ const chState = (id) => (me.ch[id] ||= { s: [0, 0, 0, 0, 0, 0, 0], boss: 0 });
 // 03.12: рисованная карта-город — точки (ринги и башня босса) в долях КАРТИНКИ (BRAND.art.mapNodes), на экран — с учётом cover
 const NODES_OLD = [[84, 84], [49, 78], [33, 67], [66, 65], [49, 54], [14, 50], [43, 40], [49, 21]];   // воксельная карта 30.11 (в % экрана)
 if (BRAND.art) document.body.classList.add('toon');   // 03.12: рисованный стиль (карта, бой, меню)
+if (BRAND.art?.arena === 'vox' && Q.get('arena') !== 'ring') document.body.classList.add('vox');   // 03.12: бой в стиле референса владельца (чёрный, циан, ₿-монеты)
 function mapNodes(chId = 1) {
   const A = BRAND.art; if (!A?.mapNodes) return NODES_OLD;
   const pts = A.mapNodesCh?.[chId] || A.mapNodes;   // у каждой главы своя карта — свои точки (03.12 шаг 2)
@@ -285,20 +297,25 @@ function startBattle(ch, pre = {}) {
   $('kHpT').style.width = $('bHpT').style.width = '100%';
   const cv = $('board');
   battle?.stop(); stage?.stop();
-  stage = createStage($('stage'), { boss: ch.boss, bossImg: `media/art/boss-${ch.boss}.webp`, lang });
+  stage = createStage($('stage'), { boss: ch.boss, bossImg: `media/art/boss-${ch.boss}.webp`, lang, onImpact: (big, crit) => (crit ? sfx.crit() : sfx.hit(big)) });
+  const boost = me.boost || {};
+  const sk = me.streak || 0; $('kStreak').textContent = T2.chip(streakMul(sk + 1)); show('kStreak', sk > 0);
   battle = createBattle(cv, {
-    boss: ch.boss, bombs, shield: pre.shield || 0, superStart: me.superNext ? BRAND.chest.superStart : 0,
+    boss: ch.boss, bombs, shield: Math.min(40, (pre.shield || 0) + (boost.sh || 0)), superStart: Math.max(me.superNext ? BRAND.chest.superStart : 0, boost.sup || 0),
     onState: renderBattle,
-    onStrike: (info) => { stage?.strike(info); if (info.cascade >= 2 || info.special) bigShake(); renderBattle(battle?.S || null); },
+    onStrike: (info) => { stage?.strike(info); if (info.cascade >= 2 || info.special) bigShake(); sfx.pop(info.cascade); if (info.cascade) sfx.combo(info.cascade + 1); if (info.gold) { sfx.coin(); haptic('ok'); } renderBattle(battle?.S || null); },
     onHit: (d, cascade) => { haptic(cascade ? 'heavy' : 'light'); },
-    onSuper: (d) => { stage?.superMove(d); bigShake(); },
-    onAssist: (d) => stage?.assist(d),
-    onBossHit: (hit, blocked) => { stage?.bossHit(hit, blocked); if (hit) bigShake(); },
-    onBoss: (k) => { if (k === 'attack') { stage?.bossAttack(); haptic('heavy'); } else { stage?.bossTrick(k); toastMsg(T.toast[k]); } },
-    onToast: (k) => toastMsg(T.toast[k]),
-    onMake: (id) => { const h = BRAND.heroes.find((x) => x.id === id); if (h) toastMsg(T.toast.made(L(h))); haptic('medium'); },
-    onEnd: (kind, S) => { stage?.end(kind); endBattle(kind, S); },
+    onSwap: () => sfx.swap(),
+    onSpecial: (t) => (t === 'puppet' || t === 'bomb' ? sfx.boom() : sfx.special()),
+    onSuper: (d) => { stage?.superMove(d); bigShake(); sfx.super(); },
+    onAssist: (d) => { stage?.assist(d); sfx.special(); },
+    onBossHit: (hit, blocked) => { stage?.bossHit(hit, blocked); sfx.bossHit(!hit); if (hit) bigShake(); },
+    onBoss: (k) => { if (k === 'attack') { stage?.bossAttack(); haptic('heavy'); sfx.bossWarn(); } else { stage?.bossTrick(k); toastMsg(T.toast[k]); } },
+    onToast: (k) => { toastMsg(T.toast[k]); if (k === 'nomatch' || k === 'ice') sfx.bad(); },
+    onMake: (id) => { const h = BRAND.heroes.find((x) => x.id === id); if (h) toastMsg(T.toast.made(L(h))); haptic('medium'); sfx.card(); },
+    onEnd: (kind, S) => { stage?.end(kind); kind === 'win' ? sfx.win() : sfx.lose(); endBattle(kind, S); },
   });
+  me.boost = null;
   // ₿-бомбы из забегов потрачены
   me.charge = Math.max(0, me.charge - Math.max(0, bombs - me.bombs) * BRAND.charge.per); me.bombs = Math.max(0, me.bombs - bombs); save();
   me.superNext = 0;
@@ -316,10 +333,30 @@ function renderBattle(S) {
   $('kSh').textContent = '🛡 ' + S.shield; $('kSup').style.width = S.superP + '%';
   $('bSuper').classList.toggle('ready', S.superP >= 100);
   $('bTurn').textContent = T.bossTurn(S.toBoss); $('bTurn').classList.toggle('warn', S.toBoss <= 1);
-  live = 0; renderPts();
+  live = S.loot || 0; renderPts();   // 03.12: добыча боя видна в плашке очков сразу
   void b;
 }
 $('bSuper').onclick = () => { battle?.superHit(); haptic('heavy'); };
+const sndIcon = () => { $('bSnd').textContent = sfx.on ? '🔊' : '🔇'; };
+$('bSnd').onclick = () => { sfx.toggle(); sndIcon(); }; sndIcon();
+// серия побед: множитель награды за победу номер n подряд (1-я — ×1, 2-я — ×1,1 … до ×1,5)
+const streakMul = (n) => +(1 + BRAND.streak.step * Math.min(Math.max(0, n - 1), BRAND.streak.max)).toFixed(1);
+// карта-бонус после победы: 3 рубашкой вверх, открываешь одну — остальные показываются («что могло быть»)
+function dealCards() {
+  const box = $('boCards'), C = BRAND.cards, tot = C.reduce((a, c) => a + c.w, 0);
+  const draw = () => { let r = Math.random() * tot; for (const c of C) if ((r -= c.w) < 0) return c; return C[0]; };
+  const hand = [draw(), draw(), draw()]; let done = false;
+  box.innerHTML = `<b>${T2.cardsTitle}</b><div class="cards">${hand.map((c, i) => `<button class="bcard" data-i="${i}"><i class="cback">?</i><i class="face"><em>${c.icon}</em><span>${L(c)}</span></i></button>`).join('')}</div><p class="cgot"></p>`;
+  show('boCards', true);
+  box.querySelectorAll('.bcard').forEach((el) => { el.onclick = () => {
+    if (done) return; done = true; const c = hand[+el.dataset.i]; el.classList.add('open', 'mine'); sfx.card(); haptic('ok');
+    setTimeout(() => box.querySelectorAll('.bcard:not(.mine)').forEach((o) => o.classList.add('open', 'dim')), 450);
+    if (c.id === 'bomb') me.bombs += c.v; else if (c.id === 'pts' || c.id === 'jack') award(c.v, 'card');
+    else me.boost = Object.assign(me.boost || {}, c.id === 'shield' ? { sh: c.v } : { sup: c.v });
+    box.querySelector('.cgot').textContent = T2.cardsGot(L(c)); save();
+  }; });
+  window.__cards = hand;
+}
 function endBattle(kind, S) {
   for (const [t, n] of Object.entries(S.popped)) me.coll[t] = (me.coll[t] || 0) + n;
   for (const [t, n] of Object.entries(S.made)) me.coll[t] = (me.coll[t] || 0) + n;
@@ -330,15 +367,23 @@ function endBattle(kind, S) {
     $('boKick').textContent = win ? T.winKick : T.loseKick; $('boTitle').textContent = win ? T.win : T.lose;
     $('boTitle').classList.toggle('lose', !win);
     $('boDetail').textContent = win ? T.winDetail(S.dealt, S.moves) : T.loseDetail;
+    // 03.12: серия побед и добыча боя (сокровища + комбо; за победу — с множителем серии)
+    const was = me.streak || 0; me.streak = win ? was + 1 : 0; me.bestStreak = Math.max(me.bestStreak || 0, me.streak);
+    const mul = win ? streakMul(me.streak) : 1, loot = Math.round((S.loot || 0) * mul); live = 0;
+    if (loot) award(loot, 'loot');
+    $('boLoot').innerHTML = `<span>${T2.loot(loot, S.gold || 0, S.maxCombo || 1, S.crits || 0)}</span>` + (win && me.streak > 1 ? `<span class="fire">${T2.streak(me.streak, mul)}</span>` : !win && was > 1 ? `<span>${T2.streakLost(was)}</span>` : '');
+    show('boCards', false); if (win) dealCards();
+    $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;   // 03.12: раньше для «Босса дня» кнопка билета оставалась пустой
+    const rw = (n) => Math.round(n * mul);
     $('boStats').innerHTML = Object.entries(S.popped).filter(([t]) => TOKEN_IDS.includes(t)).map(([t, n]) => `<span><img src="${icon(t, 40)}" alt="">${n}</span>`).join('');
     if (win) {
       if (fightCh.daily) {
-        const d = (me.day ||= { date: today(), fights: 0, won: 0 }); const firstWin = !d.won; d.won = 1; if (firstWin) award(BRAND.daily.win, 'daily-boss');
+        const d = (me.day ||= { date: today(), fights: 0, won: 0 }); const firstWin = !d.won; d.won = 1; if (firstWin) award(rw(BRAND.daily.win), 'daily-boss');
         $('boMain').textContent = T.fight; $('boMain').onclick = () => openDay(); $('boDetail').textContent += firstWin ? ' · ' + T.dayWin(BRAND.daily.win) : '';
         show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); renderBossSub(true); haptic('ok'); save(); return;
       }
       const first = !st.boss; st.boss = 1;
-      award(first ? BRAND.reward.boss + BRAND.reward.chapter : BRAND.reward.bossRepeat, 'boss');
+      award(rw(first ? BRAND.reward.boss + BRAND.reward.chapter : BRAND.reward.bossRepeat), 'boss');
       if (first) { me.bombs += BRAND.chest.bombs; me.superNext = 1; $('boChest').innerHTML = `<i class="cube big"></i><b>${T.chest} +${BRAND.reward.boss + BRAND.reward.chapter} ₿P</b><span>${T.chestTxt(BRAND.chest.bombs, BRAND.chest.superStart)}</span>`; show('boChest', true); }
       const nextOpen = chOpen(chIdx + 1);
       $('boMain').textContent = nextOpen ? T.nextCh : T.fight;
