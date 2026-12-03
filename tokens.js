@@ -120,12 +120,12 @@ const PX = {
   ],
 };
 const cache = new Map();
-// логотипы грузим сразу при старте (5 файлов по 2–7 КБ, с нашего же сайта)
+// логотипы грузим сразу при старте (5 файлов по 11–25 КБ, 512 px, с нашего же сайта)
 const LOGO = {};
 export const logosReady = Promise.all(BRAND.tokens.map((t) => new Promise((res) => {
   const im = new Image(); im.decoding = 'async';
   im.onload = () => { LOGO[t.id] = im; cache.clear(); res(); }; im.onerror = () => res();
-  im.src = `media/logos/${t.id}.webp`;
+  im.src = `media/logos/${t.id}.webp?v=2`;   // v=2 (03.12): логотипы 512 px из оригиналов
 })));
 const TICK = { btc: '₿', nat: 'NAT', tap: 'TAP', trac: 'T', ord: 'ORD' };
 // шарик-логотип: тёмная тень, цветная кромка со свечением, логотип в круге, глянцевый блик сверху
