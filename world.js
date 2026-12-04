@@ -1,4 +1,4 @@
-// BLOCK HUNTERS — мини-приложение Telegram. Мир взят из game/xworld/scene.js (стиль xworld 25.11), сверху — игра «охота за блоками».
+// BITCOIN HUNTERS — мини-приложение Telegram. Мир взят из game/xworld/scene.js (стиль xworld 25.11), сверху — игра «охота за блоками».
 // Лёгкий: изометрическая камера, инстансинг, без теней; свой bloom на 1/4 разрешения. Качество само снижается, если телефон не тянет.
 import * as THREE from 'three';
 import { BRAND } from './brand.js';

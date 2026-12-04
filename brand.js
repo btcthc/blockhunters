@@ -1,8 +1,8 @@
-// BLOCK HUNTERS — всё брендовое в одном месте (шаг 5 концепта, 30.11).
+// BITCOIN HUNTERS — всё брендовое в одном месте (шаг 5 концепта, 30.11).
 // Поменять название, героя, каналы, боссов, значки или тексты — правка только этого файла.
 // Шарики (tokens) — логотипы проектов (media/logos), персонажи и бойцы — наша отрисовка (tokens.js, fighters.js).
 export const BRAND = {
-  name: 'BLOCK HUNTERS',
+  name: 'BITCOIN HUNTERS',
   points: { ru: 'очки', en: 'points', icon: '₿P' },
   // 03.12: герой — рисованный робот KAI (выбор владельца, вариант 1): спрайты поз media/toon/kai-<поза>.webp (game/tools/kai_art.py → kai_cut.py)
   hero: { id: 'kai', name: 'KAI', colors: ['#00F0FF', '#FF9A1F'],

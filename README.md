@@ -1,4 +1,4 @@
-# BLOCK HUNTERS
+# BITCOIN HUNTERS
 
 Telegram Mini App by KAI — hunt legendary Bitcoin blocks in a neon island world.
 Play: https://t.me/kai_chain_bot?startapp

@@ -1,4 +1,4 @@
-// BLOCK HUNTERS — мини-приложение Telegram: меню → карта главы → забеги по островам → бой с боссом «значки».
+// BITCOIN HUNTERS — мини-приложение Telegram: меню → карта главы → забеги по островам → бой с боссом «значки».
 // Очки всегда в верхней плашке. Задания (подписки, друг, вход по дням) дают очки, ₿-бомбы и открывают главу 2.
 // Прогресс — Telegram CloudStorage (на пользователя), запасной — localStorage. Сервер (Worker) — позже.
 import { game } from './world.js';
@@ -12,7 +12,7 @@ import { sfx } from './sfx.js';
 
 const tg = window.Telegram?.WebApp;
 const Q = new URLSearchParams(location.search);
-// 03.12: название игры — только BRAND.name (владелец выбирает Block Hunters / Bitcoin Hunters); логотип и заголовок ставятся отсюда
+// 03.12: название игры — только BRAND.name (04.12 владелец выбрал BITCOIN HUNTERS, было BLOCK HUNTERS); логотип и заголовок ставятся отсюда
 const GN = BRAND.name;
 document.title = GN;
 document.querySelectorAll('.logo span').forEach((e) => { const w = GN.split(' '); e.innerHTML = w.length > 1 ? w[0] + '<br>' + w.slice(1).join(' ') : GN; });
