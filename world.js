@@ -507,7 +507,7 @@ function start(level = null) {
   if (level?.vault) {   // v14: бонус-забег 30 с — монеты летают, крутятся, убегают, идут волнами
     LV = { zones: null, spots: null, haz: {}, time: level.time || 30, legendEvery: 1e9, vault: 1 };
     Object.assign(G, { state: 'play', time: 0, left: LV.time, score: 0, n: 0, l: 0, g: 0, fud: 0, hits: 0, stun: 0, target: null, path: null, pathFor: null, nextLegend: 1e9, nextFud: 1e9, events: [],
-      chests: 0, nextWave: 2.5, waves: 0, nextVFud: VB.fud?.first ?? 7, chestAt: (VB.chestTries ?? 2) >= 2 ? [9 + Math.random() * 6, 20 + Math.random() * 4] : [9 + Math.random() * 12] });   // v16: первый FUD на 5-й с, 1 попытка сундука (BRAND.bonus)
+      chests: 0, cn: 0, cAt: -9, cmax: 1, nextWave: 2.5, waves: 0, nextVFud: VB.fud?.first ?? 7, chestAt: (VB.chestTries ?? 2) >= 2 ? [9 + Math.random() * 6, 20 + Math.random() * 4] : [9 + Math.random() * 12] });   // v16: первый FUD на 5-й с, 1 попытка сундука (BRAND.bonus)
     kai.position.set(VAULT.start[0], 0, VAULT.start[1]); G.camPos.set(VAULT.start[0], 0, VAULT.start[1]);
     for (let i = 0; i < 10; i++) spawnV(i < 1 ? 'gold' : i < 3 ? 'runner' : 'n');
     return;
@@ -677,9 +677,12 @@ function gameStep(dt) {
       if (b.fud) { const fp = LV.vault ? (VB.fud?.pts ?? -3) : -3; G.score = Math.max(0, G.score + fp); G.fud++; G.events.push({ type: 'fud', pts: fp }); if (LV.vault && VB.fud?.stun) { G.stun = VB.fud.stun; G.target = null; G.path = null; } burst(bx, by, bz, 14, 0xff2850, 5, 5); removeBlock(b); continue; }   // v16: в забеге FUD −5 и оглушение 0,6 с (BRAND.bonus.fud)
       const gold = b.kind === 'gold', chest = b.kind === 'chest', big = b.legend || gold || chest;
       const runner = b.kind === 'runner';
-      const pts = b.legend ? 10 : gold ? 5 : runner ? 3 : chest ? 3 : 1; G.score += pts; if (chest && LV.vault) G.chests++; if (b.legend) G.l++; else G.n++; if (gold) G.g++;
+      let pts = b.legend ? 10 : gold ? 5 : runner ? 3 : chest ? 3 : 1, mul = 1;
+      // v17: комбо-монеты забега — монеты подряд (каждая не позже BRAND.bonus.combo.win с после прошлой): 3 подряд ×2, 6 — ×3, 9 — ×4
+      if (LV.vault && !chest) { const CB = VB.combo || { win: 1.5, max: 4 }; G.cn = G.time - (G.cAt ?? -9) <= CB.win ? (G.cn || 0) + 1 : 0; G.cAt = G.time; mul = Math.min(CB.max, 1 + Math.floor(G.cn / 3)); pts *= mul; G.cmax = Math.max(G.cmax || 1, mul); }
+      G.score += pts; if (chest && LV.vault) G.chests++; if (b.legend) G.l++; else G.n++; if (gold) G.g++;
       burst(bx, by, bz, big ? 26 : 12, b.legend ? 0xff2bd6 : chest ? 0xb26bff : gold ? 0xffd35a : 0xff9a1f, big ? 7 : 5, big ? 9 : 6);
-      G.events.push({ type: 'collect', legend: b.legend, kind: b.kind, pts, num: gold ? '₿ GOLD' : chest ? 'MEMPOOL' : fmt(b.num) }); removeBlock(b);
+      G.events.push({ type: 'collect', legend: b.legend, kind: b.kind, pts, mul, num: gold ? '₿ GOLD' : chest ? 'MEMPOOL' : fmt(b.num) }); removeBlock(b);
       if (chest) { G.events.push({ type: LV.vault ? 'vchest' : 'chest' }); for (let k = 0; k < 3; k++) spawn('n', { near: [bx, bz, 11], fall: 6 + k * 3, life: 14, rain: 1 }); }
       if (!b.legend && !b.rain && !LV.vault) spawn(LV.city ? cityKind() : 'n');
     } else if (G.time - b.born > b.life) { const wasN = !b.legend && !b.fud && !b.rain; G.events.push({ type: 'miss', num: fmt(b.num) }); removeBlock(b); if (wasN && !LV.vault) spawn(LV.city ? cityKind() : 'n'); }

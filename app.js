@@ -3,7 +3,8 @@
 // Прогресс — Telegram CloudStorage (на пользователя), запасной — localStorage. Сервер (Worker) — позже.
 import { game } from './world.js';
 import { STARS } from './stars.js';   // платежи Stars выключены (STARS.enabled = false)
-import { BRAND } from './brand.js';
+import { BRAND, bossArt } from './brand.js';
+import { kaiURL } from './kaiPortrait.js';
 import { createBattle } from './battle.js';
 import { icon, TOKEN_IDS, HERO_IDS, logosReady } from './tokens.js';
 import { createStage } from './fighters.js';
@@ -51,7 +52,7 @@ const T = {
       x: ['Подписка на KAI в X', '+100 ₿P'],
       bot: ['Поделиться игрой в чат', '+50 ₿P'],
       home: ['Игра на главный экран', '+50 ₿P'],
-      daily: ['Вход дня', (d, p) => `день ${d} из 7 · +${p} ₿P`],
+      daily: ['Вход дня', (d, p) => `день ${d} из 7 · ${p}`],
       friend: ['Друзья-помощники', 'Позови друга — в бою появится кнопка 👥: его KAI ударит босса. Проверяет бот'],
     },
     go: 'Открыть', check: 'Проверить', take: 'Забрать', done: '✓', wait: (s) => `${s} с…`,
@@ -93,7 +94,7 @@ const T = {
       x: ['Follow KAI on X', '+100 ₿P'],
       bot: ['Share the game to a chat', '+50 ₿P'],
       home: ['Add the game to home screen', '+50 ₿P'],
-      daily: ['Daily check-in', (d, p) => `day ${d} of 7 · +${p} ₿P`],
+      daily: ['Daily check-in', (d, p) => `day ${d} of 7 · ${p}`],
       friend: ['Friend helpers', 'Invite a friend — a 👥 button appears in fights: their KAI hits the boss. Checked by the bot'],
     },
     go: 'Open', check: 'Check', take: 'Claim', done: '✓', wait: (s) => `${s} s…`,
@@ -116,7 +117,7 @@ const T = {
 }[lang];
 // 03.12: серия побед, добыча боя, карта-бонус
 const T2 = lang === 'ru' ? {
-  streak: (n, m) => `🔥 Серия побед ${n} · награда ×${m}`, streakLost: (n) => `Серия ${n} прервана — начни новую`,
+  streak: (n, m) => `🔥 Серия побед ${n} · награда ×${m}`, streakLost: (n, m) => (m ? `Серия ${n} → ${m}: поражение снимает 2 победы` : `Серия ${n} прервана — начни новую`),
   // v16: в добыче только ненулевое
   loot: (p, g, c, k) => [p && `+${p} ₿P`, g && `💰 ${g}`, c > 1 && `комбо ×${c}`, k && `крит ${k}`].filter(Boolean).join(' · '),
   cardsTitle: '🎴 Выбери карту-бонус', cardsGot: (t) => `Твоя карта: ${t}`, chip: (m) => `🔥×${m}`,
@@ -125,7 +126,7 @@ const T2 = lang === 'ru' ? {
   // острова (эфир) и забег
   gold: '+5 ₿ ЗОЛОТОЙ БЛОК', chest: '📦 Мемпул-сундук! Вылетели ещё 3 блока',
 } : {
-  streak: (n, m) => `🔥 Win streak ${n} · reward ×${m}`, streakLost: (n) => `Streak of ${n} lost — start a new one`,
+  streak: (n, m) => `🔥 Win streak ${n} · reward ×${m}`, streakLost: (n, m) => (m ? `Streak ${n} → ${m}: a loss takes away 2 wins` : `Streak of ${n} lost — start a new one`),
   loot: (p, g, c, k) => [p && `+${p} ₿P`, g && `💰 ${g}`, c > 1 && `combo ×${c}`, k && `crit ${k}`].filter(Boolean).join(' · '),
   cardsTitle: '🎴 Pick a bonus card', cardsGot: (t) => `Your card: ${t}`, chip: (m) => `🔥×${m}`,
   bossProg: (n, t) => `Bosses ${n}/${t} · fight any`, finalLocked: (n) => `🔒 The BRRR Printer opens after you beat every boss (${n} left)`,
@@ -159,7 +160,10 @@ function cloudGet() { return new Promise((res) => { if (!cloud) return res({ v: 
 function cloudSet(v) { return new Promise((res) => { if (!cloud) return res(false); try { cloud.setItem(KEY, v, (err, ok) => res(!err && ok !== false)); } catch { res(false); } setTimeout(() => res(false), 4000); }); }
 const parse = (v) => { try { const o = JSON.parse(v); return o && typeof o === 'object' ? o : null; } catch { return null; } };
 // pts — кошелёк (можно тратить), earned — заработано всего (под будущий учёт), ch — главы, coll — коллекция, q — задания
-const blank = () => ({ v: 2, pts: 0, earned: 0, total: 0, best: 0, rounds: 0, legend: 0, runs: [], ch: {}, coll: {}, q: {}, daily: { last: '', streak: 0 }, charge: 0, bombs: 0, upd: 0 });
+// v17: wins — все победы (скины), stars/lvl — звёзды и уровень 2 боссов, up — Мастерская, dayBoss — серия Босса дня,
+// firstWinDay — день первой победы (билет), starGoals — выданные награды за звёзды, bonusBest/vStarDay — рекорд и ★★★ забега, wmig — перенос побед
+const blank = () => ({ v: 2, pts: 0, earned: 0, total: 0, best: 0, rounds: 0, legend: 0, runs: [], ch: {}, coll: {}, q: {}, daily: { last: '', streak: 0 }, charge: 0, bombs: 0, upd: 0,
+  wins: 0, stars: {}, lvl: {}, up: {}, dayBoss: { last: '', streak: 0 }, firstWinDay: '', starGoals: [], bonusBest: 0, vStarDay: '', wmig: 0 });
 let me = blank();
 // v16 (QA): поля сохранения — по типам blank() и списку ниже; битое (coll:null, pts:"100", skins:"gold") → по умолчанию.
 // coll:null раньше вешал конец боя (endBattle), q/daily:null — меню
@@ -175,6 +179,9 @@ function fixSave(o) {
   if (o.skins) o.skins = o.skins.filter((x) => typeof x === 'string');
   if (typeof o.daily.last !== 'string') o.daily.last = ''; if (!isNum(o.daily.streak)) o.daily.streak = 0;
   for (const k of Object.keys(o.ch)) if (!isObj(o.ch[k]) || !Array.isArray(o.ch[k].s)) delete o.ch[k];
+  for (const m of [o.stars, o.lvl, o.up]) for (const k of Object.keys(m)) if (!isNum(m[k])) delete m[k];   // v17
+  if (typeof o.dayBoss.last !== 'string') o.dayBoss.last = ''; if (!isNum(o.dayBoss.streak)) o.dayBoss.streak = 0;
+  o.starGoals = o.starGoals.filter(isNum);
   return o;
 }
 let cloudBad = false;   // облако не прочиталось — в него не пишем, пока не прочитаем
@@ -233,7 +240,7 @@ function back() {
 }
 $('bBack').onclick = back;
 function closeSheets() {
-  const L6 = ['top', 'invite', 'quests', 'coll', 'tut', 'rew', 'giveup', 'quiz'];   // v16 (QA): и викторина
+  const L6 = ['top', 'invite', 'quests', 'coll', 'tut', 'rew', 'giveup', 'quiz', 'shop'];   // v17: + Мастерская   // v16 (QA): и викторина
   const open = L6.some((s) => !$(s).classList.contains('hidden'));
   L6.forEach((s) => show(s, false)); document.body.classList.remove('sheeton'); return open;
 }
@@ -282,13 +289,13 @@ function openChapterMap(i = chIdx) {
   NODES.forEach(([x, y], k) => {
     const boss = k === 7; const done = boss ? beat()[ch.boss] : st.s[k] > 0; const lock = !open || (boss ? finLock : k > cur);
     const stars = boss ? '' : `<span class="st">${'★'.repeat(st.s[k])}${'☆'.repeat(3 - st.s[k])}</span>`;
-    const face = boss ? `<span class="bface" style="background-image:url(media/art/boss-${ch.boss}.webp)"></span>` : `<span class="num">${k + 1}</span>`;
+    const face = boss ? `<span class="bface" style="background-image:url(${bossArt(ch.boss)})"></span>` : `<span class="num">${k + 1}</span>`;
     html += `<button class="node ${boss ? 'boss' : ''} ${done ? 'done' : ''} ${k === cur && open ? 'cur' : ''} ${lock ? 'lock' : ''}" data-k="${k}" style="left:${x}%;top:${y}%">${face}${stars}</button>`;
   });
   // арены боссов: любой в любом порядке
   const AN = arenaNodes(ch);
   (ch.arenas || []).forEach((id, i) => { const p = AN[i]; if (!p) return;
-    html += `<button class="node boss anode ${beat()[id] ? 'done' : ''} ${open ? '' : 'lock'}" data-a="${id}" style="left:${p[0]}%;top:${p[1]}%"><span class="bface" style="background-image:url(media/art/boss-${id}.webp)"></span><span class="aname">${L(BRAND.bosses[id])}</span></button>`; });
+    html += `<button class="node boss anode ${beat()[id] ? 'done' : ''} ${open ? '' : 'lock'}" data-a="${id}" style="left:${p[0]}%;top:${p[1]}%"><span class="bface" style="background-image:url(${bossArt(id)})"></span><span class="aname">${L(BRAND.bosses[id])}</span></button>`; });
   $('mapNodes').innerHTML = html;
   $('mapNodes').querySelectorAll('.node').forEach((b) => { b.onclick = () => (b.dataset.a ? arenaTap(b.dataset.a) : nodeTap(+b.dataset.k)); });
   const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
@@ -334,7 +341,7 @@ function finishHunt() {
   const prevBest = me.best;
   me.rounds++; me.total += G.score; me.legend += G.l; me.best = Math.max(me.best, G.score);
   me.runs = [...me.runs, { s: G.score, n: G.n, l: G.l, g: G.g || 0, t: Math.floor(Date.now() / 1000) }].sort((x, y) => y.s - x.s).slice(0, 10);
-  me.charge += G.n + G.l * 5;
+  me.charge += inBonus ? (G.g || 0) * (BRAND.charge.fromGold ?? 2) : G.n + G.l * 5;   // v17: в бонус-забеге бомбы заряжает только золото
   award(G.score, 'hunt');
   $('oScore').textContent = G.score; $('oDetail').textContent = T.detail(G.n, G.l) + (G.score > prevBest && G.score > 0 ? ' · ' + T.newBest : '');
   $('oStars').innerHTML = ''; $('oStats').innerHTML = '';
@@ -348,7 +355,13 @@ function finishHunt() {
     $('bNext').onclick = () => { if (!passed) return startHunt(hunt); const ch = BRAND.chapters.find((c) => c.id === hunt.ch); if (hunt.k === 6) startBattle(ch); else startHunt({ ch: hunt.ch, k: hunt.k + 1, goal: ch.goal[hunt.k + 1] }); };
     show('bToMap', true);
   } else if (inBonus) {
-    $('oDetail').textContent = T3.bonusDetail(G.n, G.g || 0, G.chests || 0); me.chests = (me.chests || 0) + (G.chests || 0);
+    // v17: звёзды забега (BRAND.bonus.stars), свой рекорд, сундук за первые ★★★ дня
+    const VS = BRAND.bonus.stars || [25, 40, 60], s = VS.filter((x) => G.score >= x).length, rec = G.score > (me.bonusBest || 0) && G.score > 0;
+    me.bonusBest = Math.max(me.bonusBest || 0, G.score);
+    let star3 = false; if (s === 3 && me.vStarDay !== today()) { me.vStarDay = today(); me.chests = (me.chests || 0) + 1; star3 = true; }
+    $('oStars').innerHTML = [1, 2, 3].map((i) => `<i class="${i <= s ? 'on' : ''}" style="animation-delay:${i * 0.15}s">★</i>`).join('');
+    $('oStats').innerHTML = `<span>${T.stars(VS[0], VS[1], VS[2])}</span>` + (star3 ? `<span class="hot">${T3.vStar3}</span>` : '');
+    $('oDetail').textContent = T3.bonusDetail(G.n, G.g || 0, G.chests || 0) + (rec ? ' · ' + T.newBest : ''); me.chests = (me.chests || 0) + (G.chests || 0);
     $('bNext').textContent = T3.toBosses; $('bNext').onclick = openBosses; show('bToMap', false);
   } else { $('bNext').textContent = T.play; $('bNext').onclick = () => openMap(); }
   $('bGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
@@ -370,20 +383,21 @@ function startBattle(ch, pre = {}) {
   clearTimeout(endT); fightCh = ch; go('battle'); supWas = false; firstFight = !!pre.first; handN = 0;
   const b = BRAND.bosses[ch.boss];
   const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
-  $('bName').textContent = L(b).toUpperCase(); $('bTip').textContent = L(b.tip); bossTip = L(b.tip);
+  $('bName').textContent = L(b).toUpperCase() + (ch.lvl2 ? ' · ' + T3.lv2 : ''); $('bTip').textContent = L(b.tip); bossTip = L(b.tip);
   // v16: в легенде полная подпись и короткая (на низких экранах видна короткая, в одну строку)
   const legend = () => { $('bLegend').innerHTML = BRAND.tokens.map((t) => `<span><img src="${icon(t.id, 48)}" alt=""><b class="lf">${L(t)}</b><b class="ls">${T3.legShort[t.id] || L(t).split(' · ')[0]}</b></span>`).join(''); };
   legend(); logosReady.then(legend);
   $('kHpT').style.width = $('bHpT').style.width = '100%';
   const cv = $('board');
   battle?.stop(); stage?.stop();
-  stage = createStage($('stage'), { boss: ch.boss, bossImg: `media/art/boss-${ch.boss}.webp`, lang, skin: skinCol(), onImpact: (big, crit) => { if (crit) sfx.critLayer?.(); if (big || crit) bigShake(); } });   // v16: удар звучит из fighters (sfx.move), тряска — в момент удара
+  stage = createStage($('stage'), { boss: ch.boss, bossImg: `${bossArt(ch.boss)}`, lang, skin: skinCol(), onImpact: (big, crit) => { if (crit) sfx.critLayer?.(); if (big || crit) bigShake(); } });   // v16: удар звучит из fighters (sfx.move), тряска — в момент удара
   sfx.setBoss?.(ch.boss); music.start?.('fight', ch.boss);
   const boost = me.boost || {};
   taunt(b, 0);
   const sk = me.streak || 0; $('kStreak').textContent = T2.chip(streakMul(sk + 1)); show('kStreak', sk > 0);
   battle = createBattle(cv, {
     boss: ch.boss, bombs, shield: Math.min(40, (pre.shield || 0) + (boost.sh || 0)), superStart: Math.max(me.superNext ? BRAND.chest.superStart : 0, boost.sup || 0),
+    ...(ch.id === 'live' ? {} : upOpt()), ...(ch.lvl2 ? { bossHpK: L2().hp, bossHitK: L2().hit } : {}),   // v17: Мастерская KAI и уровень 2 босса
     onState: renderBattle,
     waitStage: (cap) => (stage ? stage.idle(cap) : Promise.resolve()),   // v16: поле ждёт, пока сцена доиграет серию
     onStrike: (info) => { stage?.strike(info); sfx.pop(info.cascade); tension(); if (info.cascade) sfx.combo(info.cascade + 1); if (info.gold) { sfx.coin(); haptic('ok'); } renderBattle(battle?.S || null); },
@@ -491,11 +505,18 @@ function endBattle(kind, S) {
     $('boTitle').classList.toggle('lose', !win);
     $('boDetail').textContent = win ? T.winDetail(S.dealt, S.moves) : T.loseDetail;
     // 03.12: серия побед и добыча боя (сокровища + комбо; за победу — с множителем серии)
-    const was = me.streak || 0; me.streak = win ? was + 1 : 0; me.bestStreak = Math.max(me.bestStreak || 0, me.streak);
+    // v17: поражение снимает BRAND.streak.lose ступеней серии, а не всю
+    const was = me.streak || 0; me.streak = win ? was + 1 : Math.max(0, was - (BRAND.streak.lose ?? was)); me.bestStreak = Math.max(me.bestStreak || 0, me.streak);
+    const counts = fightCh.id !== 'live' && !fightCh.test;
+    if (win && counts) me.wins = (me.wins || 0) + 1;
+    // v17: звёзды боя: ★ победа · ★★ HP KAI ≥ 50% · ★★★ ещё и за ≤ 16 ходов (BRAND.bossStars)
+    const SB = BRAND.bossStars, fx = { stars: 0, lvl2: false, daily: null };
+    if (win) fx.stars = 1 + (S.kaiHp >= S.kaiMax * SB.hpPct ? 1 : 0) + (S.kaiHp >= S.kaiMax * SB.hpPct && S.moves <= SB.moves ? 1 : 0);
     const mul = win ? streakMul(me.streak) : 1, loot = Math.round((S.loot || 0) * mul); live = 0;
     if (loot) award(loot, 'loot');
     const lootTxt = T2.loot(loot, S.gold || 0, S.maxCombo || 1, S.crits || 0);
-    $('boLoot').innerHTML = (lootTxt ? `<span>${lootTxt}</span>` : '') + (win && me.streak > 1 ? `<span class="fire">${T2.streak(me.streak, mul)}</span>` : !win && was > 1 ? `<span>${T2.streakLost(was)}</span>` : '');
+    $('boLoot').innerHTML = (win ? `<span class="bstars">${'★'.repeat(fx.stars)}${'☆'.repeat(3 - fx.stars)}<small>${fx.stars < 3 ? T3.starHint(fx.stars) : T3.star3}</small></span>` : '')
+      + (lootTxt ? `<span>${lootTxt}</span>` : '') + (win && me.streak > 1 ? `<span class="fire">${T2.streak(me.streak, mul)}</span>` : !win && was > 1 ? `<span>${T2.streakLost(was, me.streak)}</span>` : '');
     show('boCards', false); if (win) dealCards();
     $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;   // 03.12: раньше для «Босса дня» кнопка билета оставалась пустой
     const rw = (n) => Math.round(n * mul);
@@ -503,11 +524,13 @@ function endBattle(kind, S) {
     if (win) {
       if (fightCh.daily) {
         const d = (me.day ||= { date: today(), fights: 0, won: 0 }); const firstWin = !d.won; d.won = 1; if (firstWin) award(rw(BRAND.daily.win), 'daily-boss');
+        if (firstWin && counts) fx.daily = dayBossWin(fightCh.boss);   // v17: сундук, ★★★ и серия Босса дня
         $('boMain').textContent = T.fight; $('boMain').onclick = () => openDay(); $('boDetail').textContent += firstWin ? ' · ' + T.dayWin(BRAND.daily.win) : '';
-        show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); renderBossSub(true); haptic('ok'); afterFight(true, false); save(); return;
+        show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); renderBossSub(true); haptic('ok'); afterFight(true, false, fx); save(); return;
       }
       // 03.12 v12: награда за каждого босса; глава пройдена — когда побеждены все её боссы (сундук + очки главы)
       const id = fightCh.boss, first = !beat()[id]; beat()[id] = 1;
+      if (counts) { me.stars[id] = Math.max(me.stars[id] || 0, fx.stars); if (fightCh.lvl2) { fx.lvl2 = true; me.lvl[id] = 2; } }
       award(rw(first ? BRAND.reward.boss : BRAND.reward.bossRepeat), 'boss');
       const ch = BRAND.chapters.find((c) => c.id === fightCh.id) || fightCh;
       const chDone = !st.boss && chBosses(ch).every((x) => beat()[x]);
@@ -524,7 +547,7 @@ function endBattle(kind, S) {
     renderBossSub(win);
     show('boShare', win); $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
     $('boShare').onclick = () => shareLink(T.shareWinText(L(b)));
-    afterFight(win, win && !wasBeat && !fightCh.daily);
+    afterFight(win, win && !wasBeat && !fightCh.daily, fx);
     save();
   };
   fill();
@@ -588,7 +611,9 @@ function askQuiz(done) {
 function dailyInfo() {
   const d = me.daily; const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
   const streak = d.last === today() ? d.streak : d.last === y ? d.streak + 1 : 1;
-  const day = ((streak - 1) % 7) + 1; return { can: d.last !== today(), day, streak, pts: BRAND.reward.daily[day - 1] };
+  const day = ((streak - 1) % 7) + 1, D7 = BRAND.daily7;   // v17: награды 7 дней — объекты (₿P, сундук, редкие, скин на 7-й день)
+  const rew = D7 ? D7[day - 1] : { pts: BRAND.reward.daily[day - 1] }, next = D7 ? D7[day % 7] : { pts: BRAND.reward.daily[day % 7] };
+  return { can: d.last !== today(), day, streak, rew, next, pts: rew.pts || 0 };
 }
 function questsReady() { return dailyInfo().can || Object.values(qWait).some((t) => t && Date.now() >= t); }
 const qWait = {};   // задание → когда можно «Проверить»
@@ -629,7 +654,7 @@ function renderQuests() {
   $('qList').innerHTML = QUESTS().filter((q) => q.id !== 'tg').map((q) => {
     const [title, sub] = T.q[q.id];
     let btn = '';
-    if (q.id === 'daily') { btn = q.d.can ? `<button class="btn mini main" data-q="daily">${T.take}</button>` : `<button class="btn mini done">${T.done}</button>`; return `<div class="quest"><div><b>${title}</b><span>${sub(q.d.day, q.d.pts)}</span></div>${btn}</div>`; }
+    if (q.id === 'daily') { btn = q.d.can ? `<button class="btn mini main" data-q="daily">${T.take}</button>` : `<button class="btn mini done">${T.done}</button>`; return `<div class="quest"><div><b>${title}</b><span>${sub(q.d.day, rewTxt(q.d.rew))}</span></div>${btn}</div>`; }
     if (me.q[q.id]) btn = `<button class="btn mini done">${T.done}</button>`;
     else if (q.info) btn = `<button class="btn mini alt" data-q="${q.id}">${T.go}</button>`;
     else if (qWait[q.id]) { const s = Math.ceil((qWait[q.id] - Date.now()) / 1000); btn = s > 0 ? `<button class="btn mini alt" disabled>${T.wait(s)}</button>` : `<button class="btn mini main" data-q="${q.id}">${T.check}</button>`; }
@@ -641,7 +666,7 @@ function renderQuests() {
 setInterval(() => { if (!$('quests').classList.contains('hidden')) renderQuests(); renderPts(); if (screen === 'menu') renderSub(); }, 1000);
 function questTap(id) {
   const q = QUESTS().find((x) => x.id === id); haptic('light');
-  if (id === 'daily') { const d = dailyInfo(); if (!d.can) return; me.daily = { last: today(), streak: d.streak }; award(d.pts, 'daily'); return renderQuests(); }
+  if (id === 'daily') { const d = dailyInfo(); if (!d.can) return; me.daily = { last: today(), streak: d.streak }; const got = giveRew(d.rew); save(); sfx.chest?.(); toastMsg(`${T3.dayGot(d.day)}: ${got.join(' · ')}`, true); unlockSkins(); renderMenu(); return renderQuests(); }
   if (id === 'friend') { if (me.friendsAt && Date.now() - me.friendsAt < 3e5) { closeSheets(); return openInvite(); } const url = `https://t.me/${BOT}?start=qchk`; if (tg?.openTelegramLink) { tg.openTelegramLink(url); setTimeout(() => { try { tg.close(); } catch {} }, 400); } else open(url, '_blank'); return; }
   if (q.share) { shareLink(T.shareText); me.q[id] = 1; award(q.pts, id); return renderQuests(); }
   if (q.home) {
@@ -690,7 +715,7 @@ function shareLink(text) {
   if (tg?.openTelegramLink) tg.openTelegramLink(url); else open(url, '_blank');
 }
 function openInvite() { sheet('invite'); $('refLink').textContent = refLink(); $('refCount').textContent = ''; }
-$('bTop').onclick = openTop; $('bInvite').onclick = openInvite;
+$('bShop').onclick = () => openShop(); $('bInvite').onclick = openInvite;   // v17: «Рекорды» переехали в «Награды», на их месте — Мастерская
 $('bShare').onclick = () => shareLink(T.shareText);
 $('bCopy').onclick = async () => { try { await navigator.clipboard.writeText(refLink()); $('bCopy').textContent = T.copied; } catch {} };
 $('bPlay').onclick = () => openMap(chOpen(1) && chState(1).boss ? 1 : 0);
@@ -713,7 +738,7 @@ function hud() {
   const G = game.G;
   for (const ev of game.takeEvents()) {
     if (inBonus) vSound(ev);
-    if (ev.type === 'collect') { if (ev.kind === 'gold') toastMsg(T2.gold, true); else if (ev.kind !== 'chest') toastMsg(inBonus ? `+${ev.pts} ₿P${ev.kind === 'runner' ? ' · ' + T3.runner : ''}` : `+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend || ev.kind === 'gold' ? 'heavy' : 'light'); }
+    if (ev.type === 'collect') { if (ev.kind === 'gold') toastMsg(T2.gold, true); else if (ev.kind !== 'chest') toastMsg(inBonus ? `+${ev.pts} ₿P${ev.mul > 1 ? ' · ' + T3.combo(ev.mul) : ''}${ev.kind === 'runner' ? ' · ' + T3.runner : ''}` : `+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend || ev.kind === 'gold' ? 'heavy' : 'light'); }
     else if (ev.type === 'legend') { toastMsg(T.legend, true); haptic('medium'); }
     else if (ev.type === 'car') { toastMsg(T.haz.car); haptic('heavy'); }
     else if (ev.type === 'burn') { toastMsg(T.haz.burn, true); haptic('heavy'); }
@@ -741,7 +766,7 @@ function hud() {
 requestAnimationFrame(hud);
 window.__bg = bg;
 window.__game = game; window.__stars = STARS.enabled;
-window.__app = { screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), streamBoss: (boss) => startBattle({ id: 'live', boss, daily: true }, { asked: 1 }), bosses: BRAND.bosses,openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go, startBonus, openBosses, openRew, showTut, renderMenu };
+window.__app = { screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), streamBoss: (boss) => startBattle({ id: 'live', boss, daily: true }, { asked: 1 }), bosses: BRAND.bosses,openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go, startBonus, openBosses, openRew, showTut, renderMenu, openShop: () => openShop(), questTap: (id) => questTap(id), bossTap: (id, l2) => bossTap(id, l2), save: () => save() };
 void HERO_IDS; void ONLINE; void API; void initData;
 
 // код задания от бота: ?qv=<base64 JSON>.<подпись r||s> — проверяем подпись открытым ключом и что код наш и свежий
@@ -797,6 +822,16 @@ const T3 = lang === 'ru' ? {
   adv: { heal: '❤ Мало HP — собирай Trac (красные): лечит', strike: '⚠ Босс бьёт на этом ходу — TAP даст щит', sup: '⚡ СУПЕР готов — жми кнопку справа' },
   giveH: 'Сдаться?', giveP: 'Бой не засчитается, потраченные ₿-бомбы не вернутся.', giveNo: '⚔ Продолжить бой', giveYes: 'Сдаться',
   vIntro: 'Тапни, куда бежать', vIntroSub: 'хватай ₿-монеты · красные FUD — мимо',
+  // v17: Мастерская, вход дня, звёзды, уровень 2, скины по победам, забег
+  shop: '🔧 Мастерская', shopH: '🔧 Мастерская KAI', shopP: 'Прокачай KAI за ₿P и редкие токены — сильнее в каждом бою.',
+  shopFoot: 'Редкие токены падают за победы и из сундуков. Корпус качается на Gator, лечение — на Trac, щит — на TAP, суперудар — на Ordinals.',
+  upGo: 'Улучшить', upMax: 'МАКС', upLv: (n) => `ур. ${n}/5`, upDone: (n, v) => `🔧 ${n}: теперь ${v}`,
+  dayN: (d) => `День ${d} из 7`, dayTake: '· забери:', dayNext: '· завтра:', dayGot: (d) => `🎁 День ${d}`, rareN: (n) => `редкие ×${n}`,
+  dayStreak: (n) => `⚔ Босс дня ${n} дн. подряд`,
+  starHint: (n) => (n === 1 ? '★★ — победи, сохранив половину HP' : '★★★ — то же, но за 16 ходов или быстрее'), star3: 'все 3 звезды!',
+  lv2: 'Ур. 2', tierT: 'сложность',
+  skinWins: (n) => `${n} побед`, skinBrrr2: 'победи BRRR на ур. 2', skinStars: (n) => `${n} звёзд боссов`, skinDay7: '7-й день входа', skinRare: (n) => `по ${n} каждого редкого`, craft: '✨ Собрать',
+  combo: (m) => `комбо ×${m}`, vStar3: '★★★ — сундук дня твой!',
 } : {
   play: '⚔ FIGHT', playSub: (n, t) => (n ? `bosses ${n}/${t} · fight any` : 'match 3 tokens = KAI strikes'),
   bonus: '🏃 Bonus run', bonusReady: (n) => (n > 1 ? `ready · ${n} tickets` : 'ready · 30 seconds'), bonusWait: (t) => `in ${t} · or beat a boss`,
@@ -823,12 +858,23 @@ const T3 = lang === 'ru' ? {
   adv: { heal: '❤ Low HP — grab Trac (red): it heals', strike: '⚠ Boss strikes this turn — TAP gives a shield', sup: '⚡ SUPER is ready — tap the button on the right' },
   giveH: 'Give up?', giveP: 'The fight won’t count, spent ₿ bombs are gone.', giveNo: '⚔ Keep fighting', giveYes: 'Give up',
   vIntro: 'Tap where to run', vIntroSub: 'grab ₿ coins · skip red FUD',
+  shop: '🔧 Workshop', shopH: '🔧 KAI Workshop', shopP: 'Upgrade KAI with ₿P and rare tokens — stronger in every fight.',
+  shopFoot: 'Rare tokens drop for wins and from chests. Hull uses Gator, healing uses Trac, shield uses TAP, super uses Ordinals.',
+  upGo: 'Upgrade', upMax: 'MAX', upLv: (n) => `lv ${n}/5`, upDone: (n, v) => `🔧 ${n}: now ${v}`,
+  dayN: (d) => `Day ${d} of 7`, dayTake: '· claim:', dayNext: '· tomorrow:', dayGot: (d) => `🎁 Day ${d}`, rareN: (n) => `rare ×${n}`,
+  dayStreak: (n) => `⚔ Boss of the day ${n} days in a row`,
+  starHint: (n) => (n === 1 ? '★★ — win with half your HP left' : '★★★ — same, in 16 moves or less'), star3: 'all 3 stars!',
+  lv2: 'Lv 2', tierT: 'difficulty',
+  skinWins: (n) => `${n} wins`, skinBrrr2: 'beat BRRR on Lv 2', skinStars: (n) => `${n} boss stars`, skinDay7: '7th check-in day', skinRare: (n) => `${n} of each rare`, craft: '✨ Craft',
+  combo: (m) => `combo ×${m}`, vStar3: '★★★ — today’s chest is yours!',
 };
-const RARE = BRAND.rare, SKINS = BRAND.skins;
+const RARE = BRAND.rare, SKINS = [...BRAND.skins, ...(BRAND.skinsMore || [])];   // v17: + Сатоши, Халвинг, Ордината
 const rareIcon = (r, s = 40) => (r.logo ? `<img src="${icon(r.logo, s)}" alt="">` : `<i class="rsign" style="color:${r.color}">${r.sign}</i>`);
 function inv() {   // v16 (QA): по типам, а не ||= (skins:"gold" или chests:"2" ломали награды)
   if (!isObj(me.rare)) me.rare = {}; if (!isObj(me.boost)) me.boost = {}; if (!Array.isArray(me.skins) || !me.skins.length) me.skins = ['base'];
   if (typeof me.skin !== 'string') me.skin = 'base'; for (const k of ['chests', 'tickets', 'bonusFree']) if (!isNum(me[k])) me[k] = 0;
+  if (!me.wmig) { me.wmig = 1; me.wins = Math.max(me.wins || 0, ALL_BOSSES.filter((id) => beat()[id]).length); }   // v17: старые игроки — победы = побеждённые боссы
+  if (ticketsCap() && me.tickets > ticketsCap()) me.tickets = ticketsCap();
   return me;
 }
 const skinCol = () => SKINS.find((s) => s.id === inv().skin)?.col || null;
@@ -839,13 +885,20 @@ function bonusState() {
 }
 const hm = (ms) => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин`.replace(' ч', lang === 'ru' ? ' ч' : 'h').replace(' мин', lang === 'ru' ? ' мин' : 'm') : `${m} ${lang === 'ru' ? 'мин' : 'min'}`; };
 function renderMenu() {
+  requestAnimationFrame(() => { const h = document.querySelector(".menuHero"); const u = kaiURL({ size: 420, skin: skinCol() || null }); if (h && h.getAttribute("src") !== u) h.src = u; });   // v17: KAI в меню — та же кукла, что в бою, в цвете скина
   inv();
   $('playT').textContent = T3.play; $('playSub').textContent = T3.playSub(beatN(), ALL_BOSSES.length);
   const b = bonusState();
   $('bonusT').textContent = T3.bonus; $('bonusSub').textContent = b.ready ? T3.bonusReady(b.tickets + (b.free ? 1 : 0)) : T3.bonusWait(hm(b.wait));
   $('bBonus').classList.toggle('ready', b.ready);
   $('rewT').textContent = T3.rew; show('rewDot', me.chests > 0);
+  // v17: Мастерская и полоска «День N из 7» (вместо строки-описания, когда игрок уже играл)
+  $('shopT').textContent = T3.shop; show('shopDot', canUpgrade());
+  const d = dailyInfo(), played = !!me.daily.last || (me.wins || 0) > 0;
+  show('bDayS', played); show('mTag', !played);
+  if (played) { $('bDayS').innerHTML = d.can ? `<b>🎁 ${T3.dayN(d.day)}</b> ${T3.dayTake} ${rewTxt(d.rew)}` : `<b>✓ ${T3.dayN(d.day)}</b> ${T3.dayNext} ${rewTxt(d.next)}`; $('bDayS').classList.toggle('ready', d.can); }
 }
+$('bDayS').onclick = () => { openQuests(); if (dailyInfo().can) questTap('daily'); };
 setInterval(() => { if (screen === 'menu') renderMenu(); }, 30000);
 
 // ---------- выбор босса ----------
@@ -868,15 +921,20 @@ function openBosses() {
   const ids = [...bossOrder(), fin].filter(Boolean);
   $('bossGrid').innerHTML = ids.map((id) => {
     const b = BRAND.bosses[id], lk = bossLock(id), done = beat()[id];
-    const st = lk.why ? lk.why : done ? T3.beat : T3.fight;
-    return `<button class="bcard2 ${done ? 'done' : ''} ${lk.why ? 'lock' : ''} ${id === fin ? 'final' : ''}" data-b="${id}"><i style="background-image:url(media/art/boss-${id}.webp)"></i><b>${L(b)}</b><span>${L(b.tip)}</span><em>${st}</em></button>`;
+    // v17: сложность ★1–5 (BRAND.bossTier), звёзды боя ★★☆, уровень 2 после ★★★; на узком экране — короткое имя
+    const st = lk.why ? lk.why : done ? T3.beat : T3.fight, tier = BRAND.bossTier?.[id] || 0, sN = me.stars[id] || 0, l2 = me.lvl[id] >= 2;
+    const nm = innerWidth < 360 && b.short ? L(b.short) : L(b);
+    const lv2 = !lk.why && sN >= 3 ? `<em class="lv2 ${l2 ? 'done' : ''}" data-l2="1">${l2 ? '✓ ' : '🔥 '}${T3.lv2}</em>` : '';
+    return `<button class="bcard2 ${done ? 'done' : ''} ${lk.why ? 'lock' : ''} ${id === fin ? 'final' : ''}" data-b="${id}"><i style="background-image:url(${bossArt(id)})"></i>`
+      + (tier ? `<u class="tier" title="${T3.tierT} ${tier}/5">${pips(tier)}</u>` : '') + (done ? `<u class="bst">${'★'.repeat(sN)}${'☆'.repeat(3 - sN)}</u>` : '')
+      + `<b>${nm}</b><span>${L(b.tip)}</span><em>${st}</em>${lv2}</button>`;
   }).join('');
-  $('bossGrid').querySelectorAll('.bcard2').forEach((el) => { el.onclick = () => bossTap(el.dataset.b); });
+  $('bossGrid').querySelectorAll('.bcard2').forEach((el) => { el.onclick = (e) => bossTap(el.dataset.b, !!e.target.closest('[data-l2]')); });
 }
-function bossTap(id) {
+function bossTap(id, lvl2 = false) {
   const lk = bossLock(id);
   if (lk.why) { toastMsg(lk.why, true); haptic('light'); if (lk.ch.gate === 'tg' && !lk.final) setTimeout(openQuests, 900); return; }
-  haptic('medium'); chIdx = lk.ci; startBattle({ ...lk.ch, boss: id });
+  haptic('medium'); chIdx = lk.ci; startBattle({ ...lk.ch, boss: id, ...(lvl2 ? { lvl2: 1 } : {}) });
 }
 
 // ---------- обучение ----------
@@ -886,7 +944,7 @@ function showTut(i = 0, first = false) {
   const [h, p] = T3.tut[i];
   const vis = [
     `<div class="tv">${['btc', 'btc', 'btc'].map((t) => `<img src="${icon(t, 64)}" alt="">`).join('')}<b>→</b><img class="k" src="media/toon/kai-punch.webp" alt=""></div>`,
-    `<div class="tv">${bossOrder().slice(0, 4).map((x) => `<img class="bf" src="media/art/boss-${x}.webp" alt="">`).join('')}<b>→</b><img class="bf big" src="media/art/boss-brrr.webp" alt=""></div>`,
+    `<div class="tv">${bossOrder().slice(0, 4).map((x) => `<img class="bf" src="${bossArt(x)}" alt="">`).join('')}<b>→</b><img class="bf big" src="${bossArt('brrr')}" alt=""></div>`,
     `<div class="tv"><span class="chip">${T3.tutChips[0]}</span>${RARE.slice(0, 3).map((r) => rareIcon(r, 48)).join('')}<span class="chip">📦 ${T3.tutChips[1]}</span><span class="chip">🏃 ${T3.tutChips[2]}</span></div>`,
   ][i];
   $('tutVis').innerHTML = vis; $('tutH').textContent = h; $('tutP').textContent = p;
@@ -903,46 +961,130 @@ $('bHelp').onclick = () => showTut(0);
 function openRew() {
   inv(); sheet('rew'); $('rewH').textContent = T3.rewH;
   const bo = me.boost || {}, boosts = [bo.sh && T3.boostNames.sh(bo.sh), bo.sup && T3.boostNames.sup(bo.sup), me.bombs && T3.boostNames.bombs(me.bombs)].filter(Boolean);
-  const nb = beatN();
   $('rewBody').innerHTML = `
     <div class="rsec"><h3>${T3.pts}</h3><div class="rbig">₿P ${fmt(me.pts)}</div></div>
     <div class="rsec"><h3>${T3.rare}</h3><div class="rgrid">${RARE.map((r) => `<div class="rtok">${rareIcon(r, 56)}<b>${L(r)}</b><em>×${me.rare[r.id] || 0}</em></div>`).join('')}</div></div>
     <div class="rsec"><h3>${T3.chests} · ${me.chests}</h3>${me.chests ? `<button class="btn main" id="rewOpen">${T3.open}</button>` : `<p class="sub">${T3.noBoost.split('—')[0].trim() === T3.noBoost ? '' : ''}${lang === 'ru' ? 'сундуки падают за первые победы над боссами и в бонус-забеге' : 'chests drop for first boss wins and in the bonus run'}</p>`}</div>
     <div class="rsec"><h3>${T3.boosts}</h3><p class="sub">${boosts.length ? boosts.join(' · ') : T3.noBoost}</p></div>
     <div class="rsec"><h3>${T3.skins}</h3><div class="sgrid">${SKINS.map((s) => {
-      const own = me.skins.includes(s.id), on = me.skin === s.id;
-      const cond = s.chest ? T3.skinChest : T3.skinNeed(s.need) + ` (${Math.min(nb, s.need)}/${s.need})`;
-      return `<button class="skin ${own ? 'own' : ''} ${on ? 'on' : ''}" data-s="${s.id}"><img src="media/toon/kai-idle.webp" alt="" style="${s.col ? `filter:drop-shadow(0 0 10px ${s.col}) drop-shadow(0 0 3px ${s.col})` : ''}"><b>${L(s)}</b><em>${on ? T3.worn : own ? T3.wear : '🔒 ' + cond}</em></button>`;
+      const own = me.skins.includes(s.id), on = me.skin === s.id, craft = !own && s.how === 'rareSet' && rareSetOk(s);
+      return `<button class="skin ${own ? 'own' : ''} ${on ? 'on' : ''} ${craft ? 'craft' : ''}" data-s="${s.id}"><img src="${kaiURL({ size: 160, skin: s.col || null })}" alt=""><b>${L(s)}</b><em>${on ? T3.worn : own ? T3.wear : craft ? T3.craft : '🔒 ' + skinCond(s)}</em></button>`;
     }).join('')}</div></div>
-    <button class="btn alt" id="rewColl">${T3.coll}</button>`;
+    <div class="grid2"><button class="btn alt" id="rewShop">${T3.shop}</button><button class="btn alt" id="rewColl">${T3.coll}</button></div>
+    <button class="btn alt" id="rewTop">${T.top}</button>`;
+  $('rewShop').onclick = () => { show('rew', false); openShop(); };
+  $('rewTop').onclick = () => { show('rew', false); openTop(); };
+  $('rewBody').querySelectorAll('.skin.craft').forEach((el) => { el.onclick = () => {   // v17: «Ордината» — собрать из редких токенов
+    const s = SKINS.find((x) => x.id === el.dataset.s); if (!s || !rareSetOk(s)) return;
+    for (const r of RARE) me.rare[r.id] -= s.v; me.skins.push(s.id); me.skin = s.id; save(); sfx.chest?.(); haptic('ok'); toastMsg(T3.skinGot(L(s)), true); openRew(); }; });
   $('rewOpen') && ($('rewOpen').onclick = openChest);
   $('rewColl').onclick = () => { show('rew', false); openColl(); };
   $('rewBody').querySelectorAll('.skin.own').forEach((el) => { el.onclick = () => { me.skin = el.dataset.s; save(); haptic('ok'); sfx.card?.(); openRew(); }; });
 }
 $('bColl').onclick = openRew;
+// v17: условие скина для подписи «🔒 …»
+function skinCond(s) {
+  if (s.how === 'chest' || (s.chest && !s.how)) return T3.skinChest;
+  if (s.how === 'brrr2') return T3.skinBrrr2;
+  if (s.how === 'stars') return `${T3.skinStars(s.v)} (${Math.min(starSum(), s.v)}/${s.v})`;
+  if (s.how === 'day7') return T3.skinDay7;
+  if (s.how === 'rareSet') return T3.skinRare(s.v);
+  return `${T3.skinWins(s.wins)} (${Math.min(me.wins || 0, s.wins)}/${s.wins})`;
+}
+
+// ---------- v17: Мастерская KAI — прокачка за ₿P и редкие токены, применяется в бою через opt createBattle ----------
+const pips = (n, of = 5) => `<s class="pips">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</s>`;   // v17: точки уровня/сложности
+const upCost = (lv) => ({ pts: UP.cost[lv], rare: UP.rareNeed[lv] });
+const canUp = (u) => { const lv = upLv(u.id); if (lv >= 5) return false; const c = upCost(lv); return me.pts >= c.pts && (me.rare[u.rare] || 0) >= c.rare; };
+const canUpgrade = () => !!UP && UP.list.some(canUp);
+const upVal = (u, v) => (u.opt === 'kaiMax' ? `${v} HP` : u.opt === 'shieldMax' ? `🛡 ${v}` : `×${String(v).replace('.', lang === 'ru' ? ',' : '.')}`);
+function openShop() {
+  if (!UP) return; inv(); sheet('shop'); $('shopH').textContent = T3.shopH; $('shopP').textContent = T3.shopP;
+  $('shopBody').innerHTML = UP.list.map((u) => {
+    const lv = upLv(u.id), max = lv >= 5, c = max ? null : upCost(lv), r = RARE.find((x) => x.id === u.rare);
+    const okP = c && me.pts >= c.pts, okR = c && (me.rare[u.rare] || 0) >= c.rare;
+    return `<div class="upg ${max ? 'max' : ''}"><div class="ui">${rareIcon(r, 40)}</div><div class="ut"><b>${L(u)}</b><span>${L(u.sub)}: <i>${upVal(u, u.v[lv])}</i>${max ? '' : ` → <i class="nx">${upVal(u, u.v[lv + 1])}</i>`}</span>`
+      + `<span class="lvl">${pips(lv)} ${T3.upLv(lv)}</span>`
+      + (max ? '' : `<span class="cost"><em class="${okP ? '' : 'no'}">₿P ${fmt(c.pts)}</em> <em class="${okR ? '' : 'no'}">${L(r)} ${Math.min(me.rare[u.rare] || 0, c.rare)}/${c.rare}</em></span>`)
+      + `</div><button class="btn mini ${max ? 'done' : okP && okR ? 'main' : 'alt'}" data-u="${u.id}" ${max || !(okP && okR) ? 'disabled' : ''}>${max ? T3.upMax : T3.upGo}</button></div>`;
+  }).join('') + `<p class="sub">${T3.shopFoot}</p>`;
+  $('shopBody').querySelectorAll('button[data-u]').forEach((b) => { b.onclick = () => {
+    const u = UP.list.find((x) => x.id === b.dataset.u); if (!u || !canUp(u)) return;
+    const c = upCost(upLv(u.id)); me.pts -= c.pts; me.rare[u.rare] -= c.rare; me.up[u.id] = upLv(u.id) + 1;   // трата ₿P: earned не трогаем
+    save(); renderPts(); sfx.go?.(); haptic('ok'); toastMsg(T3.upDone(L(u), upVal(u, u.v[me.up[u.id]])), true); openShop(); renderMenu();
+  }; });
+}
+
 function pickW(list) { const tot = list.reduce((a, c) => a + c.w, 0); let r = Math.random() * tot; for (const c of list) if ((r -= c.w) < 0) return c; return list[0]; }
 function giveRare(n) { const got = {}; for (let i = 0; i < n; i++) { const r = RARE[(Math.random() * RARE.length) | 0]; me.rare[r.id] = (me.rare[r.id] || 0) + 1; got[r.id] = (got[r.id] || 0) + 1; } return got; }
 const rareTxt = (got) => Object.entries(got).map(([id, n]) => `${L(RARE.find((r) => r.id === id))} ×${n}`).join(', ');
 function openChest() {
   inv(); if (me.chests <= 0) return; me.chests--;
   let c = pickW(BRAND.chest2), msg;
-  const lockedChestSkin = SKINS.find((s) => s.chest && !me.skins.includes(s.id));
+  const lockedChestSkin = SKINS.find((s) => (s.chest || s.how === 'chest') && !me.skins.includes(s.id));
   if (c.id === 'skin' && !lockedChestSkin) c = BRAND.chest2[0];
   if (c.id === 'pts') { const v = Math.round(c.v[0] + Math.random() * (c.v[1] - c.v[0])); award(v, 'chest'); msg = T3.chestOpen.pts(v); }
   else if (c.id === 'boost') { const k = Math.random(); let t; if (k < .4) { me.boost.sh = (me.boost.sh || 0) + 15; t = T3.boostNames.sh(15); } else if (k < .75) { me.boost.sup = Math.min(100, (me.boost.sup || 0) + 40); t = T3.boostNames.sup(40); } else { me.bombs += 1; t = T3.boostNames.bombs(1); } msg = T3.chestOpen.boost(t); }
   else if (c.id === 'rare') msg = T3.chestOpen.rare(rareTxt(giveRare(c.v)));
   else { me.skins.push(lockedChestSkin.id); msg = T3.chestOpen.skin(L(lockedChestSkin)); }
-  save(); sfx.coin?.(); haptic('ok'); toastMsg(msg, true); openRew(); renderMenu();
+  save(); sfx.chest?.(); haptic('ok'); toastMsg(msg, true); openRew(); renderMenu();
 }
-function unlockSkins() { inv(); const nb = beatN(), got = []; for (const s of SKINS) if (!s.chest && s.need && nb >= s.need && !me.skins.includes(s.id)) { me.skins.push(s.id); got.push(s); } return got; }
+// v17: скины по числу побед (wins) и особым условиям (how): brrr2 — BRRR на уровне 2, stars — сумма звёзд, day7 — награда 7-го дня,
+// rareSet — собрать вручную в «Наградах» (тратит по v каждого редкого), chest — из сундука
+const starSum = () => Object.values(me.stars || {}).reduce((a, x) => a + x, 0);
+const rareSetOk = (s) => RARE.every((r) => (me.rare[r.id] || 0) >= s.v);
+function skinReady(s) {
+  if (s.how === 'brrr2') return me.lvl?.brrr >= 2;
+  if (s.how === 'stars') return starSum() >= s.v;
+  if (s.how) return false;   // chest, day7, rareSet — выдаются отдельно
+  return s.wins != null && (me.wins || 0) >= s.wins;
+}
+function unlockSkins() { inv(); const got = []; for (const s of SKINS) if (!me.skins.includes(s.id) && skinReady(s)) { me.skins.push(s.id); got.push(s); } return got; }
+function giveSkin(id) { const s = SKINS.find((x) => x.id === id); if (!s || me.skins.includes(id)) return null; me.skins.push(id); return s; }
+// награда-объект (вход дня, звёзды, серия Босса дня): { pts, chests, rare, skin } → выдаём и возвращаем фишки для экрана
+function giveRew(r) {
+  const out = [];
+  if (r.pts) { award(r.pts, 'rew'); out.push(`+${r.pts} ₿P`); }
+  if (r.chests) { me.chests += r.chests; out.push(`📦×${r.chests}`); }
+  if (r.rare) { const g = giveRare(r.rare); out.push(rareTxt(g)); }
+  if (r.skin) { const sk = giveSkin(r.skin); if (sk) out.push(T3.skinGot(L(sk))); }
+  return out;
+}
+const rewTxt = (r) => [r.pts && `+${r.pts} ₿P`, r.chests && `📦${r.chests > 1 ? '×' + r.chests : ''}`, r.rare && T3.rareN(r.rare), r.skin && !me.skins?.includes(r.skin) && `👕 ${L(SKINS.find((x) => x.id === r.skin))}`].filter(Boolean).join(' · ');
+// Босс дня: первая победа дня — сундук, ★★★ этому боссу, серия дней подряд (награды на 3-й и 7-й день)
+function dayBossWin(boss) {
+  const D = BRAND.dailyBoss || {}, y = new Date(Date.now() - 864e5).toISOString().slice(0, 10), db = me.dayBoss;
+  if (db.last === today()) return null;
+  db.streak = db.last === y ? db.streak + 1 : 1; db.last = today();
+  if (D.stars) me.stars[boss] = Math.max(me.stars[boss] || 0, D.stars);
+  const chips = giveRew({ chests: D.chests || 0 });
+  const st = D.streakAt?.[db.streak]; if (st) chips.push(...giveRew(st));
+  return { streak: db.streak, chips };
+}
+// Мастерская: уровни прокачек → opt боя (kaiMax, healK, shieldMax, superK)
+const UP = BRAND.upgrades;
+function ticketsCap() { return BRAND.bonus?.ticketsMax || 0; }   // потолок билетов (v17)
+const upLv = (id) => Math.max(0, Math.min(5, me.up?.[id] || 0));
+const upOpt = () => (UP ? Object.fromEntries(UP.list.map((u) => [u.opt, u.v[upLv(u.id)]])) : {});
+const L2 = () => BRAND.bossStars?.lvl2 || { hp: 1.2, hit: 1.1, pts: 60, rare: 1 };
 // награды за бой: показываем «фишками» на экране итога
-function afterFight(win, first) {
+function afterFight(win, first, fx = {}) {
   inv(); const chips = [];
   if (win) {
-    const got = giveRare(1 + (first ? 1 : 0) + (Math.random() < .3 ? 1 : 0));
+    const got = giveRare(1 + (first ? 1 : 0) + (Math.random() < .3 ? 1 : 0) + (me.streak && me.streak % (BRAND.streak.rareAt || 99) === 0 ? 1 : 0));
     for (const [id, n] of Object.entries(got)) { const r = RARE.find((x) => x.id === id); chips.push(`<span>${rareIcon(r, 32)}+${n} ${L(r)}</span>`); }
-    if (first || Math.random() < .25) { me.chests++; chips.push(`<span class="hot">${T3.chestGot}</span>`); }
-    me.tickets++; chips.push(`<span>${T3.ticket}</span>`);
+    // v17: сундук — за первую победу; за повтор — BRAND.chestRepeat + 5% за ступень серии
+    const pCh = (BRAND.chestRepeat ?? .25) + (BRAND.streak.chest || 0) * Math.min(me.streak || 0, BRAND.streak.max);
+    if (first || Math.random() < pCh) { me.chests++; chips.push(`<span class="hot">${T3.chestGot}</span>`); }
+    if (fx.lvl2) { const l = L2(); award(l.pts, 'lvl2'); const g = giveRare(l.rare); chips.push(`<span class="hot">${T3.lv2} · +${l.pts} ₿P · ${rareTxt(g)}</span>`); }
+    if (fx.daily) { fx.daily.chips.forEach((c) => chips.push(`<span class="hot">${c}</span>`)); if (fx.daily.streak > 1) chips.push(`<span class="fire">${T3.dayStreak(fx.daily.streak)}</span>`); }
+    // v17: билет в забег — за первую победу над боссом и первую победу дня, больше ticketsMax не копится
+    const tMax = BRAND.bonus.ticketsMax ?? 99;
+    if ((first || me.firstWinDay !== today()) && me.tickets < tMax) { me.firstWinDay = today(); me.tickets = Math.min(tMax, me.tickets + 1); chips.push(`<span>${T3.ticket}</span>`); }
+    else if (first || me.firstWinDay !== today()) me.firstWinDay = today();
+    // звёзды боссов: награды за сумму (10 / 20 / 30)
+    const sum = starSum();
+    for (const g of BRAND.bossStars?.goals || []) if (sum >= g.n && !me.starGoals.includes(g.n)) { me.starGoals.push(g.n); chips.push(`<span class="hot">★${g.n}: ${giveRew(g).join(' · ')}</span>`); }
     for (const s of unlockSkins()) chips.push(`<span class="hot">${T3.skinGot(L(s))}</span>`);
   }
   $('boRew').innerHTML = chips.join(''); show('boRew', chips.length > 0);

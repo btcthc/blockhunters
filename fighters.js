@@ -85,7 +85,12 @@ export function createStage(canvas, opt) {
     g.globalAlpha = 1;
   }
   // ---- фон: ночь, город из блоков, неоновый пол — рисуется один раз ----
+  // v17 (производительность): фон сразу растянут на (W+12)×(H+8) — в кадре он копируется 1:1 по пикселям (без пересэмплирования полного экрана)
   function makeBg() {
+    const c0 = makeBg0(), c = document.createElement('canvas'); c.width = Math.round((W + 12) * dpr); c.height = Math.round((H + 8) * dpr);
+    const q = c.getContext('2d'); q.drawImage(c0, 0, 0, c.width, c.height); return c;
+  }
+  function makeBg0() {
     const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     const b = c.getContext('2d'); b.scale(dpr, dpr);
     if (VOX) { arena = buildArena(opt.boss, b, W, H, { ground: ground(), coin: coinSpr() }); return c; }   // v16: арена по боссу (arenas.js), рисуется один раз
@@ -155,12 +160,13 @@ export function createStage(canvas, opt) {
   // =====================================================================================
   const D = () => bossX() - heroX();
   const DK = () => D() * .5, DB = () => D() * .6;   // шаг KAI и босса: доли дистанции — чтобы кулак доставал до края соперника, а не входил в него
-  const actor = (dir) => ({ dir, x: 0, y: 0, rot: 0, sx: 1, sy: 1, a: 1, tn: 0, kx: 0, spr: 'idle', track: null, ti: 0, tt: 0, from: null, ev: null, queue: [], trail: [], lastX: 0, lastY: 0 });
+  const actor = (dir) => ({ dir, x: 0, y: 0, rot: 0, sx: 1, sy: 1, a: 1, tn: 0, kx: 0, tw: 0, spr: 'idle', track: null, ti: 0, tt: 0, from: null, ev: null, queue: [], trail: [], lastX: 0, lastY: 0 });
   const KAI = actor(1), BOSS = actor(-1);
   KAI.aura = 0; KAI.auraCol = '0,240,255'; BOSS.wob = 0; BOSS.flash = 0; BOSS.glow = 0; BOSS.glowCol = '255,40,80'; BOSS.dead = 0;
   const K = (d, o = {}) => ({ d, ...o });
-  const FIELDS = ['x', 'y', 'rot', 'sx', 'sy', 'a', 'tn', 'kx'];
-  const HOME = { x: 0, y: 0, rot: 0, sx: 1, sy: 1, a: 1, tn: 0, kx: 0 };
+  // v17: tw — наклон КОРПУСА босса отдельно от ног (спрайт режется по поясу в drawBossA); плюс — к KAI, минус — откинулся назад
+  const FIELDS = ['x', 'y', 'rot', 'sx', 'sy', 'a', 'tn', 'kx', 'tw'];
+  const HOME = { x: 0, y: 0, rot: 0, sx: 1, sy: 1, a: 1, tn: 0, kx: 0, tw: 0 };
   // v15: кукла KAI на шарнирах (kaiRig.js); ?kai=sprite — старые картинки поз
   const RIG = !SPRK ? createRig({ skin: opt.skin }) : null;
   KAI.pose = copyPose(POSES.idle); KAI.pFrom = null; KAI.pTo = null; KAI.sm = null; KAI.smT = 0;
@@ -190,7 +196,7 @@ export function createStage(canvas, opt) {
             K(220, { ...HOME, p: 'idle', ev: 'unzoom' })],
     super: [K(260, { x: -.05, p: 'chargeW', ev: 'charge' }), K(110, { x: .36, p: 'run', ev: 'zoom' }), K(55, { x: .34, p: 'jab', ev: 'hit', re: 'push', sm: 'aF' }), K(55, { p: 'cross', ev: 'hit', re: 'push', sm: 'aB' }),
             K(70, { x: .3, p: 'kick', ev: 'hit', re: 'body', sm: 'lF' }), K(90, { x: .3, tn: 3.14, p: 'spinM' }), K(80, { tn: 6.28, p: 'round', ev: 'hit', re: 'big', sm: 'lF' }), K(0, { tn: 0 }),
-            K(80, { x: .46, p: 'upW' }), K(100, { x: .5, y: .4, p: 'upper', ev: 'hit', re: 'launch', sm: 'aF' }), K(170, { x: .35, y: .15, p: 'charge', ev: 'blast' }), K(160, { y: 0 }),
+            K(80, { x: .46, p: 'upW' }), K(100, { x: .5, y: .28, p: 'upper', ev: 'hit', re: 'launch', sm: 'aF' }), K(170, { x: .35, y: .15, p: 'charge', ev: 'blast' }), K(160, { y: 0 }),
             K(240, { ...HOME, p: 'idle', ev: 'unzoom' })],
     hurt:  [K(70, { x: -.1, y: .03, p: 'hurt' }), K(200, { x: -.12 }), K(230, { ...HOME, p: 'idle' })],
     down:  [K(110, { x: -.05, y: .2, rot: -.4, p: 'hurt' }), K(150, { x: .05, y: 0, rot: 0, p: 'down' }), K(380, {}), K(160, { x: -.2, p: 'crouch' }), K(200, { ...HOME, p: 'idle' })],
@@ -199,7 +205,7 @@ export function createStage(canvas, opt) {
     ko:    [K(110, { x: -.05, y: .2, rot: -.4, p: 'hurt' }), K(240, { x: .08, y: 0, rot: 0, p: 'ko', ev: 'kod' })],
     win:   [K(160, { y: .25, p: 'win' }), K(160, { y: 0, p: 'crouch' }), K(140, { p: 'win' }), K(160, { y: .2 }), K(160, { y: 0 })],
     finish:[K(110, { x: .36, p: 'run', ev: 'zoom' }), K(55, { x: .34, p: 'jab', ev: 'hit', re: 'push', sm: 'aF' }), K(60, { x: .38, p: 'cross', ev: 'hit', re: 'push', sm: 'aB' }),
-            K(70, { x: .3, p: 'kick', ev: 'hit', re: 'body', sm: 'lF' }), K(80, { x: .46, p: 'upW' }), K(90, { x: .5, y: .4, p: 'upper', ev: 'hit', re: 'ko', sm: 'aF' }),
+            K(70, { x: .3, p: 'kick', ev: 'hit', re: 'body', sm: 'lF' }), K(80, { x: .46, p: 'upW' }), K(90, { x: .5, y: .26, p: 'upper', ev: 'hit', re: 'ko', sm: 'aF' }),
             K(260, { y: .1, p: 'charge' }), K(200, { x: .2, y: 0, p: 'win' })],
   };
   const MOVE_NAME = { ru: { jab: 'ДЖЕБ', cross: 'КРОСС', hook: 'ХУК', kick: 'УДАР НОГОЙ', knee: 'КОЛЕНО', low: 'ПОДСЕЧКА', spin: 'ВЕРТУШКА', upper: 'АППЕРКОТ', throw: 'БРОСОК', fly: 'УДАР В ПРЫЖКЕ', slam: 'УДАР С НЕБА', rush: 'ШКВАЛ KAI', charge: 'ЗАРЯД ORDINALS', block: 'БЛОК + КОНТРА', heal: 'ЛЕЧЕНИЕ TRAC' },
@@ -244,8 +250,29 @@ export function createStage(canvas, opt) {
     rocket: [K(200, { sy: .78, sx: 1.12, e: 'io' }), K(180, { y: 1.8, sx: .84, sy: 1.25 }), K(0, { x: .62 }), K(100, { y: 0, sy: .78, sx: 1.25, ev: 'stomp', e: 'in' })],
     chop:   [K(240, { rot: -.35, x: .2, sy: 1.08, e: 'io' }), K(240, { x: .6, rot: .4, ev: 'slash', e: 'in' }), K(120, { rot: .3 })],
   };
+  // v17: корпус отдельно от ног — на удар верх откидывается (хлыст), на удар в корпус складывается к KAI; в атаке — замах назад, удар вперёд
+  { const TW = { push: [-.22, -.12, .06, 0], hook: [-.3, -.16, .07, 0], body: [.24, .14, -.05, 0], big: [-.32, -.16, .08, 0] };
+    for (const [n, v] of Object.entries(TW)) RE[n].forEach((k, i) => { if (v[i] != null) k.tw = v[i]; });
+    for (const [n, keys] of Object.entries(BA)) { if (n !== 'tele' && n !== 'spin') keys[0].tw = -.16; for (const k of keys) if (['swipe', 'stomp', 'slash', 'proj', 'rug'].includes(k.ev)) k.tw = .2; keys[keys.length - 1].tw ??= .08; } }
+  // v17: «насмешка» босса после его удара по KAI — у каждого своя, только движением спрайта (без новых картинок)
+  const TAUNT = {
+    bear:   [K(110, { sy: 1.08, sx: .95, tw: -.14 }), K(90, { sy: .96, sx: 1.03, tw: .06, ev: 'tthump' }), K(110, { sy: 1.08, sx: .95, tw: -.14 }), K(90, { sy: .96, sx: 1.03, tw: .06, ev: 'tthump' }), K(160, { sy: 1, sx: 1, tw: 0 })],   // бьёт себя в грудь
+    whale:  [K(120, { y: .07, sx: 1.05, sy: .95, tw: -.08 }), K(120, { y: 0, sx: .97, sy: 1.03, tw: .04 }), K(120, { y: .07, sx: 1.05, sy: .95, tw: -.08 }), K(160, { y: 0, sx: 1, sy: 1, tw: 0 })],   // колышется от смеха
+    rug:    [K(80, { tw: .18, kx: .06 }), K(80, { tw: -.18, kx: -.06 }), K(80, { tw: .14, kx: .04 }), K(80, { tw: -.1, kx: -.03 }), K(140, { tw: 0, kx: 0 })],   // встряхивает ковёр
+    fud:    [K(220, { sy: 1.14, sx: .9, tw: .12, a: .75 }), K(260, {}), K(220, { sy: 1, sx: 1, tw: 0, a: 1 })],   // нависает и тает
+    gas:    [K(160, { sx: 1.12, sy: .92, tw: -.1 }), K(90, { sx: .96, sy: 1.05, tw: .1, ev: 'tpuff' }), K(200, { sx: 1, sy: 1, tw: 0 })],   // выдувает облако газа
+    paper:  [K(50, { kx: .06, sy: .95 }), K(50, { kx: -.06 }), K(50, { kx: .06 }), K(50, { kx: -.06 }), K(50, { kx: .04 }), K(50, { kx: -.03 }), K(120, { kx: 0, sy: 1 })],   // нервно дрожит
+    pump:   [K(120, { sy: .85, sx: 1.1 }), K(160, { y: .25, sy: 1.12, sx: .92, tw: -.1 }), K(140, { y: 0, sy: .88, sx: 1.1, tw: 0 }), K(120, { sy: 1, sx: 1 })],   // подпрыгивает «to the moon»
+    bridge: [K(40, { x: .05, a: .5, kx: .1 }), K(40, { x: -.04, a: 1, kx: 0 }), K(70, {}), K(40, { x: .03, a: .4, kx: -.1 }), K(40, { x: 0, a: 1, kx: 0 }), K(90, {})],   // глитч-рябь
+    liq:    [K(220, { tw: -.3, sy: 1.06 }), K(120, {}), K(90, { tw: .18, sy: .94, ev: 'tquake' }), K(200, { tw: 0, sy: 1 })],   // заносит и бьёт топором в пол
+    brrr:   [K(100, { sy: .9, sx: 1.06 }), K(100, { sy: 1.08, sx: .96, ev: 'tcoins' }), K(100, { sy: .9, sx: 1.06 }), K(100, { sy: 1.08, sx: .96, ev: 'tcoins' }), K(140, { sy: 1, sx: 1 })],   // печатает
+  }[opt.boss] || [K(120, { sy: 1.08, tw: -.12 }), K(120, { sy: .96, tw: .06 }), K(160, { sy: 1, tw: 0 })];
+  const DANCE = [K(160, { y: .2, sy: 1.08 }), K(160, { y: 0, sy: .92 }), K(140, { sy: 1 })];
+  // v17: победа KAI — после двух прыжков раз в ~1,2 с «качает кулаком»
+  const WINLOOP = [K(700, {}), K(140, { p: 'crouch', y: 0 }), K(180, { p: 'win', y: .12 }), K(160, { y: 0 })];
+
   const ZOOM = 1.2, RT = .14;   // v16: зум спецприёмов (было 1.32 — резал головы); кадр попадания: 40 мс белый силуэт, потом красный
-  let endT = 0, endFn = null, winN = 0, shakeDir = 1, waiters = [];
+  let endT = 0, endFn = null, winN = 0, loseN = 0, lowT = 0, dtF = 0, shakeDir = 1, waiters = [];
   let atkN = 0, zoomT = 0, cam = { z: 1, tz: 1 }, speedT = 0, projs = [], rugFx = null, grabbed = false;
 
   function setTrack(A, keys, ev = {}) { A.track = keys; A.ti = 0; A.tt = 0; A.ev = ev; A.from = null; A.hitDone = false; }
@@ -283,7 +310,7 @@ export function createStage(canvas, opt) {
       const k = key.d ? Math.min(1, A.tt / key.d) : 1;
       const e = key.e === 'in' || (A === KAI && key.ev === 'hit') ? easeIn(k) : key.e === 'io' ? easeIO(k) : ease(k);
       for (const f of FIELDS) if (key[f] !== undefined || (f === 'x' && A.xT != null)) A[f] = lerp(A.from[f], f === 'x' && A.xT != null ? A.xT : key[f], e);
-      if (A.pTo) lerpPose(A.pose, A.pFrom, A.pTo, e);
+      if (A.pTo) lerpPose(A.pose, A.pFrom, A.pTo, e, A.sm);   // v17: бьющая конечность впереди, голова и вторая рука догоняют
       if (k >= 1) { if (key.ev === 'hit') A.hitDone = true; if (key.ev) onEv(key.ev, key); if (!A.track) return; A.ti++; A.tt = 0; A.from = null; if (A.ti >= A.track.length) { const t = A.track; A.track = null; onDone?.(t); return; } }
     }
   }
@@ -318,6 +345,11 @@ export function createStage(canvas, opt) {
   function bossEv(kind) {
     const kx = heroX() + KAI.x * DK(), ky = ground() - F() * .55;
     if (kind === 'stomp') sfx.bossImpact?.('stomp'); else if (kind === 'swipe' || kind === 'slash' || kind === 'rug') sfx.bossImpact?.(BST.fx);   // v16: звук в момент касания KAI
+    const bfx = bossX() - BOSS.x * DB();
+    if (kind === 'tthump') { shake = Math.max(shake, 3); burst(bfx - F() * .05, ground() - F() * .7, `rgb(${BST.col})`, 3, -1); return; }   // насмешки (TAUNT)
+    if (kind === 'tpuff') { burst(bfx - F() * .25, ground() - F() * .75, 'rgb(160,255,90)', 8, -1); return; }
+    if (kind === 'tquake') { shake = Math.max(shake, 7); ring(bfx - F() * .2, ground() - 4, `rgb(${BST.col})`, 1.4); return; }
+    if (kind === 'tcoins') { VOX && coinRain(bfx, ground() - F() * .8, 3); return; }
     if (kind === 'quake') { shake = 16; burst(bossX() - BOSS.x * DB(), ground() - 4, '#FFFFFF', 10, -1); if (BOSS.dead) { ring(bossX() - BOSS.x * DB(), ground() - 4, '#FFD34D', 2.2); VOX && coinRain(bossX() - BOSS.x * DB(), ground() - F() * .3, 14); } }
     else if (kind === 'stomp') { shake = 15; ring(kx + F() * .2, ground() - 6, '#' + 'FFFFFF', 1.6); burst(kx + F() * .3, ground() - 6, `rgb(${BST.col})`, 12, -1); }
     else if (kind === 'swipe') { slashFx(kx + F() * .12, ky, BST.fx === 'claw' ? 3 : 1, `rgb(${BST.col})`); }
@@ -383,28 +415,45 @@ export function createStage(canvas, opt) {
   // v16: опора сжатия и наклона — у ног (ноги не отрываются от пола и не скользят); на кувырках (|rot| > 1) опора плавно уходит в центр.
   // Кадр попадания: 40 мс белый силуэт, затем красный, гаснет за 100 мс (вместо 170 мс «выбеливания» lighter). Дрожь — на реальных часах (идёт и во время хит-стопа).
   let bossFor = null;
+  // v17: спрайт режется по поясу (WAIST от верха): ноги стоят, корпус поворачивается вокруг пояса на tw — отдача «хлыстом»,
+  // замах атаки, дыхание. 2 drawImage вместо 1; на кувырках (|rot| > .8) и у призраков — целиком.
+  const WAIST = { whale: .52, fud: .5 }[opt.boss] || .58;
+  function blitB(img, top, s, tw, ov = .06) {   // ov — нахлёст корпуса на пояс (0 для полупрозрачных слоёв, иначе полоса двойной заливки)
+    if (Math.abs(tw) < .004) { g.drawImage(img, -s / 2, top, s, s); return; }
+    const S = img.width, yw = top + s * WAIST;
+    g.drawImage(img, 0, S * WAIST, S, S * (1 - WAIST), -s / 2, yw, s, s * (1 - WAIST));                       // ноги
+    g.save(); g.translate(0, yw); g.rotate(-tw);
+    g.drawImage(img, 0, 0, S, S * (WAIST + ov), -s / 2, -s * WAIST, s, s * (WAIST + ov)); g.restore();      // корпус с нахлёстом на пояс
+  }
   function drawBossA(ghost) {
     if (!bossSprite) bossSprite = makeBoss();
     if (bossSprite && bossFor !== bossSprite) { bossFor = bossSprite; bossW = silh(bossSprite, '#FFFFFF'); bossR = silh(bossSprite, '#FF2850'); }
     const A = ghost || BOSS, s = H * (BRAND.art?.cut ? .9 : 1.02), cx = bossX() - A.x * DB(), cy = ground() - s * .46 - A.y * F();
-    const idle = !A.track && !ghost && !BOSS.dead;
-    const br = idle ? Math.sin(clock * 3.2) * .022 : 0, sway = idle ? Math.sin(clock * 1.7) * .03 : 0, wob = ghost ? 0 : BOSS.wob * Math.sin(rclock * 90) * F() * .025;
+    const idle = !A.track && !ghost && !BOSS.dead, low = BOSS.low && !BOSS.dead;
+    // дыхание; при низком HP (v17) — чаще и глубже, раз в 2,4 с подкашивается (dip), корпус клонится
+    const bf = low ? 5.5 : 3.2, br = idle ? Math.sin(clock * bf) * (low ? .034 : .022) : 0, sway = idle ? Math.sin(clock * 1.7) * (low ? .05 : .03) : 0;
+    const ph = clock % 2.4, dip = idle && low && ph < .35 ? Math.sin(ph / .35 * PI) : 0;
+    const wob = ghost ? 0 : BOSS.wob * Math.sin(rclock * 90) * F() * .025;
     const pc = Math.min(1, Math.max(0, (Math.abs(A.rot) - .5) / .6)), pv = s * .5 * (1 - pc);   // pv: смещение опоры от центра к ногам
+    const tw = ghost || Math.abs(A.rot) > .8 ? 0 : (A.tw || 0) + (idle ? Math.sin(clock * bf - .6) * (low ? .05 : .025) + dip * .14 : 0);
     g.save(); g.globalAlpha = (ghost ? ghost.al : 1) * A.a;
-    if (!ghost) { g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(cx, ground() + 2, s * .28 / (1 + Math.max(0, A.y)), s * .05 / (1 + Math.max(0, A.y)), 0, 0, PI * 2); g.fill(); }
-    g.translate(cx + wob, cy + pv); g.rotate(-(A.rot + sway)); if (A.kx) g.transform(1, 0, -A.kx, 1, 0, 0); g.scale(A.sx * (1 - br * .5), A.sy * (1 + br));
-    if (!ghost && BOSS.glow > 0) { g.fillStyle = `rgba(${BOSS.glowCol},${BOSS.glow * .35})`; g.beginPath(); g.arc(0, -pv, s * .45, 0, PI * 2); g.fill(); }
+    if (!ghost) {
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(cx, ground() + 2, s * .28 / (1 + Math.max(0, A.y)), s * .05 / (1 + Math.max(0, A.y)), 0, 0, PI * 2); g.fill();
+      if (BOSS.glow > 0) { g.strokeStyle = `rgba(${BOSS.glowCol},${BOSS.glow * .9})`; g.lineWidth = 3; g.beginPath(); g.ellipse(cx, ground() + 2, s * (.3 + (1 - BOSS.glow) * .08), s * .06, 0, 0, PI * 2); g.stroke(); }   // v17: кольцо силы на полу вместо плоского диска за спиной
+    }
+    g.translate(cx + wob, cy + pv); g.rotate(-(A.rot + sway)); if (A.kx) g.transform(1, 0, -A.kx, 1, 0, 0); g.scale(A.sx * (1 - br * .5), A.sy * (1 + br) - dip * .06);
     if (bossSprite) {
-      g.drawImage(bossSprite, -s / 2, -s / 2 - pv, s, s);
+      blitB(bossSprite, -s / 2 - pv, s, tw, A.a < .99 ? 0 : .06);
       if (!ghost && BOSS.rt > 0) {
         const white = BOSS.rt > RT - .04;
-        g.globalAlpha = A.a * (white ? 1 : .45 * BOSS.rt / (RT - .04)); g.drawImage(white ? bossW : bossR, -s / 2, -s / 2 - pv, s, s);
+        g.globalAlpha = A.a * (white ? .85 : .45 * BOSS.rt / (RT - .04)); blitB(white ? bossW : bossR, -s / 2 - pv, s, tw, 0);
       }
     } else { g.fillStyle = '#3a1f6e'; g.beginPath(); g.arc(0, -pv, s * .3, 0, PI * 2); g.fill(); }
     g.restore(); g.globalAlpha = 1;
-    if (!ghost && BOSS.warn > 0) {   // «!» у морды босса — замах атаки (круглый значок цвета босса, выпрыгивает и пульсирует)
+    if (low && !ghost && (lowT -= dtF) <= 0) { lowT = .45; burst(cx - s * .12, cy - s * .1, `rgb(${BST.col})`, 2, -1); }   // искрит
+    if (!ghost && BOSS.warn > 0) {   // «!» у груди босса (ниже реплики-пузыря) — замах атаки
       const k = 1 - BOSS.warn / .5, r = Math.max(15, H * .085) * (k < .15 ? .5 + k / .15 * .65 : 1.1 + Math.sin(rclock * 30) * .06);
-      const x = cx - s * .3, y = Math.max(hudB + r + 4, cy - s * .22);
+      const x = cx - s * .34, y = Math.max(hudB + r + 4, cy - s * .04);
       g.globalAlpha = Math.min(1, BOSS.warn * 6); g.beginPath(); g.arc(x, y, r, 0, PI * 2); g.fillStyle = '#FF2850'; g.fill(); g.lineWidth = Math.max(3, r * .16); g.strokeStyle = '#0B0620'; g.stroke();
       g.font = `900 ${Math.round(r * 1.35)}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#FFFFFF'; g.fillText('!', x, y + r * .06); g.globalAlpha = 1;
     }
@@ -487,9 +536,11 @@ export function createStage(canvas, opt) {
   const banner = (txt, col, life = 1, s = 1, sub = '') => { say(txt, W / 2, H * LANE.mid, col, s * .85, life); if (sub) texts[texts.length - 1].sub = sub; comboT = 0; };
 
   // ---- кадр ----
-  let raf = 0, last = performance.now(), bossBackT = 0;
+  let raf = 0, last = performance.now(), bossBackT = 0, drawI = 0; const drawMs = new Float32Array(240);
   function frame(now) {
+    const t0 = performance.now();
     try { draw(now); } catch (e) { console.warn('stage', e); }   // сбой кадра не останавливает сцену
+    drawMs[drawI++ % 240] = performance.now() - t0;   // v17: время отрисовки сцены (debug.ms — среднее и p95 за 240 кадров)
     raf = requestAnimationFrame(frame);
   }
   let qgen = 0;
@@ -498,35 +549,36 @@ export function createStage(canvas, opt) {
     const real = Math.min(.05, (now - last) / 1000); last = now; let dt = real;
     if (freeze > 0) { freeze -= dt; dt = 0; }          // хит-стоп
     if (slowT > 0) { slowT -= real; dt *= slow; } else slow = 1;
-    clock += dt; rclock += real;
+    clock += dt; rclock += real; dtF = dt;
     if (endT > 0 && (endT -= real) <= 0) endFn?.();   // v16: «ПОБЕДА»/«ПОРАЖЕНИЕ» — по часам сцены после K.O., без setTimeout
     if (!W) resize();
     if (!W || !H) return;
     stepActor(KAI, dt, heroEv, (t, chained) => {
-      if (over === 'win') { if (winN++ < 2) setTrack(KAI, HM.win); return; }   // два прыжка радости, потом стоит в позе победы
+      if (over === 'win') { setTrack(KAI, winN++ < 2 ? HM.win : WINLOOP); return; }   // два прыжка радости, потом раз в ~1,2 с качает кулаком
       if (over) return;
       nextHero(chained);
     });
     if (waiters.length && stageIdle()) { const w = waiters; waiters = []; for (const f of w) f(); }
     stepActor(BOSS, dt, bossEv, (t) => {
       if (t === RE.thrown) grabbed = false;
-      if (over === 'lose') setTrack(BOSS, [K(160, { y: .2, sy: 1.08 }), K(160, { y: 0, sy: .92 }), K(140, { sy: 1 })]);   // победный пляс
+      if (over === 'lose') setTrack(BOSS, (loseN++ % 3 === 2) ? TAUNT : loseN % 3 ? DANCE : [K(500, {})]);   // v17: пляс, пляс, своя насмешка, пауза — по кругу
     });
-    if (bossBackT > 0 && (bossBackT -= dt) <= 0 && !BOSS.dead) { const r = BOSS.rot % 6.2832; setTrack(BOSS, [K(0, { rot: r }), K(300, { ...HOME, sy: 1 })]); }
+    if (bossBackT > 0 && (bossBackT -= dt) <= 0 && !BOSS.dead) { const r = BOSS.rot % 6.2832; setTrack(BOSS, [K(0, { rot: r }), K(300, { ...HOME, sy: 1 }), ...(BOSS.taunt && !over ? TAUNT : [])]); }   // v17: попал — насмешка
     trail(KAI, dt); trail(BOSS, dt);
     KAI.aura = Math.max(0, KAI.aura - dt * 1.4); BOSS.rt = Math.max(0, (BOSS.rt || 0) - real); BOSS.warn = Math.max(0, (BOSS.warn || 0) - real); BOSS.wob = Math.max(0, BOSS.wob - real * 4); BOSS.glow = Math.max(0, BOSS.glow - dt * 1.5);
     if (zoomT > 0 && (zoomT -= real) <= 0) { if (cam.tz !== 1) sfx.zoom?.(false); cam.tz = 1; }   // звук тоже выходит из замедления
-    cam.z = lerp(cam.z, cam.tz, Math.min(1, real * 7));
+    cam.z = lerp(cam.z, cam.tz, Math.min(1, real * 7)); if (Math.abs(cam.z - cam.tz) < .002) cam.z = cam.tz;   // v17: без «вечного» 1.0001 — фон рисуется 1:1
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!bg) bg = makeBg();
     shake *= Math.pow(.004, real);
-    const ox = Math.sin(rclock * 57) * shake * .5 * shakeDir, oy = Math.cos(rclock * 43) * shake * .22;   // v16: затухающие колебания, не случайный дребезг
+    const ox = Math.round(Math.sin(rclock * 57) * shake * .5 * shakeDir * dpr) / dpr, oy = Math.round(Math.cos(rclock * 43) * shake * .22 * dpr) / dpr;   // v16 колебания; v17 — по целым пикселям   // v16: затухающие колебания, не случайный дребезг
     // камера: приближение к середине между бойцами
     // v16: пол остаётся на месте (якорь — линия пола), камера поднимается за прыжком, край фона никогда не виден
     const mx = (heroX() + KAI.x * DK() + bossX() - BOSS.x * DB()) / 2, zk = Math.min(1, Math.max(0, (cam.z - 1) / (ZOOM - 1)));
     const hw = W / 2 / cam.z, hh = H / 2 / cam.z, lift = Math.max(0, Math.min(1, KAI.y), BOSS.dead ? 0 : Math.min(1, BOSS.y)) * F() * .8;
     const fxc = Math.max(hw - 4, Math.min(W + 4 - hw, lerp(W / 2, mx, zk))), fyc = Math.max(hh - 3, Math.min(H + 3 - hh, ground() - (ground() - H / 2) / cam.z - lift));
-    g.translate(W / 2 + ox, H / 2 + oy); g.scale(cam.z, cam.z); g.translate(-fxc, -fyc);
+    if (cam.z === 1) g.translate(Math.round((W / 2 + ox - fxc) * dpr) / dpr, Math.round((H / 2 + oy - fyc) * dpr) / dpr);
+    else { g.translate(W / 2 + ox, H / 2 + oy); g.scale(cam.z, cam.z); g.translate(-fxc, -fyc); }
     g.drawImage(bg, -6, -4, W + 12, H + 8);
     drawCoins(dt);
     arena?.anim(g, dt, clock);   // v16: живой слой арены (≤ 14 мелких фигур)
@@ -582,37 +634,65 @@ export function createStage(canvas, opt) {
       g.stroke(); g.globalAlpha = 1; }
     if (comboT > 0) comboT -= real;
     if (flash > .02) { g.fillStyle = `rgba(${flashCol},${flash * .45})`; g.fillRect(0, 0, W, H); flash *= Math.pow(.86, real * 60); }
+    // v17 (производительность): надписи — готовые картинки (textSpr/lblSpr), в кадре только drawImage; раньше — 3–4 strokeText/fillText
+    // жирным Unbounded и смена font на каждую надпись в каждом кадре
     texts = texts.filter((t) => (t.t += real) < t.life);
     for (const t of texts) {
       const k = t.t / t.life;
       const sc = t.small ? 1 : (k < .1 ? 1.25 - k / .1 * .25 : 1 + Math.sin(k * 20) * .02);
-      const size = (t.small ? Math.max(14, H * .085) : Math.max(22, H * .15)) * t.s * sc;
-      if (!t.small) { if (!hudB) measureHud(); t.y = Math.max(H * LANE.mid, hudB + 4 + Math.max(17, H * .115) * 1.35 + size * .62); }   // баннер всегда ниже плашки приёма
+      const size = (t.small ? Math.max(14, H * .085) : Math.max(22, H * .15)) * t.s;
+      if (!t.small) { if (!hudB) measureHud(); t.y = Math.max(H * LANE.mid, hudB + 4 + Math.max(17, H * .115) * 1.35 + size * sc * .62); }   // баннер всегда ниже плашки приёма
       g.globalAlpha = k > .75 ? (1 - k) / .25 : 1;
-      g.font = `900 ${Math.round(size)}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const y = t.small ? t.y - k * 14 : t.y;
-      g.lineWidth = Math.max(4, size * .16); g.strokeStyle = '#0B0620'; g.lineJoin = 'round'; g.strokeText(t.txt, t.x, y);
-      if (!t.small) { g.fillStyle = '#FF2BD6'; g.fillText(t.txt, t.x + size * .05, y + size * .05); }
-      g.fillStyle = t.col; g.fillText(t.txt, t.x, y);
-      if (t.sub) { const z = size * .5; g.font = `900 ${Math.round(z)}px Unbounded, system-ui`; g.lineWidth = Math.max(3, z * .2); g.strokeText(t.sub, t.x, y + size * .72); g.fillStyle = '#FFD34D'; g.fillText(t.sub, t.x, y + size * .72); }
+      const y = t.small ? t.y - k * 14 : t.y, sp = textSpr(t.txt, size, t.col, !t.small, t.sub);
+      g.drawImage(sp.c, t.x - sp.cx * sc, y - sp.cy * sc, sp.w * sc, sp.h * sc);
       g.globalAlpha = 1;
     }
     if (moveLbl && tauntEl?.classList.contains('on') && moveLbl.t > .05) moveLbl = null;   // босс заговорил — плашка уходит, не налезает на реплику
     if (moveLbl && (moveLbl.t += real) < moveLbl.life) {   // имя приёма: плашка под полосками здоровья
       if (!hudB) measureHud();
-      const k = moveLbl.t / moveLbl.life, pop = k < .12 ? 1.12 - k / .12 * .12 : 1;
-      let z = Math.max(17, H * .115); g.font = `900 ${Math.round(z)}px Unbounded, system-ui`;
-      const tw = g.measureText(moveLbl.txt).width; if (tw > W * .8) { z *= W * .8 / tw; g.font = `900 ${Math.round(z)}px Unbounded, system-ui`; }
-      const w = Math.min(W * .8, tw) + z * .9, h = z * 1.35, x = W / 2, y = hudB + 4 + h / 2;
+      const k = moveLbl.t / moveLbl.life, pop = k < .12 ? 1.12 - k / .12 * .12 : 1, sp = lblSpr(moveLbl);
       g.globalAlpha = k > .8 ? (1 - k) / .2 : 1;
-      g.save(); g.translate(x, y); g.scale(pop, pop); g.transform(1, 0, -.18, 1, 0, 0);
-      g.fillStyle = 'rgba(11,6,32,.82)'; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = moveLbl.col; g.fillRect(-w / 2, h / 2 - 3, w, 3); g.fillStyle = '#FF2BD6'; g.fillRect(-w / 2, -h / 2, 4, h);
-      g.restore();
-      g.save(); g.translate(x, y); g.scale(pop, pop); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.lineWidth = Math.max(3, z * .16); g.strokeStyle = '#0B0620'; g.strokeText(moveLbl.txt, 0, 1); g.fillStyle = '#FF2BD6'; g.fillText(moveLbl.txt, z * .05, 1 + z * .05); g.fillStyle = moveLbl.col; g.fillText(moveLbl.txt, 0, 1);
-      g.restore(); g.globalAlpha = 1;
+      const y = hudB + 4 + sp.h / 2;
+      g.drawImage(sp.c, W / 2 - sp.w / 2 * pop, y - sp.h / 2 * pop, sp.w * pop, sp.h * pop);
+      g.globalAlpha = 1;
     }
   }
+  const tcache = new Map();
+  const fontOk = () => { try { return !document.fonts || document.fonts.check('900 20px Unbounded'); } catch { return true; } };
+  function spCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr); const q = c.getContext('2d'); q.scale(dpr, dpr); return [c, q]; }
+  function textSpr(txt, size, col, big, sub) {
+    const z = Math.round(size), key = `${big ? 1 : 0}|${txt}|${col}|${z}|${sub || ''}|${dpr}`;
+    let r = tcache.get(key); if (r) return r;
+    const m = document.createElement('canvas').getContext('2d'); m.font = `900 ${z}px Unbounded, system-ui`;
+    const zs = z * .5, tw = m.measureText(txt).width; m.font = `900 ${Math.round(zs)}px Unbounded, system-ui`; const sw = sub ? m.measureText(sub).width : 0;
+    const pad = Math.max(4, z * .16) + z * .08, w = Math.max(tw, sw) + pad * 2, h = z * 1.3 + (sub ? z * .95 : 0), cx = w / 2, cy = z * .65;
+    const [c, q] = spCanvas(w, h);
+    q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round'; q.font = `900 ${z}px Unbounded, system-ui`;
+    q.lineWidth = Math.max(4, z * .16); q.strokeStyle = '#0B0620'; q.strokeText(txt, cx, cy);
+    if (big) { q.fillStyle = '#FF2BD6'; q.fillText(txt, cx + z * .05, cy + z * .05); }
+    q.fillStyle = col; q.fillText(txt, cx, cy);
+    if (sub) { q.font = `900 ${Math.round(zs)}px Unbounded, system-ui`; q.lineWidth = Math.max(3, zs * .2); q.strokeText(sub, cx, cy + z * .72); q.fillStyle = '#FFD34D'; q.fillText(sub, cx, cy + z * .72); }
+    r = { c, w, h, cx, cy };
+    if (fontOk()) { if (tcache.size > 48) tcache.clear(); tcache.set(key, r); }   // пока шрифт не загрузился — не кэшируем
+    return r;
+  }
+  function lblSpr(L) {
+    if (L.sp && L.sp.txt === L.txt && L.sp.dpr === dpr) return L.sp;
+    const m = document.createElement('canvas').getContext('2d');
+    let z = Math.max(17, H * .115); m.font = `900 ${Math.round(z)}px Unbounded, system-ui`;
+    const tw0 = m.measureText(L.txt).width; if (tw0 > W * .8) z *= W * .8 / tw0;
+    m.font = `900 ${Math.round(z)}px Unbounded, system-ui`; const tw = Math.min(W * .8, m.measureText(L.txt).width);
+    const w = tw + z * .9, h = z * 1.35, sk = h * .18, [c, q] = spCanvas(w + sk * 2 + 2, h + 2), x = (w + sk * 2 + 2) / 2, y = h / 2 + 1;
+    q.save(); q.translate(x, y); q.transform(1, 0, -.18, 1, 0, 0);
+    q.fillStyle = 'rgba(11,6,32,.82)'; q.fillRect(-w / 2, -h / 2, w, h); q.fillStyle = L.col; q.fillRect(-w / 2, h / 2 - 3, w, 3); q.fillStyle = '#FF2BD6'; q.fillRect(-w / 2, -h / 2, 4, h);
+    q.restore();
+    q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round'; q.font = `900 ${Math.round(z)}px Unbounded, system-ui`;
+    q.lineWidth = Math.max(3, z * .16); q.strokeStyle = '#0B0620'; q.strokeText(L.txt, x, y + 1); q.fillStyle = '#FF2BD6'; q.fillText(L.txt, x + z * .05, y + 1 + z * .05); q.fillStyle = L.col; q.fillText(L.txt, x, y + 1);
+    const sp = { c, w: w + sk * 2 + 2, h: h + 2, txt: L.txt, dpr };
+    if (fontOk()) L.sp = sp;
+    return sp;
+  }
+
 
   resize();
   addEventListener('resize', resize);
@@ -668,7 +748,7 @@ export function createStage(canvas, opt) {
     // удар босса долетел: hit — урон после щита, blocked — сколько снял щит
     bossHit(hit, blocked) {
       if (over) return;
-      KAI.queue.length = 0; bossBackT = .16;
+      KAI.queue.length = 0; bossBackT = .16; BOSS.taunt = hit > 0;
       if (hit > 0) {
         const name = BOSS.lastAtk === 'rug' ? 'flip' : hit >= 18 ? 'down' : 'hurt';
         setTrack(KAI, HM[name]); shake = 12; flash = .8; flashCol = '255,40,80'; freeze = .09;
@@ -685,7 +765,7 @@ export function createStage(canvas, opt) {
       if (kind === 'print') coinRain(bossX(), ground() - F() * .8, 10);
     },
     fee(n) { say(`⛽ -${n}`, W * .5, H * LANE.low, '#B8FF7A', .75, .7, true); },
-    lowHp() { if (finishSaid) return; finishSaid = true; banner(tx.finish, '#FF2850', 1.3, .9); },
+    lowHp() { BOSS.low = 1; if (finishSaid) return; finishSaid = true; banner(tx.finish, '#FF2850', 1.3, .9); },   // v17: босс «плывёт» — тяжёлое дыхание, подкашивается, искрит
     // конец боя: победа — добивание (рывок, апперкот, выстрел, босс улетает), K.O., поза победы; поражение — KAI падает, босс пляшет
     end(kind) {
       over = kind; KAI.queue.length = 0;
@@ -698,7 +778,8 @@ export function createStage(canvas, opt) {
       return new Promise((res) => { let done = false; const f = () => { if (!done) { done = true; res(); } }; waiters.push(f); setTimeout(f, capMs); });
     },
     stop() { if (cam.tz !== 1 || slowT > 0) sfx.zoom?.(false); cancelAnimationFrame(raf); removeEventListener('resize', resize); const w = waiters; waiters = []; for (const f of w) f(); },
-    get debug() { return { move: KAI.move, kai: { x: +KAI.x.toFixed(2), y: +KAI.y.toFixed(2), spr: KAI.spr }, boss: { x: +BOSS.x.toFixed(2), y: +BOSS.y.toFixed(2), rot: +BOSS.rot.toFixed(2) }, queue: KAI.queue.length, fx: fx.length, parts: parts.length, zoom: +cam.z.toFixed(2) }; },
+    get debug() { return { move: KAI.move, kai: { x: +KAI.x.toFixed(2), y: +KAI.y.toFixed(2), spr: KAI.spr }, boss: { x: +BOSS.x.toFixed(2), y: +BOSS.y.toFixed(2), rot: +BOSS.rot.toFixed(2) }, queue: KAI.queue.length, fx: fx.length, parts: parts.length, zoom: +cam.z.toFixed(2),
+      ms: (() => { const a = [...drawMs.slice(0, Math.min(drawI, 240))].sort((x, y) => x - y); return a.length ? { avg: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2), p95: +a[Math.floor(a.length * .95)].toFixed(2) } : null; })() }; },
     play: (name) => play(name, { dmg: 10, parts: split(10, hitsOf(name)) }),   // для видео и проверок
   };
 }

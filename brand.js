@@ -8,7 +8,7 @@ export const BRAND = {
   hero: { id: 'kai', name: 'KAI', colors: ['#00F0FF', '#FF9A1F'],
           sprites: { base: 'media/toon/kai-', list: ['idle', 'run', 'punch', 'kick', 'guard', 'hit', 'win', 'upper', 'sweep', 'special', 'ko'] } },
   // рисованный стиль (03.12): ринг боя, меню; боссы и карта — media/art/ (вырезаны, прозрачный фон → cut)
-  art: { arena: 'vox', ring: 'media/toon/ring.webp', ringFloor: .78, menu: 'media/art/map-ch1.webp', cut: true,
+  art: { arena: 'vox', ring: 'media/toon/ring.webp', ringFloor: .78, menu: 'media/art/menu-bg-v2.webp', cut: true,
          // карта-город (media/art/map-ch1.webp, 768×1344): ринги 1–7 по дороге и башня босса — в долях картинки
          mapSize: [768, 1344], mapNodes: [[.35, .856], [.47, .74], [.31, .66], [.19, .628], [.21, .545], [.62, .55], [.73, .36], [.5, .17]],
          mapNodesCh: { 2: [[.2, .8], [.32, .71], [.47, .63], [.47, .55], [.38, .48], [.3, .41], [.45, .35], [.61, .24]],   // гавань Кита
@@ -78,6 +78,7 @@ export const BRAND = {
               say: { ru: ['Плечо x100? Обожаю.', 'Маржин-колл, дружок.'], en: ['x100 leverage? I love it.', 'Margin call, buddy.'] },
               tip: { ru: 'Бьёт редко, но когда у KAI меньше 40% HP — удар ×2 (маржин-колл). Держи HP высоким.', en: 'Hits rarely, but when KAI is below 40% HP, his hit doubles (margin call). Keep HP high.' } },
     brrr:   { ru: 'Печатный Станок BRRR', en: 'Money Printer BRRR', short: { ru: 'BRRR', en: 'BRRR' }, hp: 620, every: 3, hit: 20, trick: 'print', heal: 12,
+              art: 'boss-brrr-v2',   // v17: долларовый «станок фиата» — включить, когда появится media/art/boss-brrr-v2.webp (kai_art → kai_cut)
               say: { ru: ['BRRRRRRR!', 'Напечатаю ещё. И ещё.'], en: ['BRRRRRRR!', 'I’ll print more. And more.'] },
               tip: { ru: 'Финальный босс: печатает купюры (3 шарика в бумаге) и лечится. Лопай рядом.', en: 'Final boss: prints cash over 3 tokens and heals. Pop next to them.' } },
   },
@@ -218,4 +219,6 @@ export const BRAND = {
     ],
   },
 };
+// v17 (отдел арта): путь к картинке босса — одно место для игры и эфира. Поле art у босса (имя файла без .webp) переопределяет boss-<id>.
+export const bossArt = (id) => `media/art/${BRAND.bosses[id]?.art || 'boss-' + id}.webp`;
 export default BRAND;

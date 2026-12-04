@@ -10,7 +10,7 @@
 // Параметры: ?twitch= · ?kickroom= · ?bridge= · ?chat=0 · ?vote=8 (с на ход) · ?steer=30 (окно руля) · ?pre=12 (прогноз перед боем)
 //            ?btcthr=0.5 (% за 5 мин) · ?danger=0|1 · ?sfight=1. Проверки: window.__streamChat(platform, user, text), window.__btcTest(pct)
 import { connectTwitch, connectKick } from './chat.js';
-import { BRAND } from './brand.js';
+import { BRAND, bossArt } from './brand.js';
 
 const Q = new URLSearchParams(location.search);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -204,7 +204,7 @@ export function startStream(app, game) {
     if (bossB) {
       const cnt = [0, 0, 0]; for (const i of bossB.votes.values()) cnt[i]++;
       const total = bossB.votes.size || 1;
-      box.innerHTML = `<p class="dim">${TX.bossV}${leftS != null ? ' · ' + leftS + ' ' + TX.left : ''}</p>` + bossB.opts.map((b, i) => `<div class="vrow boss"><i style="background-image:url(media/art/boss-${b}.webp)"></i><span style="width:${(100 * cnt[i] / total) | 0}%"></span><strong>${i + 1}. ${esc(BN(b))}</strong><b>${cnt[i]}</b></div>`).join('');
+      box.innerHTML = `<p class="dim">${TX.bossV}${leftS != null ? ' · ' + leftS + ' ' + TX.left : ''}</p>` + bossB.opts.map((b, i) => `<div class="vrow boss"><i style="background-image:url(${bossArt(b)})"></i><span style="width:${(100 * cnt[i] / total) | 0}%"></span><strong>${i + 1}. ${esc(BN(b))}</strong><b>${cnt[i]}</b></div>`).join('');
       return;
     }
     box.innerHTML = `<p class="dim">${TX.idle}</p>`;
@@ -244,7 +244,7 @@ export function startStream(app, game) {
     mktAt = Date.now(); const up = pct > 0; marketBoss = up ? 'pump' : 'bear';
     const ps = `${up ? '+' : ''}${pct.toFixed(2)}%`;
     mkt.className = 'smarket ' + (up ? 'up' : 'down');
-    mkt.innerHTML = `<img src="media/art/boss-${marketBoss}.webp" alt=""><div><b>${up ? '📈' : '📉'} BTC ${ps} · 5 min</b><strong>${fmt$(p)}</strong>`
+    mkt.innerHTML = `<img src="${bossArt(marketBoss)}" alt=""><div><b>${up ? '📈' : '📉'} BTC ${ps} · 5 min</b><strong>${fmt$(p)}</strong>`
       + `<span>${up ? (ru ? 'БЫК ВРЫВАЕТСЯ В БОЙ — бонус-бой!' : 'A BULL STORMS IN — bonus fight!') : (ru ? 'МЕДВЕДЬ ВЫХОДИТ НА РИНГ — бонус-бой!' : 'THE BEAR ENTERS THE RING — bonus fight!')}</span></div>`;
     mkt.classList.add('on'); setTimeout(() => mkt.classList.remove('on'), 14000);
     say(SAY.market(up, ps), true);
@@ -304,7 +304,7 @@ export function startStream(app, game) {
     }
     openPredict();
     for (let s = bonus ? PRE_S + 8 : PRE_S; s > 0; s--) {   // бонус-бой рынка внезапный — прогнозу дольше
-      pre.innerHTML = `<div class="sticker">${bonus ? TX.bonus : TX.next}</div><img src="media/art/boss-${boss}.webp" alt=""><b>KAI vs ${esc(BN(boss).toUpperCase())}</b>`
+      pre.innerHTML = `<div class="sticker">${bonus ? TX.bonus : TX.next}</div><img src="${bossArt(boss)}" alt=""><b>KAI vs ${esc(BN(boss).toUpperCase())}</b>`
         + (danger ? `<p class="warn">${TX.danger}</p>` : '') + `<p>${TX.predictNow}</p><p class="big">${s}</p>`;
       pre.classList.add('on'); renderPred(s); await sleep(1000);
     }

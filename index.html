@@ -9,9 +9,9 @@
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <link rel="preload" href="fonts/unbounded-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=16.1">
+<link rel="stylesheet" href="app.css?v=17">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=16","./brand.js":"./brand.js?v=16","./tokens.js":"./tokens.js?v=16","./fighters.js":"./fighters.js?v=16","./kaiRig.js":"./kaiRig.js?v=16","./sfx.js":"./sfx.js?v=16","./music.js":"./music.js?v=16","./arenas.js":"./arenas.js?v=16","./stream.js":"./stream.js?v=16","./world.js":"./world.js?v=16","./city.js":"./city.js?v=16","./vault.js":"./vault.js?v=16"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=17","./brand.js":"./brand.js?v=17","./tokens.js":"./tokens.js?v=17","./fighters.js":"./fighters.js?v=17","./kaiRig.js":"./kaiRig.js?v=17","./sfx.js":"./sfx.js?v=17","./music.js":"./music.js?v=17","./arenas.js":"./arenas.js?v=17","./kaiPortrait.js":"./kaiPortrait.js?v=17","./stream.js":"./stream.js?v=17","./world.js":"./world.js?v=17","./city.js":"./city.js?v=17","./vault.js":"./vault.js?v=17"}}</script>
 </head>
 <body>
 <div id="world"></div>
@@ -32,7 +32,8 @@
     <div class="sticker" data-t="sticker">// LEGENDARY BITCOIN HUNTER</div>
     <h1 class="logo"><i class="cube"></i><span>BITCOIN<br>HUNTERS</span></h1>
     <div class="sndbar"><button class="sndb" id="mSnd" aria-label="sound">🔊</button><button class="sndb" id="mMus" aria-label="music">🎵</button></div>
-    <p class="tag" data-t="tag"></p>
+    <p class="tag" data-t="tag" id="mTag"></p>
+    <button class="daystrip hidden" id="bDayS"></button>
   </div>
   <img class="menuHero" src="media/toon/kai-idle.webp" alt="KAI">
   <div class="bottom">
@@ -45,7 +46,7 @@
     <div class="grid2">
       <button class="btn alt" id="bQuests"><span data-t="quests"></span><i class="dot hidden" id="qDot"></i></button>
       <button class="btn alt" id="bColl"><span id="rewT"></span><i class="dot hidden" id="rewDot"></i></button>
-      <button class="btn alt" id="bTop" data-t="top"></button>
+      <button class="btn alt" id="bShop"><span id="shopT"></span><i class="dot hidden" id="shopDot"></i></button>
       <button class="btn alt" id="bInvite" data-t="invite"></button>
     </div>
   </div>
@@ -189,7 +190,16 @@
   </div>
 </section>
 
-<!-- коллекция значков -->
+<!-- v17: Мастерская KAI — прокачка за ₿P и редкие токены -->
+<section id="shop" class="sheet hidden">
+  <div class="card">
+    <div class="sheethead"><h2 id="shopH"></h2><button class="x" data-close>✕</button></div>
+    <p class="sub" id="shopP"></p>
+    <div id="shopBody"></div>
+  </div>
+</section>
+
+<!-- коллекция шариков -->
 <section id="coll" class="sheet hidden">
   <div class="card">
     <div class="sheethead"><h2 data-t="collTitle"></h2><button class="x" data-close>✕</button></div>
@@ -219,6 +229,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=16.2"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>

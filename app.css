@@ -85,7 +85,7 @@ button{font:inherit;color:inherit}
 
 /* ---- карта ---- */
 #map{background:var(--night);padding-bottom:calc(12px + var(--safe-b))}
-#menuBg{position:absolute;inset:0;background:var(--night) url(media/art/map-ch1.webp) center 35%/cover no-repeat;pointer-events:none;z-index:-1;filter:saturate(.9) brightness(.8)}
+#menuBg{position:absolute;inset:0;background:var(--night) url(media/art/menu-bg-v2.webp) center 55%/cover no-repeat;pointer-events:none;z-index:-1;filter:saturate(.9) brightness(.8)}
 #menuBg::after{content:"";position:absolute;inset:0;background:linear-gradient(#07090De0,#07090D66 30%,#07090D22 45%,#07090Daa 62%,#07090Df2)}
 .menuHero{display:none;align-self:center;height:clamp(120px,24vh,230px);width:auto;margin:-6px 0 -10px;filter:drop-shadow(0 6px 0 #0b0620) drop-shadow(0 0 18px #00f0ff55);animation:hfloat 2.4s ease-in-out infinite;pointer-events:none}
 body.toon .menuHero{display:block}
@@ -489,3 +489,33 @@ body.sheeton #toast{top:auto;bottom:calc(24px + var(--safe-b, 0px))}
 .sndbar{position:absolute;right:14px;top:calc(114px + var(--safe-t));display:flex;flex-direction:column;gap:8px;z-index:3}
 .sndb{width:44px;height:44px;border-radius:50%;border:2px solid var(--cy);background:var(--deep);color:#fff;font:18px system-ui;box-shadow:2px 2px 0 var(--mg)}
 .sndb.off{opacity:.45;filter:grayscale(1)}
+
+/* v17: полоска «День N из 7» в меню (вместо строки-описания, когда игрок уже играл) */
+.daystrip{margin:10px 0 0;max-width:300px;align-self:flex-start;padding:8px 12px;border-radius:12px;border:2px solid var(--cy);background:#0b0620e6;color:#E4DBFF;font:700 12px/1.3 system-ui,sans-serif;text-align:left;box-shadow:2px 2px 0 var(--mg);cursor:pointer}
+.daystrip b{font:900 12px Unbounded,system-ui;color:var(--cy)}
+.daystrip.ready{border-color:var(--sun);box-shadow:2px 2px 0 var(--mg),0 0 16px #ff9a1f66;animation:pop .5s}.daystrip.ready b{color:var(--sun)}
+/* v17: карточка босса — сложность, звёзды, уровень 2 */
+.bcard2 u{position:absolute;top:6px;text-decoration:none;font:900 11px/1 system-ui;letter-spacing:-1px;padding:4px 6px;border-radius:8px;background:#0b0620d9}
+.bcard2 u.tier{left:6px;color:#ff6b8a}.bcard2 u.bst{right:6px;color:var(--sun)}
+.bcard2 em.lv2{margin-top:6px;background:var(--mg);color:#fff;min-height:28px;display:flex;align-items:center}.bcard2 em.lv2.done{background:#1a3b2a;color:var(--green)}
+/* v17: звёзды боя на экране итога */
+.lootbox .bstars{display:flex;flex-direction:column;align-items:center;font:900 24px/1 Unbounded,system-ui;color:var(--sun);letter-spacing:2px;text-shadow:2px 2px 0 var(--deep)}
+.lootbox .bstars small{font:700 11px/1.3 system-ui,sans-serif;letter-spacing:0;color:#cfd3e6;margin-top:4px;text-shadow:none}
+/* v17: Мастерская */
+.upg{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:10px;margin:8px 0;border-radius:14px;background:#140a2e;border:2px solid #3a2f5a}
+.upg.max{border-color:var(--green)}
+.upg .ui img{width:40px;height:40px}.upg .ui .rsign{font-size:32px;font-style:normal;line-height:40px}
+.upg .ut{display:flex;flex-direction:column;gap:2px;min-width:0}.upg .ut b{font:900 13px Unbounded,system-ui;color:#fff}
+.upg .ut span{font:600 12px/1.3 system-ui,sans-serif;color:#cfd3e6}.upg .ut i{font-style:normal;font-weight:800;color:#fff}.upg .ut i.nx{color:var(--green)}
+.upg .lvl{color:var(--cy)!important;letter-spacing:1px}
+.upg .cost em{font-style:normal;font-weight:800;color:var(--sun);margin-right:6px}.upg .cost em.no{color:#ff6b8a}
+.upg .btn.mini{min-width:92px;min-height:44px}
+.skin.craft{border-color:var(--sun);box-shadow:0 0 14px #ff9a1f55}.skin.craft em{color:var(--sun)}.skin.craft img{filter:none!important}
+.pips{display:inline-flex;gap:3px;text-decoration:none;vertical-align:middle}.pips i{width:7px;height:7px;border-radius:50%;background:#3a2f5a;display:block}.pips i.on{background:var(--cy)}
+.bcard2 u.tier .pips i.on{background:#ff4f7a}.bcard2 u.tier{padding:6px 7px}
+
+/* v17: анимации в бою — только transform/opacity (тень и фон каждый кадр перерисовывали страницу; p95 кадра) */
+@keyframes beatT{50%{transform:scale(1.06)}}@keyframes pulseO{to{opacity:.6}}
+.superb.ready,.superb.friend{animation:beatT .8s infinite}
+.turn.warn{animation:pulseO .4s infinite alternate}
+#battle{will-change:transform}

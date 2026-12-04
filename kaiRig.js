@@ -50,9 +50,16 @@ export const POSE_SPR = { idle: 'idle', jabW: 'guard', jab: 'punch', crossW: 'gu
   tuck: 'guard', flyK: 'kick', slamUp: 'upper', slam: 'punch', block: 'guard', heal: 'win', chargeW: 'special', charge: 'special', hurt: 'hit', down: 'hit', ko: 'ko', win: 'win' };
 
 export const copyPose = (p) => ({ lean: p.lean, head: p.head, rot: p.rot || 0, aF: [p.aF[0], p.aF[1]], aB: [p.aB[0], p.aB[1]], lF: [p.lF[0], p.lF[1]], lB: [p.lB[0], p.lB[1]] });
-export function lerpPose(o, a, b, k) {
-  o.lean = a.lean + (b.lean - a.lean) * k; o.head = a.head + (b.head - a.head) * k; o.rot = (a.rot || 0) + ((b.rot || 0) - (a.rot || 0)) * k;
-  for (const j of ['aF', 'aB', 'lF', 'lB']) { o[j][0] = a[j][0] + (b[j][0] - a[j][0]) * k; o[j][1] = a[j][1] + (b[j][1] - a[j][1]) * k; }
+// v17: наложение движения — lead (бьющая конечность: aF/aB/lF/lB) приходит в позу раньше (к 80 % ключа) и держит её,
+// голова и вторая рука догоняют с запаздыванием 15 %, корпус — по общему k. В конце ключа (k=1) всё совпадает с позой.
+const JOINTS = ['aF', 'aB', 'lF', 'lB'];
+export function lerpPose(o, a, b, k, lead) {
+  const kl = Math.min(1, k * 1.25), kd = lead ? Math.max(0, (k - .15) / .85) : k;
+  o.lean = a.lean + (b.lean - a.lean) * k; o.head = a.head + (b.head - a.head) * kd; o.rot = (a.rot || 0) + ((b.rot || 0) - (a.rot || 0)) * k;
+  for (const j of JOINTS) {
+    const q = !lead ? k : j === lead ? kl : (j[0] === 'a' ? kd : k);
+    o[j][0] = a[j][0] + (b[j][0] - a[j][0]) * q; o[j][1] = a[j][1] + (b[j][1] - a[j][1]) * q;
+  }
   return o;
 }
 
