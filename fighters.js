@@ -444,12 +444,12 @@ export function createStage(canvas, opt) {
   }
   // v15: подписи по дорожкам, чтобы не налезали: ВЕРХ — имя приёма (крупно, сразу под полосками здоровья), СЕРЕДИНА — один баннер
   // (КОМБО ×N + слово, K.O., ПОБЕДА…), НИЗ-СЛЕВА/СПРАВА — цифры у KAI и у босса (H*.79), НИЗ-ЦЕНТР — сокровище (H*.92).
-  let moveLbl = null, hudB = 0;
+  let moveLbl = null, hudB = 0; const tauntEl = canvas.parentElement?.querySelector('.taunt');
   const LANE = { dmg: .79, low: .92, mid: .5 };
   function measureHud() { const hud = canvas.parentElement?.querySelector('.fhud'); const r = hud?.getBoundingClientRect(), c = canvas.getBoundingClientRect(); hudB = r && r.height ? r.bottom - c.top : 44; }
   function showMove(txt, col) {
     moveLbl = { txt, col, t: 0, life: 1.05 };
-    canvas.parentElement?.querySelector('.taunt.on')?.classList.remove('on');   // реплика босса не закрывает имя приёма
+    tauntEl?.classList.remove('on');   // реплика босса не закрывает имя приёма
   }
   function say(txt, x, y, col, s = 1, life = .9, small = false) { if (!small) texts = texts.filter((t) => t.small); texts.push({ txt, x, y, col, s, t: 0, life, small }); }   // крупная надпись — одна за раз
   const banner = (txt, col, life = 1, s = 1, sub = '') => { say(txt, W / 2, H * LANE.mid, col, s * .85, life); if (sub) texts[texts.length - 1].sub = sub; comboT = 0; };
@@ -560,12 +560,13 @@ export function createStage(canvas, opt) {
       if (t.sub) { const z = size * .5; g.font = `900 ${Math.round(z)}px Unbounded, system-ui`; g.lineWidth = Math.max(3, z * .2); g.strokeText(t.sub, t.x, y + size * .72); g.fillStyle = '#FFD34D'; g.fillText(t.sub, t.x, y + size * .72); }
       g.globalAlpha = 1;
     }
+    if (moveLbl && tauntEl?.classList.contains('on') && moveLbl.t > .05) moveLbl = null;   // босс заговорил — плашка уходит, не налезает на реплику
     if (moveLbl && (moveLbl.t += real) < moveLbl.life) {   // имя приёма: плашка под полосками здоровья
       if (!hudB) measureHud();
-      const k = moveLbl.t / moveLbl.life, pop = k < .12 ? 1.35 - k / .12 * .35 : 1;
+      const k = moveLbl.t / moveLbl.life, pop = k < .12 ? 1.12 - k / .12 * .12 : 1;
       let z = Math.max(17, H * .115); g.font = `900 ${Math.round(z)}px Unbounded, system-ui`;
-      const tw = g.measureText(moveLbl.txt).width; if (tw > W * .86) { z *= W * .86 / tw; g.font = `900 ${Math.round(z)}px Unbounded, system-ui`; }
-      const w = Math.min(W * .86, tw) + z * .9, h = z * 1.35, x = W / 2, y = hudB + 4 + h / 2;
+      const tw = g.measureText(moveLbl.txt).width; if (tw > W * .8) { z *= W * .8 / tw; g.font = `900 ${Math.round(z)}px Unbounded, system-ui`; }
+      const w = Math.min(W * .8, tw) + z * .9, h = z * 1.35, x = W / 2, y = hudB + 4 + h / 2;
       g.globalAlpha = k > .8 ? (1 - k) / .2 : 1;
       g.save(); g.translate(x, y); g.scale(pop, pop); g.transform(1, 0, -.18, 1, 0, 0);
       g.fillStyle = 'rgba(11,6,32,.82)'; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = moveLbl.col; g.fillRect(-w / 2, h / 2 - 3, w, 3); g.fillStyle = '#FF2BD6'; g.fillRect(-w / 2, -h / 2, 4, h);
