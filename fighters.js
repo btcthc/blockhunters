@@ -443,9 +443,9 @@ export function createStage(canvas, opt) {
     }
   }
   // v15: подписи по дорожкам, чтобы не налезали: ВЕРХ — имя приёма (крупно, сразу под полосками здоровья), СЕРЕДИНА — один баннер
-  // (КОМБО ×N + слово, K.O., ПОБЕДА…), НИЗ-СЛЕВА/СПРАВА — цифры у KAI и у босса (H*.74), НИЗ-ЦЕНТР — сокровище (H*.9).
+  // (КОМБО ×N + слово, K.O., ПОБЕДА…), НИЗ-СЛЕВА/СПРАВА — цифры у KAI и у босса (H*.79), НИЗ-ЦЕНТР — сокровище (H*.92).
   let moveLbl = null, hudB = 0;
-  const LANE = { dmg: .74, low: .9, mid: .46 };
+  const LANE = { dmg: .79, low: .92, mid: .5 };
   function measureHud() { const hud = canvas.parentElement?.querySelector('.fhud'); const r = hud?.getBoundingClientRect(), c = canvas.getBoundingClientRect(); hudB = r && r.height ? r.bottom - c.top : 44; }
   function showMove(txt, col) {
     moveLbl = { txt, col, t: 0, life: 1.05 };
@@ -548,8 +548,9 @@ export function createStage(canvas, opt) {
     texts = texts.filter((t) => (t.t += real) < t.life);
     for (const t of texts) {
       const k = t.t / t.life;
-      const sc = t.small ? 1 : (k < .1 ? 1.7 - k / .1 * .7 : 1 + Math.sin(k * 20) * .02);
+      const sc = t.small ? 1 : (k < .1 ? 1.25 - k / .1 * .25 : 1 + Math.sin(k * 20) * .02);
       const size = (t.small ? Math.max(14, H * .085) : Math.max(22, H * .15)) * t.s * sc;
+      if (!t.small) { if (!hudB) measureHud(); t.y = Math.max(H * LANE.mid, hudB + 4 + Math.max(17, H * .115) * 1.35 + size * .62); }   // баннер всегда ниже плашки приёма
       g.globalAlpha = k > .75 ? (1 - k) / .25 : 1;
       g.font = `900 ${Math.round(size)}px Unbounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
       const y = t.small ? t.y - k * 14 : t.y;
