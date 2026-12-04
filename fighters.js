@@ -17,7 +17,7 @@ const ease = (x) => 1 - (1 - x) * (1 - x);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 const TX = {
-  ru: { combo: 'КОМБО', words: ['', '', 'КОМБО', 'ЖЁСТКО!', 'БРУТАЛЬНО!', 'НЕВЕРОЯТНО!'], sp: { ape: 'АПЕРКОТ РЯДА', cat: 'ЦВЕТНОЙ ШТОРМ', puppet: 'УДАР О ЗЕМЛЮ', bomb: '₿-БОМБА' },
+  ru: { combo: 'КОМБО', words: ['', '', 'КОМБО', 'ЖЁСТКО!', 'БРУТАЛЬНО!', 'НЕВЕРОЯТНО!'], sp: { ape: 'АППЕРКОТ РЯДА', cat: 'ЦВЕТНОЙ ШТОРМ', puppet: 'УДАР О ЗЕМЛЮ', bomb: '₿-БОМБА' },
     crit: 'КРИТ!', gold: 'СОКРОВИЩЕ', super: 'СУПЕРУДАР!', finish: 'ДОБИВАЙ!', ko: 'K.O.', win: 'ПОБЕДА', lose: 'ПОРАЖЕНИЕ', fight: 'БОЙ!', block: 'БЛОК', friend: 'ДРУГ В ДЕЛЕ!' },
   en: { combo: 'COMBO', words: ['', '', 'COMBO', 'BRUTAL!', 'SAVAGE!', 'UNSTOPPABLE!'], sp: { ape: 'ROW UPPERCUT', cat: 'COLOR STORM', puppet: 'GROUND SLAM', bomb: '₿-BOMB' },
     crit: 'CRIT!', gold: 'TREASURE', super: 'SUPER MOVE!', finish: 'FINISH IT!', ko: 'K.O.', win: 'YOU WIN', lose: 'YOU LOSE', fight: 'FIGHT!', block: 'BLOCK', friend: 'FRIEND JOINS!' },
@@ -217,7 +217,7 @@ export function createStage(canvas, opt) {
             K(70, { x: .3, p: 'kick', ev: 'hit', re: 'body', sm: 'lF' }), K(80, { x: .46, p: 'upW' }), K(90, { x: .5, y: .4, p: 'upper', ev: 'hit', re: 'ko', sm: 'aF' }),
             K(260, { y: .1, p: 'charge', ev: 'blast' }), K(200, { x: .2, y: 0, p: 'win', ev: 'unzoom' })],
   };
-  const MOVE_NAME = { ru: { jab: 'ДЖЕБ', cross: 'КРОСС', hook: 'ХУК', kick: 'УДАР НОГОЙ', knee: 'КОЛЕНО', low: 'ПОДСЕЧКА', spin: 'ВЕРТУШКА', upper: 'АПЕРКОТ', throw: 'БРОСОК', fly: 'УДАР В ПРЫЖКЕ', slam: 'УДАР С НЕБА', rush: 'ШКВАЛ KAI', charge: 'ЗАРЯД ORDINALS', block: 'БЛОК + КОНТРА', heal: 'ЛЕЧЕНИЕ TRAC' },
+  const MOVE_NAME = { ru: { jab: 'ДЖЕБ', cross: 'КРОСС', hook: 'ХУК', kick: 'УДАР НОГОЙ', knee: 'КОЛЕНО', low: 'ПОДСЕЧКА', spin: 'ВЕРТУШКА', upper: 'АППЕРКОТ', throw: 'БРОСОК', fly: 'УДАР В ПРЫЖКЕ', slam: 'УДАР С НЕБА', rush: 'ШКВАЛ KAI', charge: 'ЗАРЯД ORDINALS', block: 'БЛОК + КОНТРА', heal: 'ЛЕЧЕНИЕ TRAC' },
     en: { jab: 'JAB', cross: 'CROSS', hook: 'HOOK', kick: 'FRONT KICK', knee: 'KNEE STRIKE', low: 'LEG SWEEP', spin: 'SPIN KICK', upper: 'UPPERCUT', throw: 'THROW', fly: 'FLYING KICK', slam: 'SKY SLAM', rush: 'KAI RUSH', charge: 'ORDINALS BLAST', block: 'BLOCK + COUNTER', heal: 'TRAC HEAL' } }[opt.lang === 'ru' ? 'ru' : 'en'];
   // ---- реакции босса на удар ----
   // v15: отдача босса — резкий отлёт, сплющивание/перекос (kx) в сторону удара, упругий возврат с перелётом
