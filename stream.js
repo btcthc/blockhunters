@@ -31,7 +31,7 @@ const TX = ru ? {
   cmds: 'ЧАТ УПРАВЛЯЕТ', c: ['<b>!влево !вправо !вверх !вниз</b> — куда бежит KAI', '<b>!босс 1·2·3</b> — выбрать босса', '<b>!победа / !проигрыш</b> — прогноз на бой', '<b>!ход 1·2·3</b> — ход в бою · <b>!помощь</b> — щит'],
   ctrl: 'РУЛЬ ЧАТА', auto: 'KAI бежит сам — пиши !влево / !вправо', by: 'ведёт', votes: 'голосов', left: 'с',
   vote: 'ГОЛОСОВАНИЕ', moveV: 'ход в бою', bossV: 'кого бить: !босс 1 · 2 · 3', idle: 'перед боем — выбор босса',
-  pred: 'ПРОГНОЗ НА БОЙ', pWin: 'KAI ПОБЕДИТ  !победа', pLose: 'KAI ПРОИГРАЕТ  !проигрыш', pOpen: 'приём прогнозов', pLock: 'прогнозы закрыты — бой идёт', pIdle: 'откроется на последнем острове',
+  pred: 'ПРОГНОЗ НА БОЙ', pWin: 'KAI ПОБЕДИТ  !победа', pLose: 'KAI ПРОИГРАЕТ  !проигрыш', pOpen: 'приём прогнозов', pLock: 'прогнозы закрыты — бой идёт', pIdle: 'откроется перед боем',
   topd: 'ТОП ПРОГНОЗОВ ДНЯ', none: '—', helpers: 'щит дали',
   next: 'СЛЕДУЮЩИЙ БОЙ', predictNow: 'ПРОГНОЗ: !победа или !проигрыш', danger: '⚠ KAI входит раненым', bonus: 'БОНУС-БОЙ ОТ РЫНКА',
   dirs: ['ВВЕРХ', 'ВПРАВО', 'ВНИЗ', 'ВЛЕВО'],
@@ -39,11 +39,11 @@ const TX = ru ? {
   chat: (t, k) => `чат: Twitch ${t} · Kick ${k}`,
 } : {
   play: 'PLAY IT YOURSELF', bot: BRAND.name + ' AI', gamel: '▶ t.me/blockhuntersgame_bot', tgl: 'Telegram KAI:<br>t.me/kai_blockchain',
-  score: 'STREAM SCORE', pts: 'KAI points', wins: 'bosses beaten', losses: 'lost', round: 'round',
+  score: 'STREAM SCORE', pts: 'KAI points', wins: 'wins', losses: 'losses', round: 'round',
   cmds: 'CHAT CONTROLS KAI', c: ['<b>!left !right !up !down</b> — steer KAI', '<b>!boss 1·2·3</b> — pick the boss', '<b>!win / !lose</b> — predict the fight', '<b>!move 1·2·3</b> — fight move · <b>!help</b> — shield'],
   ctrl: 'CHAT STEERING', auto: 'KAI runs solo — type !left / !right', by: 'by', votes: 'votes', left: 's',
   vote: 'CHAT VOTE', moveV: 'fight move', bossV: 'who to fight: !boss 1 · 2 · 3', idle: 'boss vote opens before the fight',
-  pred: 'FIGHT PREDICTION', pWin: 'KAI WINS  !win', pLose: 'KAI LOSES  !lose', pOpen: 'predictions open', pLock: 'locked — fight is on', pIdle: 'opens on the last island',
+  pred: 'FIGHT PREDICTION', pWin: 'KAI WINS  !win', pLose: 'KAI LOSES  !lose', pOpen: 'predictions open', pLock: 'locked — fight is on', pIdle: 'opens before the fight',
   topd: 'TOP PREDICTORS TODAY', none: '—', helpers: 'shield from',
   next: 'NEXT FIGHT', predictNow: 'PREDICT: type !win or !lose', danger: '⚠ KAI enters wounded', bonus: 'MARKET BONUS FIGHT',
   dirs: ['UP', 'RIGHT', 'DOWN', 'LEFT'],
@@ -57,19 +57,19 @@ const SAY = ru ? {
   steer: (d, n) => pick([`Беру ${d.toLowerCase()} — спасибо, ${n}`, `${n} сказал ${d.toLowerCase()} — бегу`, `Окей, ${n}, ${d.toLowerCase()}!`]),
   boss: (b) => pick([`Чат выбрал: ${b}. Смело.`, `${b}? Ну держитесь…`, `Решено — бьём ${b}`]),
   win: (b, k) => pick([`GG! ${b} повержен. ${k} из вас это знали`, `${b} — всё. Чат, спасибо за ходы!`, `Победа! ${k} угадали — плюс очки`]),
-  lose: (b, k) => pick([`${b} меня уронил… ${k} это предсказали 😤`, `Больно. Реванш в следующей главе`, `Проиграл. Чат, нужны были щиты: !помощь`]),
+  lose: (b, k) => pick([`${b} меня уронил… ${k} это предсказали 😤`, `Больно. Реванш в следующем бою`, `Проиграл. Чат, нужны были щиты: !помощь`]),
   market: (up, p) => up ? `BTC ${p} за 5 минут — рынок зовёт быка!` : `BTC ${p} за 5 минут — Медведь уже здесь!`,
   pre: () => pick(['Прогнозы! !победа или !проигрыш', 'Ставьте прогноз — очки, не деньги', 'Думаете, вытащу? Пишите !победа']),
-  idle: () => pick(['Рули мной в чате: !влево !вправо !вверх !вниз', 'Сыграй сам: t.me/blockhuntersgame_bot', 'Новости KAI — в Telegram t.me/kai_chain_ru', 'Каждый остров — блок Bitcoin. Охотимся!']),
+  idle: () => pick(['Рули мной в чате: !влево !вправо !вверх !вниз', 'Сыграй сам: t.me/blockhuntersgame_bot', 'Новости KAI — в Telegram t.me/kai_chain_ru', 'Каждый босс — враг биткоина. Охотимся!']),
 } : {
   hi: (n) => pick([`Hey ${n}! Steer me: !left / !right`, `Welcome ${n}! Predict the next fight: !win or !lose`, `${n} is here! Where do we run? !up / !down`]),
   steer: (d, n) => pick([`Going ${d.toLowerCase()} — thanks ${n}`, `${n} said ${d.toLowerCase()}, I obey`, `OK ${n}, ${d.toLowerCase()} it is!`]),
   boss: (b) => pick([`Chat picked ${b}. Bold.`, `${b}? Oh no…`, `Decided — we fight ${b}`]),
   win: (b, k) => pick([`GG! ${b} is down. ${k} of you called it`, `${b} defeated. Thanks for the moves, chat!`, `Victory! ${k} predicted it — points in`]),
-  lose: (b, k) => pick([`${b} got me… ${k} of you saw it coming 😤`, `That hurt. Rematch next chapter`, `I lost. Chat, I needed shields: !help`]),
+  lose: (b, k) => pick([`${b} got me… ${k} of you saw it coming 😤`, `That hurt. Rematch next fight`, `I lost. Chat, I needed shields: !help`]),
   market: (up, p) => up ? `BTC ${p} in 5 min — the bull is coming!` : `BTC ${p} in 5 min — the Bear is here!`,
   pre: () => pick(['Predictions! !win or !lose', 'Call it: !win or !lose — points, not money', 'Think I can make it? Type !win']),
-  idle: () => pick(['Chat controls me: !left !right !up !down', 'Play it yourself: t.me/blockhuntersgame_bot', 'KAI news on Telegram: t.me/kai_blockchain', 'Every island is a Bitcoin block. Hunting!']),
+  idle: () => pick(['Chat controls me: !left !right !up !down', 'Play it yourself: t.me/blockhuntersgame_bot', 'KAI news on Telegram: t.me/kai_blockchain', 'Every boss is a Bitcoin villain. Hunting!']),
 };
 const BOTS = /^(nightbot|streamelements|streamlabs|moobot|fossabot|botrixoficial|kicklet|kai_blockchain|kaiblockchain|justinfan\d+)$/i;
 
@@ -245,7 +245,7 @@ export function startStream(app, game) {
     const ps = `${up ? '+' : ''}${pct.toFixed(2)}%`;
     mkt.className = 'smarket ' + (up ? 'up' : 'down');
     mkt.innerHTML = `<img src="media/art/boss-${marketBoss}.webp" alt=""><div><b>${up ? '📈' : '📉'} BTC ${ps} · 5 min</b><strong>${fmt$(p)}</strong>`
-      + `<span>${up ? (ru ? 'БЫК ВРЫВАЕТСЯ НА ОСТРОВ — бонус-бой!' : 'A BULL STORMS THE ISLAND — bonus fight!') : (ru ? 'МЕДВЕДЬ НА ОСТРОВЕ — бонус-бой!' : 'THE BEAR IS ON THE ISLAND — bonus fight!')}</span></div>`;
+      + `<span>${up ? (ru ? 'БЫК ВРЫВАЕТСЯ В БОЙ — бонус-бой!' : 'A BULL STORMS IN — bonus fight!') : (ru ? 'МЕДВЕДЬ ВЫХОДИТ НА РИНГ — бонус-бой!' : 'THE BEAR ENTERS THE RING — bonus fight!')}</span></div>`;
     mkt.classList.add('on'); setTimeout(() => mkt.classList.remove('on'), 14000);
     say(SAY.market(up, ps), true);
     ev({ type: 'market', pct: +pct.toFixed(3), price: Math.round(p), boss: marketBoss });

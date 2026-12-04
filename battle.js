@@ -18,9 +18,16 @@ export const QL = window.__bhq ||= { cap: new URLSearchParams(location.search).g
 export function createBattle(canvas, opt) {
   const boss = BRAND.bosses[opt.boss];
   // 03.12 баланс: бой должен быть напряжённым — у босса больше здоровья, бьёт сильнее, щит и лечение скромнее (BRAND.balance)
-  const BAL = Object.assign({ hp: 1.35, hit: 1.6, heal: 2, shield: 2, shieldMax: 30 }, BRAND.balance || {});
+  // v16: каскад ×(1 + 0,3 за ступень), потолок ×2,2 (BRAND.balance); Мастерская KAI — opt.kaiMax / healK / shieldMax / superK (по умолчанию как раньше)
+  const BAL = Object.assign({ hp: 1.35, hit: 1.6, heal: 2, shield: 2, shieldMax: 30, cascade: 0.3, cascadeMax: 2.2 }, BRAND.balance || {});
+  if (opt.healK) BAL.heal *= opt.healK; if (opt.shieldMax) BAL.shieldMax = opt.shieldMax;
+  if (opt.bossHpK) BAL.hp *= opt.bossHpK; if (opt.bossHitK) BAL.hit *= opt.bossHitK;   // v16: уровень 2 босса (BRAND.bossStars.lvl2)
+  // v16 QA: числа из сохранения (усилители, Мастерская) могут быть строкой/NaN — тогда бой не кончался (щит/HP = NaN). Чиним на входе
+  const num = (x, d) => (x != null && x !== '' && Number.isFinite(+x) ? +x : d);
+  for (const k of ['heal', 'shieldMax', 'hp', 'hit']) if (!(BAL[k] > 0)) BAL[k] = ({ heal: 2, shieldMax: 30, hp: 1.35, hit: 1.6 })[k];
+  const SUPK = num(opt.superK, 1) || 1, KMAX = Math.max(1, Math.round(num(opt.kaiMax, 100)));
   const S = {
-    bossHp: Math.round(boss.hp * BAL.hp), bossMax: Math.round(boss.hp * BAL.hp), kaiHp: 100, kaiMax: 100, shield: opt.shield || 0, superP: opt.superStart || 0,
+    bossHp: Math.round(boss.hp * BAL.hp), bossMax: Math.round(boss.hp * BAL.hp), kaiHp: KMAX, kaiMax: KMAX, shield: Math.max(0, num(opt.shield, 0)), superP: Math.min(100, Math.max(0, num(opt.superStart, 0))),
     moves: 0, toBoss: boss.every, over: null, combo: 0, dealt: 0, popped: {}, made: {},
     loot: 0, gold: 0, crits: 0, maxCombo: 0,   // 03.12: ₿P за бой (сокровища + комбо), криты, лучший каскад
   };
@@ -136,7 +143,7 @@ export function createBattle(canvas, opt) {
   function popCells(set, cascade) {
     // set: Map key→[r,c]; считаем силу по значкам
     let dmg = 0, heal = 0, sh = 0, sup = 0, special = null, gold = 0, crit = false;
-    const mult = 1 + cascade * 0.4, tokens = {}, cols = [];
+    const mult = Math.min(BAL.cascadeMax, 1 + cascade * BAL.cascade), tokens = {}, cols = [];
     const SP_RANK = { cat: 4, puppet: 3, ape: 2, bomb: 1 };
     for (const [r, c] of set.values()) {
       const x = grid[r][c]; if (!x || x.pop) continue;
@@ -146,7 +153,7 @@ export function createBattle(canvas, opt) {
       if (x.gold) { gold++; shards(r, c, '#FFD34D', 10, 1.3); fx.push({ txt: `+${LOOT.gold} ₿P`, x: (c + 0.5) * cell, y: (r + 0.3) * cell, t: 0, col: '#FFD34D', big: 1 }); }
       if (SPECIAL[t]) { if (!special || SP_RANK[t] > SP_RANK[special]) special = t; } else { tokens[t] = (tokens[t] || 0) + 1; cols.push([c, t]); }
       if (t === 'btc' || t === 'bomb') dmg += 6; else if (t === 'nat') dmg += 4.5; else dmg += 3;
-      if (t === 'tap') sh += BAL.shield; if (t === 'trac') heal += BAL.heal; if (t === 'ord') sup += 7;
+      if (t === 'tap') sh += BAL.shield; if (t === 'trac') heal += BAL.heal; if (t === 'ord') sup += 7 * SUPK;
       // лёд рядом трескается
       for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const y = grid[r + dr]?.[c + dc]; if (y?.ice) y.ice = 0; if (y?.fog) y.fog = 0; }
     }
@@ -261,8 +268,8 @@ export function createBattle(canvas, opt) {
     } else await resolve([a, b]);
     S.moves++; S.toBoss--;
     if (boss.fee && !S.over) { S.kaiHp = Math.max(0, S.kaiHp - boss.fee); opt.onFee?.(boss.fee); }   // Монстр Газа: каждый ход сжигает HP
-    if (S.bossHp <= 0) return end('win');
-    if (S.toBoss <= 0) await bossTurn();
+    if (S.bossHp <= 0) { await opt.waitStage?.(2500); return end('win'); }   // v16: сцена доигрывает удары, потом добивание
+    if (S.toBoss <= 0) { await opt.waitStage?.(2500); await bossTurn(); }   // v16: серия KAI не обрывается ходом босса
     if (S.kaiHp <= 0) return end('lose');
     if (!findMove()) { opt.onToast?.('shuffle'); fill(); }
     busy = false; opt.onState?.(S);
@@ -278,7 +285,7 @@ export function createBattle(canvas, opt) {
     opt.onBoss?.('attack');
     await anim(500, () => {});   // v14: босс успевает добежать/долететь до KAI своим приёмом
     S.turns = (S.turns || 0) + 1;
-    let hit = Math.round((boss.trick === 'pump' ? (S.turns % 2 ? 6 : boss.hit + 12) : boss.hit) * BAL.hit);   // памп-н-дамп: слабый / сильный удар по очереди
+    let hit = Math.round((boss.trick === 'pump' ? (S.turns % 2 ? 6 : boss.hit + (boss.dump ?? 12)) : boss.hit) * BAL.hit);   // памп-н-дамп: слабый / сильный удар по очереди
     if (S.rage) hit = Math.round(hit * S.rage);
     if (boss.trick === 'margin' && S.kaiHp < S.kaiMax * 0.4) { hit *= 2; opt.onBoss?.('margin'); }   // ликвидатор: маржин-колл — удар ×2 при HP < 40%   // 30.11: «опасный бой» эфира (stream.js) — босс в ярости; в игре S.rage нет
     const blocked = Math.min(S.shield, hit); S.shield -= blocked; hit -= blocked;
@@ -293,7 +300,7 @@ export function createBattle(canvas, opt) {
       if (eat.length) {
         await anim(240, (k) => { for (const [r, c] of eat) grid[r][c].pop = k; });
         for (const [r, c] of eat) grid[r][c] = null; await gravity();
-        const h = eat.length * 8; S.bossHp = Math.min(S.bossMax, S.bossHp + h);
+        const h = eat.length * (boss.healPer ?? 8); S.bossHp = Math.min(S.bossMax, S.bossHp + h);
         fx.push({ txt: `+${h}`, x: W / 2, y: 0, t: 0, col: '#3CFF8A' }); opt.onBoss?.('eat');
         await resolve(null);
       }
@@ -312,17 +319,17 @@ export function createBattle(canvas, opt) {
     } else if (boss.trick === 'paper') {
       // Бумажные Руки: паника — сливает 35% суперудара и половину щита
       S.superP = Math.max(0, S.superP - 35); S.shield = Math.floor(S.shield / 2); opt.onBoss?.('paper');
-    } else if (boss.trick === 'hack') {
-      // Хакер Моста: крадёт 10 ₿P добычи, ломает до 2 спецшариков, следующий удар — на ход раньше
-      S.loot = Math.max(0, S.loot - 10);
+    } else if (boss.trick === 'hack' && S.turns % 2) {
+      // Хакер Моста: крадёт 10 ₿P добычи, ломает спецшарики (boss.breaks, v16: 1), следующий удар — на ход раньше; v16: взлом через ход (1-й, 3-й, 5-й…)
+      S.loot = Math.max(0, S.loot - (boss.steal ?? 10));
       const sp = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (SPECIAL[grid[r][c].t]) sp.push([r, c]);
-      for (const [r, c] of sp.sort(() => Math.random() - 0.5).slice(0, 2)) { grid[r][c] = cellOf(TOKEN_IDS[rnd(TOKEN_IDS.length)]); shards(r, c, '#00F0FF', 8); }
+      for (const [r, c] of sp.sort(() => Math.random() - 0.5).slice(0, boss.breaks ?? 2)) { grid[r][c] = cellOf(TOKEN_IDS[rnd(TOKEN_IDS.length)]); shards(r, c, '#00F0FF', 8); }
       S.toBoss = Math.max(1, boss.every - 1); opt.onBoss?.('hack'); await resolve(null);
     } else if (boss.trick === 'print') {
       // Станок BRRR: печатает купюры поверх 3 значков (не двигаются, как лёд) и лечится на 12
       const cells = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c].ice && !SPECIAL[grid[r][c].t]) cells.push([r, c]);
       cells.sort(() => Math.random() - 0.5).slice(0, 3).forEach(([r, c]) => { grid[r][c].ice = 4; });
-      const h = 12; S.bossHp = Math.min(S.bossMax, S.bossHp + h); fx.push({ txt: `+${h}`, x: W / 2, y: W * 0.12, t: 0, col: '#3CFF8A' }); opt.onBoss?.('print');
+      const h = boss.heal ?? 12; S.bossHp = Math.min(S.bossMax, S.bossHp + h); fx.push({ txt: `+${h}`, x: W / 2, y: W * 0.12, t: 0, col: '#3CFF8A' }); opt.onBoss?.('print');
     } else if (boss.trick === 'shuffle') {
       // раг-пуллер выдёргивает ковёр: утаскивает ликвидность (щит) и перемешивает ряд
       S.shield = 0;
@@ -336,7 +343,7 @@ export function createBattle(canvas, opt) {
       await anim(300, (k) => { for (const [r] of set) grid[r][c].pop = k; });
       for (const [r] of set) grid[r][c] = null; await gravity(); opt.onBoss?.('laser'); await resolve(null);
     } else if (boss.trick === 'pump') {
-      if (S.turns % 2) { const h = 20; S.bossHp = Math.min(S.bossMax, S.bossHp + h); fx.push({ txt: `+${h}`, x: W / 2, y: 0, t: 0, col: '#3CFF8A' }); opt.onBoss?.('pump'); }
+      if (S.turns % 2) { const h = boss.heal ?? 20; S.bossHp = Math.min(S.bossMax, S.bossHp + h); fx.push({ txt: `+${h}`, x: W / 2, y: 0, t: 0, col: '#3CFF8A' }); opt.onBoss?.('pump'); }
       else opt.onBoss?.('dump');
     }
     opt.onState?.(S);
@@ -347,7 +354,7 @@ export function createBattle(canvas, opt) {
     if (busy || S.over || S.assisted) return;
     busy = true; S.assisted = 1; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 14; opt.onAssist?.(dmg);
     opt.onHit?.(dmg, 2);
-    await anim(450, () => {});
+    await (opt.waitStage ? opt.waitStage(2500) : anim(450, () => {}));   // v16: ждём, пока друг доиграет удар на сцене
     busy = false; opt.onState?.(S);
     if (S.bossHp <= 0) end('win');
   }
@@ -355,27 +362,29 @@ export function createBattle(canvas, opt) {
     if (busy || S.over || S.superP < 100) return;
     busy = true; S.superP = 0; const dmg = 70; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 18; opt.onSuper?.(dmg);
     opt.onHit?.(dmg, 3);
-    await anim(900, () => {});   // 01.12: суперудар на сцене — серия из 4 ударов
+    await (opt.waitStage ? opt.waitStage(2500) : anim(900, () => {}));   // v16: суперудар на сцене (~1,9 с) доигрывается целиком
     busy = false; opt.onState?.(S);
     if (S.bossHp <= 0) end('win');
   }
 
   // ---------- ввод: тап-тап или свайп ----------
   let down = null;
+  // v16 QA «призрачный бой»: поле #board общее для всех боёв — обработчики снимаются в stop() (раньше брошенный бой ловил свайпы нового и мог «победить»)
+  const inAC = new AbortController(), sig = { signal: inAC.signal };
   const at = (e) => { const b = canvas.getBoundingClientRect(); const c = Math.floor((e.clientX - b.left) / cell), r = Math.floor((e.clientY - b.top) / cell); return r >= 0 && r < N && c >= 0 && c < N ? [r, c] : null; };
-  canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); down = { p: at(e), x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); down = { p: at(e), x: e.clientX, y: e.clientY }; }, sig);
   canvas.addEventListener('pointermove', (e) => {
     if (!down?.p) return; const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (Math.hypot(dx, dy) > cell * 0.45) {
       const [r, c] = down.p; const b = Math.abs(dx) > Math.abs(dy) ? [r, c + Math.sign(dx)] : [r + Math.sign(dy), c];
       down = null; sel = null; if (b[0] >= 0 && b[0] < N && b[1] >= 0 && b[1] < N) tryMove([r, c], b);
     }
-  });
+  }, sig);
   canvas.addEventListener('pointerup', () => {
     if (!down?.p) { down = null; return; } const p = down.p; down = null;
     if (sel && Math.abs(sel[0] - p[0]) + Math.abs(sel[1] - p[1]) === 1) { const a = sel; sel = null; tryMove(a, p); }
     else { sel = sel && sel[0] === p[0] && sel[1] === p[1] ? null : p; opt.onSelect?.(); }
-  });
+  }, sig);
 
   // ---------- рисование ----------
   // золотое кольцо сокровища — рисуется один раз на размер
@@ -489,7 +498,11 @@ export function createBattle(canvas, opt) {
     mark(list) { marks = list || []; },
     async play(m) { marks = []; await tryMove(m[0], m[1]); return S; },
     addShield(n) { S.shield = Math.min(40, S.shield + n); opt.onState?.(S); },
-    stop() { cancelAnimationFrame(raf); removeEventListener('resize', resize); },
+    stop() {
+      cancelAnimationFrame(raf); removeEventListener('resize', resize); inAC.abort();
+      // v16 QA: анимация хода, начатая до stop(), не должна писать в экран нового боя (HP, итог) — глушим колбэки
+      for (const k in opt) if (typeof opt[k] === 'function') opt[k] = () => {};
+    },
     // для автопроверок: сделать подсказанный ход
     async auto() { const m = findMove(); if (m) await tryMove(m[0], m[1]); return S; },
   };

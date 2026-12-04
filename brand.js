@@ -36,7 +36,7 @@ export const BRAND = {
     { id: 'btc',  color: '#F7931A', power: 'dmg2',   move: 'punch', ru: 'Bitcoin · урон ×2',            en: 'Bitcoin · damage ×2' },
     { id: 'nat',  color: '#3CFF8A', power: 'bite',   move: 'kick',  ru: 'DMT-NAT · пинок, урон ×1,5',   en: 'DMT-NAT · kick, damage ×1.5' },
     { id: 'tap',  color: '#00F0FF', power: 'shield', move: 'block', ru: 'TAP · щит',                    en: 'TAP · shield' },
-    { id: 'trac', color: '#FF2850', power: 'heal',   move: 'heal',  ru: 'Trac · нода лечит KAI',        en: 'Trac · node heals KAI' },
+    { id: 'trac', color: '#FF2850', power: 'heal',   move: 'heal',  ru: 'Trac · лечит KAI',             en: 'Trac · heals KAI' },
     { id: 'ord',  color: '#B16CFF', power: 'super',  move: 'charge', ru: 'Ordinals · копит суперудар',  en: 'Ordinals · charges super' },
   ],
   // Персонажи Ordinals — редкие фигуры поля (наши архетипы, без чужих коллекций).
@@ -50,36 +50,36 @@ export const BRAND = {
   bosses: {
     // 03.12 (владелец: «боссов поинтереснее, из мира криптовалют»): мемы и архетипы крипты — без реальных людей, лиц, имён и логотипов.
     // say — фразы босса (в начале боя и при ударе), trick — его механика против шариков (battle.js bossTurn).
-    bear:   { ru: 'Медвежий рынок', en: 'Bear Market', hp: 400, every: 3, hit: 19, trick: 'freeze',
+    bear:   { ru: 'Медвежий рынок', en: 'Bear Market', short: { ru: 'Медведь', en: 'Bear' }, hp: 400, every: 3, hit: 17, trick: 'freeze',
               say: { ru: ['Зимуем. Лет пять.', 'Минус 80% — это скидка!'], en: ['Winter is here. For 5 years.', '-80% is a discount!'] },
-              tip: { ru: 'Замораживает 3 значка. Лопни рядом — лёд треснет.', en: 'Freezes 3 tokens. Pop next to them to crack the ice.' } },
-    whale:  { ru: 'Кит-манипулятор', en: 'Whale', hp: 420, every: 3, hit: 20, trick: 'eat',
+              tip: { ru: 'Замораживает 3 шарика. Лопни рядом — лёд треснет.', en: 'Freezes 3 tokens. Pop next to them to crack the ice.' } },
+    whale:  { ru: 'Кит-манипулятор', en: 'Whale', short: { ru: 'Кит', en: 'Whale' }, hp: 420, every: 3, hit: 21, trick: 'eat', healPer: 8,
               say: { ru: ['Ваши ₿ — мои ₿.', 'Одна свеча — и вас нет.'], en: ['Your ₿ is my ₿.', 'One candle and you’re gone.'] },
-              tip: { ru: 'Глотает ₿-значки и лечится ими. Не копи ₿ — бей сразу.', en: 'Swallows ₿ tokens to heal. Don’t hoard ₿ — strike fast.' } },
-    rug:    { ru: 'Раг-пуллер', en: 'Rug Puller', hp: 380, every: 3, hit: 19, trick: 'shuffle',
+              tip: { ru: 'Глотает ₿-шарики и лечится ими. Не копи ₿ — бей сразу.', en: 'Swallows ₿ tokens to heal. Don’t hoard ₿ — strike fast.' } },
+    rug:    { ru: 'Раг-пуллер', en: 'Rug Puller', short: { ru: 'Раг', en: 'Rug' }, hp: 470, every: 3, hit: 22, trick: 'shuffle',
               say: { ru: ['Ликвидность? Какая ликвидность?', 'Команда ушла в отпуск. Навсегда.'], en: ['Liquidity? What liquidity?', 'The team is on vacation. Forever.'] },
-              tip: { ru: 'Утаскивает ликвидность — твой щит — и перемешивает ряд.', en: 'Pulls the liquidity — your shield — and shuffles a row.' } },
-    fud:    { ru: 'FUD-Лорд', en: 'FUD Lord', hp: 400, every: 3, hit: 18, trick: 'fog',
+              tip: { ru: 'Утаскивает твой щит и перемешивает ряд.', en: 'Pulls the liquidity — your shield — and shuffles a row.' } },
+    fud:    { ru: 'FUD-Лорд', en: 'FUD Lord', short: { ru: 'FUD', en: 'FUD' }, hp: 400, every: 3, hit: 18, trick: 'fog',
               say: { ru: ['Биткоин умер. Опять.', 'Я слышал, завтра запретят.'], en: ['Bitcoin is dead. Again.', 'I heard they ban it tomorrow.'] },
-              tip: { ru: 'Напускает туман страха: значки скрыты. Лопай рядом — туман уйдёт.', en: 'Fog of fear hides tokens. Pop next to them to clear it.' } },
-    gas:    { ru: 'Монстр Газа', en: 'Gas Monster', hp: 360, every: 2, hit: 9, trick: 'gas', fee: 2,
+              tip: { ru: 'Туман страха прячет шарики. Лопай рядом — туман уйдёт.', en: 'Fog of fear hides tokens. Pop next to them to clear it.' } },
+    gas:    { ru: 'Монстр Газа', en: 'Gas Monster', short: { ru: 'Газ', en: 'Gas' }, hp: 400, every: 2, hit: 9, trick: 'gas', fee: 2,
               say: { ru: ['Комиссия 500 сат/байт!', 'Каждый ход — плати мне.'], en: ['Fee: 500 sat/vB!', 'Every move — pay me.'] },
               tip: { ru: 'Каждый твой ход сжигает 2 HP газом. Бей быстро, лечись Trac.', en: 'Each of your moves burns 2 HP in gas. Be quick, heal with Trac.' } },
-    paper:  { ru: 'Бумажные Руки', en: 'Paper Hands', hp: 360, every: 3, hit: 15, trick: 'paper',
+    paper:  { ru: 'Бумажные Руки', en: 'Paper Hands', short: { ru: 'Бумажка', en: 'Paper' }, hp: 360, every: 3, hit: 15, trick: 'paper',
               say: { ru: ['Продаю всё! Это дно!', 'А-а-а, минус 2%! Сливаю!'], en: ['Selling everything! This is the bottom!', 'Aaah, -2%! Dumping!'] },
               tip: { ru: 'В панике сливает твой суперудар (−35%) и полщита. Жми СУПЕР вовремя.', en: 'Panic-dumps your super (−35%) and half your shield. Use SUPER in time.' } },
-    pump:   { ru: 'Памп-н-дамп щиткоин', en: 'Pump & Dump Shitcoin', hp: 380, every: 3, hit: 16, trick: 'pump',
+    pump:   { ru: 'Памп-н-Дамп', en: 'Pump & Dump', short: { ru: 'Памп', en: 'Pump' }, hp: 380, every: 3, hit: 16, trick: 'pump', dump: 12, heal: 20,
               say: { ru: ['To the moon! …и обратно.', 'Иксы гарантирую!'], en: ['To the moon! …and back.', 'Guaranteed 100x!'] },
-              tip: { ru: 'Памп: лечится. Дамп: бьёт сильно. По очереди — держи щит TAP к дампу.', en: 'Pump: heals. Dump: hits hard. Keep TAP shield for the dump.' } },
-    bridge: { ru: 'Хакер Моста', en: 'Bridge Hacker', hp: 400, every: 3, hit: 18, trick: 'hack',
+              tip: { ru: 'Чередует: памп — лечится, дамп — бьёт сильно. К дампу держи щит TAP.', en: 'Pump: heals. Dump: hits hard. Keep TAP shield for the dump.' } },
+    bridge: { ru: 'Хакер Моста', en: 'Bridge Hacker', short: { ru: 'Хакер', en: 'Hacker' }, hp: 400, every: 3, hit: 16, trick: 'hack', breaks: 1, steal: 10,
               say: { ru: ['Мост? Был мост.', 'Спасибо за аудит, лол.'], en: ['Bridge? There was a bridge.', 'Thanks for the audit, lol.'] },
-              tip: { ru: 'Крадёт добычу (−10 ₿P), ломает спецшарики и бьёт на ход раньше.', en: 'Steals loot (−10 ₿P), breaks specials and strikes a turn earlier.' } },
-    liq:    { ru: 'Ликвидатор x100', en: 'Liquidator x100', hp: 440, every: 4, hit: 22, trick: 'margin',
+              tip: { ru: 'Через ход крадёт добычу (−10 ₿P), ломает спецшарик и бьёт на ход раньше.', en: 'Every other turn steals loot (−10 ₿P), breaks a special and strikes a turn earlier.' } },
+    liq:    { ru: 'Ликвидатор x100', en: 'Liquidator x100', short: { ru: 'Ликвидатор', en: 'Liquidator' }, hp: 480, every: 4, hit: 27, trick: 'margin',
               say: { ru: ['Плечо x100? Обожаю.', 'Маржин-колл, дружок.'], en: ['x100 leverage? I love it.', 'Margin call, buddy.'] },
-              tip: { ru: 'Бьёт редко, но когда у KAI меньше 40% HP — удар ×2 (маржин-колл). Держи HP высоким.', en: 'Hits rarely, but below 40% HP his hit doubles (margin call). Keep HP high.' } },
-    brrr:   { ru: 'Печатный Станок BRRR', en: 'Money Printer BRRR', hp: 600, every: 3, hit: 20, trick: 'print',
+              tip: { ru: 'Бьёт редко, но когда у KAI меньше 40% HP — удар ×2 (маржин-колл). Держи HP высоким.', en: 'Hits rarely, but when KAI is below 40% HP, his hit doubles (margin call). Keep HP high.' } },
+    brrr:   { ru: 'Печатный Станок BRRR', en: 'Money Printer BRRR', short: { ru: 'BRRR', en: 'BRRR' }, hp: 620, every: 3, hit: 20, trick: 'print', heal: 12,
               say: { ru: ['BRRRRRRR!', 'Напечатаю ещё. И ещё.'], en: ['BRRRRRRR!', 'I’ll print more. And more.'] },
-              tip: { ru: 'Финальный босс: печатает купюры (3 значка в бумаге) и лечится. Лопай рядом.', en: 'Final boss: prints cash over 3 tokens and heals. Pop next to them.' } },
+              tip: { ru: 'Финальный босс: печатает купюры (3 шарика в бумаге) и лечится. Лопай рядом.', en: 'Final boss: prints cash over 3 tokens and heals. Pop next to them.' } },
   },
 
   // Главы по эпохам Bitcoin. 7 островов-забегов + босс. gate: что открывает главу.
@@ -117,7 +117,7 @@ export const BRAND = {
       ['Сколько сатоши в одном биткоине?', ['100 000 000', '1 000 000', '1000'], 0],
       ['Кто подтверждает блоки в Bitcoin?', ['майнеры', 'банк', 'одна компания'], 0],
       ['Что такое мемпул?', ['очередь транзакций, ждущих блока', 'биржа', 'вид кошелька'], 0],
-      ['Как называется блок № 840 000?', ['блок 4-го халвинга', 'первый блок', 'последний блок'], 0],
+      ['Чем известен блок № 840 000?', ['блок 4-го халвинга', 'первый блок', 'последний блок'], 0],
       ['Что нужно, чтобы владеть биткоином?', ['ключи от кошелька', 'паспорт', 'банковский счёт'], 0],
       ['TAP и Trac работают поверх…', ['Bitcoin', 'почты', 'облака'], 0],
     ],
@@ -131,7 +131,7 @@ export const BRAND = {
       ['How many sats in one bitcoin?', ['100,000,000', '1,000,000', '1,000'], 0],
       ['Who confirms Bitcoin blocks?', ['miners', 'a bank', 'one company'], 0],
       ['What is the mempool?', ['the queue of transactions waiting for a block', 'an exchange', 'a wallet type'], 0],
-      ['What is block 840,000?', ['the 4th halving block', 'the first block', 'the last block'], 0],
+      ['What is block 840,000 known for?', ['the 4th halving block', 'the first block', 'the last block'], 0],
       ['What do you need to own bitcoin?', ['your wallet keys', 'a passport', 'a bank account'], 0],
       ['TAP and Trac are built on top of…', ['Bitcoin', 'email', 'the cloud'], 0],
     ],
@@ -141,15 +141,17 @@ export const BRAND = {
   // Босс дня: зависит от сети и рынка (mempool.space комиссии, CoinGecko 24 ч); 5 бесплатных боёв в день
   daily: { fights: 5, win: 50, gasFee: 25, bearPct: -3, pumpPct: 5, rotate: ['fud', 'rug', 'paper', 'whale', 'bridge', 'liq'], weekend: 'brrr' },   // 03.12: по выходным — финальный Станок BRRR
   // каждые N ₿-блоков из забегов = +1 ₿-бомба в начале боя (максимум max)
-  charge: { per: 5, max: 3 },
+  // v16: max 3 → 2; fromGold — сколько зарядов даёт 1 золотая монета бонус-забега (app.js finishHunt: в забеге заряд только от золота)
+  charge: { per: 5, max: 2, fromGold: 2 },
   // 03.12: добыча боя — сокровища (золотые шарики, шанс на новый шарик, не больше goldMax на поле), ₿P за каскад, криты
   loot: { gold: 15, combo: 2, goldChance: 0.035, goldMax: 2, crit: 0.1, critMul: 1.5 },
   // серия побед над боссами подряд: каждая следующая победа +10% к награде, до +50%; поражение сбрасывает
-  streak: { step: 0.1, max: 5 },
+  // v16: chest — +5% к шансу сундука за ступень серии; lose — сколько ступеней снимает поражение (было: вся серия); rareAt — гарантированный редкий на N-й победе подряд
+  streak: { step: 0.1, max: 5, chest: 0.05, lose: 2, rareAt: 5 },
   // карта-бонус после победы: 3 рубашкой вверх, выбираешь одну (w — вес, чем больше, тем чаще)
   cards: [
-    { id: 'bomb',   w: 5, v: 1,  icon: '💣', ru: '₿-бомба на следующий бой', en: '₿ bomb for the next fight' },
-    { id: 'shield', w: 5, v: 15, icon: '🛡', ru: 'Щит 15 на следующий бой',  en: '15 shield for the next fight' },
+    { id: 'bomb',   w: 5, v: 1,  icon: '💣', ru: '₿-бомба в следующем бою', en: '₿ bomb for the next fight' },
+    { id: 'shield', w: 5, v: 15, icon: '🛡', ru: 'Щит 15 в следующем бою',  en: '15 shield for the next fight' },
     { id: 'super',  w: 4, v: 40, icon: '⚡', ru: 'Суперудар заряжен на 40%', en: 'Super charged to 40%' },
     { id: 'pts',    w: 6, v: 40, icon: '₿', ru: '+40 ₿P',                   en: '+40 ₿P' },
     { id: 'jack',   w: 1, v: 150, icon: '👑', ru: 'ДЖЕКПОТ +150 ₿P',         en: 'JACKPOT +150 ₿P' },
@@ -162,18 +164,58 @@ export const BRAND = {
     { id: 'ord',   ru: 'Ordinals', en: 'Ordinals', logo: 'ord' },
   ],
   // скины KAI: цвет подсветки и оттенок спрайта; need — сколько боссов победить, chest — выпадает из сундука
+  // скины KAI: цвет подсветки и оттенок спрайта.
+  // v16: открываются по числу ПОБЕД (wins, считаются все победы: боссы, повторы, Босс дня) — need (боссов) оставлен для app.js v15, пока не перешёл на wins.
+  // how — особое условие: chest — из сундука; brrr2 — победа над BRRR на уровне 2; day7 — 7-й день входа (1-й цикл); stars — звёзд боссов; rareSet — по N каждого редкого токена
   skins: [
-    { id: 'base',   col: null,      need: 0, ru: 'Классика',     en: 'Classic' },
-    { id: 'gold',   col: '#FFC400', need: 3, ru: 'Золотой',      en: 'Gold' },
-    { id: 'neon',   col: '#00F0FF', need: 6, ru: 'Неон',         en: 'Neon' },
-    { id: 'magma',  col: '#FF4A1A', chest: 1, ru: 'Магма',       en: 'Magma' },
-    { id: 'shadow', col: '#3DFF8A', need: 9, ru: 'Тень Станка',  en: 'Printer Shadow' },
+    { id: 'base',   col: null,      need: 0, wins: 0,  ru: 'Классика',     en: 'Classic' },
+    { id: 'gold',   col: '#FFC400', need: 3, wins: 10, ru: 'Золотой',      en: 'Gold' },
+    { id: 'neon',   col: '#00F0FF', need: 6, wins: 30, ru: 'Неон',         en: 'Neon' },
+    { id: 'magma',  col: '#FF4A1A', chest: 1, how: 'chest', ru: 'Магма',   en: 'Magma' },
+    { id: 'shadow', col: '#3DFF8A', need: 9, how: 'brrr2', ru: 'Тень Станка',  en: 'Printer Shadow' },
   ],
+  // v16: новые скины — app.js добавляет их к skins, когда перейдёт на wins/how (до этого не показывать: у них нет need)
+  skinsMore: [
+    { id: 'satoshi',  col: '#FF9A1F', how: 'day7',    ru: 'Сатоши',   en: 'Satoshi',  hint: { ru: '7-й день входа подряд', en: '7th check-in day in a row' } },
+    { id: 'halving',  col: '#FF2BD6', how: 'stars', v: 30, ru: 'Халвинг', en: 'Halving', hint: { ru: 'собери 30 звёзд боссов', en: 'collect 30 boss stars' } },
+    { id: 'ordinata', col: '#B16CFF', how: 'rareSet', v: 10, ru: 'Ордината', en: 'Ordinata', hint: { ru: 'по 10 каждого редкого токена', en: '10 of each rare token' } },
+  ],
+
   // сундук: что внутри (w — вес)
   chest2: [
-    { id: 'pts',   w: 5, v: [40, 120] }, { id: 'boost', w: 3 }, { id: 'rare', w: 3, v: 3 }, { id: 'skin', w: 1 },
+    { id: 'pts',   w: 5, v: [60, 150] }, { id: 'boost', w: 3 }, { id: 'rare', w: 4, v: 3 }, { id: 'skin', w: 1 },   // v16: ₿P 40–120 → 60–150, rare вес 3 → 4
   ],
   // бонус-забег 30 с в Хранилище биткоинов: билет за каждую победу, бесплатно — раз в freeHours часов
-  bonus: { time: 30, freeHours: 4 },
+  // v16: ticketsMax — больше билетов не копится; ticketFor — за что дают билет (первая победа над боссом и первая победа дня, а не каждая);
+  // chestTries/chestChance — сундук в забеге (world.js vaultPlay); fud — штраф, оглушение, скорость, первый FUD на секунде; stars — ₿P забега на ★1–3
+  bonus: { time: 30, freeHours: 4, ticketsMax: 2, ticketFor: ['firstBoss', 'firstDaily'], chestTries: 1, chestChance: 0.5,
+           fud: { pts: -5, stun: 0.6, speed: 3.4, first: 5 }, stars: [25, 40, 60], combo: { win: 1.5, max: 4 } },
+
+  // v16: порядок боссов в выборе (от лёгкого к тяжёлому) и сложность ★1–5 для метки на карточке
+  order: ['gas', 'paper', 'fud', 'bear', 'pump', 'whale', 'bridge', 'rug', 'liq', 'brrr'],   // app.js (отдел UI) читает BRAND.order
+  bossTier: { gas: 1, paper: 1, fud: 2, bear: 2, pump: 3, whale: 3, bridge: 3, rug: 4, liq: 4, brrr: 5 },
+  // v16: звёзды босса (1–3): ★ победа · ★★ победа с HP KAI ≥ hpPct · ★★★ победа за ≤ moves ходов (звёзды копятся, лучший результат);
+  // goals — награды за сумму звёзд (из 30); lvl2 — уровень 2 босса открывается после ★★★: hp ×, hit ×, награда за победу
+  bossStars: { hpPct: 0.5, moves: 16,
+               goals: [ { n: 10, chests: 1 }, { n: 20, chests: 2, pts: 500 }, { n: 30, skin: 'halving' } ],
+               lvl2: { hp: 1.2, hit: 1.1, pts: 60, rare: 1 } },
+  // v16: награды входа дня (7 дней по кругу; skin — только в 1-м цикле). Заменяет reward.daily (числа оставлены для app.js v15)
+  daily7: [ { pts: 20 }, { pts: 30 }, { chests: 1 }, { pts: 50 }, { rare: 2 }, { pts: 80 }, { chests: 2, pts: 100, skin: 'satoshi' } ],
+  // v16: Босс дня — первая победа дня: сундук + ₿P (daily.win) и сразу ★★★ этому боссу; streakAt — награда за N дней Босса дня подряд
+  dailyBoss: { chests: 1, stars: 3, streakAt: { 3: { chests: 1 }, 7: { chests: 2, rare: 3 } } },
+  // v16: шанс сундука за повторную победу (было 0,25 в app.js afterFight)
+  chestRepeat: 0.15,
+  // v16: Мастерская KAI — 4 прокачки × 5 уровней. cost — ₿P за уровень 1…5; rare — сколько редких токенов вида rare нужно для уровня;
+  // v — значение на уровнях 0…5, уходит в createBattle(opt): kaiMax (HP), healK (×лечение Trac), shieldMax (потолок щита TAP), superK (×заряд Ordinals)
+  upgrades: {
+    cost: [150, 300, 600, 1200, 2400],
+    rareNeed: [2, 4, 8, 12, 16],
+    list: [
+      { id: 'hull',   opt: 'kaiMax',    rare: 'gator', v: [100, 110, 120, 130, 140, 150], ru: 'Корпус',      en: 'Hull',     sub: { ru: 'HP KAI', en: 'KAI HP' } },
+      { id: 'trac',   opt: 'healK',     rare: 'trac',  v: [1, 1.25, 1.5, 1.75, 2, 2.25],   ru: 'Нода Trac',   en: 'Trac node', sub: { ru: 'лечение Trac', en: 'Trac healing' } },
+      { id: 'tap',    opt: 'shieldMax', rare: 'tap',   v: [30, 35, 40, 45, 50, 55],        ru: 'Щит TAP',     en: 'TAP shield', sub: { ru: 'предел щита', en: 'shield cap' } },
+      { id: 'ord',    opt: 'superK',    rare: 'ord',   v: [1, 1.15, 1.3, 1.45, 1.6, 1.75], ru: 'Заряд Ordinals', en: 'Ordinals charge', sub: { ru: 'заряд суперудара', en: 'super charge' } },
+    ],
+  },
 };
 export default BRAND;

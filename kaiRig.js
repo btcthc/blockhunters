@@ -118,7 +118,7 @@ export function createRig(opt = {}) {
       rr(b, -.17, -.205, .085, .15, .02); b.fillStyle = C.acc; b.fill(); b.save(); b.clip(); b.fillStyle = C.accS; b.fillRect(-.17, -.08, .1, .05); b.restore(); b.strokeStyle = C.ink; b.lineWidth = OW; b.stroke();
       rr(b, -.09, -.045, .18, .085, .035); b.fillStyle = C.darkS; b.fill(); b.stroke();   // таз
       rr(b, -.11, -.215, .215, .19, .055); b.fillStyle = C.metal; b.fill();
-      b.save(); b.clip(); b.fillStyle = C.metalS; b.fillRect(.035, -.23, .1, .22); b.fillStyle = 'rgba(255,255,255,.7)'; b.fillRect(-.09, -.19, .022, .09); b.restore();
+      b.save(); b.clip(); b.fillStyle = C.metalS; b.fillRect(.035, -.23, .1, .22); b.fillStyle = 'rgba(255,255,255,.16)'; b.fillRect(-.09, -.19, .022, .09); b.restore();   // v16: матовый корпус
       b.stroke();
       rr(b, -.045, -.175, .125, .11, .025); b.fillStyle = C.dark; b.fill(); b.stroke();    // грудная плита
       rr(b, -.005, -.155, .06, .06, .012); b.fillStyle = C.acc; b.fill(); b.stroke();
@@ -133,7 +133,8 @@ export function createRig(opt = {}) {
       b.fillStyle = C.darkS; b.fillRect(-.03, -.05, .06, .06);                             // шея
       b.beginPath(); b.arc(0, cy, R, 0, PI * 2); b.fillStyle = C.metal; b.fill();
       b.save(); b.clip(); b.fillStyle = C.metalS; b.beginPath(); b.arc(-R * .25, cy - R * .2, R * 1.08, 0, PI * 2); b.arc(0, cy, R * 2, 0, PI * 2, true); b.fill('evenodd');
-      b.fillStyle = 'rgba(255,255,255,.85)'; b.beginPath(); b.ellipse(-R * .42, cy - R * .55, R * .16, R * .09, -.6, 0, PI * 2); b.fill(); b.restore();
+      // v16: матовый шлем (отдел арта: без глянца) — вместо белого блика мягкий светлый край сверху-сзади
+      b.fillStyle = 'rgba(255,255,255,.14)'; b.beginPath(); b.arc(-R * .15, cy - R * .15, R * .95, PI * 1.05, PI * 1.6); b.arc(-R * .05, cy - R * .02, R * .78, PI * 1.6, PI * 1.05, true); b.closePath(); b.fill(); b.restore();
       b.beginPath(); b.arc(0, cy, R, 0, PI * 2); b.lineWidth = OW; b.stroke();
       rr(b, -R * .25, cy - R * .42, R * 1.22, R * .62, R * .3); b.fillStyle = C.visor; b.fill(); b.stroke();       // визор
       rr(b, -R * .05, cy - R * .22, R * .98, R * .2, R * .1); b.fillStyle = C.glow; b.fill();

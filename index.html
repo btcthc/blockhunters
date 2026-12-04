@@ -7,16 +7,16 @@
 <link rel="icon" href="media/toon/icon-192.png"><link rel="apple-touch-icon" href="media/toon/icon-192.png">
 <!-- адрес бэкенда (Cloudflare Worker). Пусто = прогресс в Telegram CloudStorage -->
 <meta name="kai-api" content="">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <link rel="preload" href="fonts/unbounded-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=15">
+<link rel="stylesheet" href="app.css?v=16.1">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=15","./brand.js":"./brand.js?v=15","./tokens.js":"./tokens.js?v=11","./fighters.js":"./fighters.js?v=15.3","./kaiRig.js":"./kaiRig.js?v=15","./sfx.js":"./sfx.js?v=11","./stream.js":"./stream.js?v=12","./world.js":"./world.js?v=15","./city.js":"./city.js?v=15","./vault.js":"./vault.js?v=15"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=16","./brand.js":"./brand.js?v=16","./tokens.js":"./tokens.js?v=16","./fighters.js":"./fighters.js?v=16","./kaiRig.js":"./kaiRig.js?v=16","./sfx.js":"./sfx.js?v=16","./music.js":"./music.js?v=16","./arenas.js":"./arenas.js?v=16","./stream.js":"./stream.js?v=16","./world.js":"./world.js?v=16","./city.js":"./city.js?v=16","./vault.js":"./vault.js?v=16"}}</script>
 </head>
 <body>
 <div id="world"></div>
 <canvas id="bgfx"></canvas>
-<div id="loading"><div class="logo"><i class="cube"></i><span>BLOCK<br>HUNTERS</span></div><div class="bar"><i></i></div></div>
+<div id="loading"><div class="logo"><i class="cube"></i><span>BITCOIN<br>HUNTERS</span></div><div class="bar"><i></i></div></div>
 
 <!-- всегда на экране: очки и кнопка назад -->
 <header id="bar">
@@ -29,8 +29,9 @@
 <section id="menu" class="screen">
   <div id="menuBg"></div>
   <div class="top">
-    <div class="sticker">// LEGENDARY BITCOIN HUNTER</div>
-    <h1 class="logo"><i class="cube"></i><span>BLOCK<br>HUNTERS</span></h1>
+    <div class="sticker" data-t="sticker">// LEGENDARY BITCOIN HUNTER</div>
+    <h1 class="logo"><i class="cube"></i><span>BITCOIN<br>HUNTERS</span></h1>
+    <div class="sndbar"><button class="sndb" id="mSnd" aria-label="sound">🔊</button><button class="sndb" id="mMus" aria-label="music">🎵</button></div>
     <p class="tag" data-t="tag"></p>
   </div>
   <img class="menuHero" src="media/toon/kai-idle.webp" alt="KAI">
@@ -47,7 +48,6 @@
       <button class="btn alt" id="bTop" data-t="top"></button>
       <button class="btn alt" id="bInvite" data-t="invite"></button>
     </div>
-    <button class="btn ghost hidden" id="bFree" data-t="free"></button>
   </div>
   <button class="help" id="bHelp" aria-label="help">?</button>
 </section>
@@ -74,8 +74,8 @@
   <div class="hudbar"><div class="goal" id="hGoal"></div><div class="chip time" id="hTime">60</div></div>
   <div id="toast"></div>
   <div id="arrows"></div>
-  <canvas id="miniMap" class="minimap hidden" width="220" height="220"></canvas>
-  <div id="gateCard" class="gatecard hidden"><i id="gcImg"></i><b id="gcName"></b><span id="gcTip"></span><em id="gcSay"></em><div class="row"><button class="btn main" id="gcGo"></button><button class="btn ghost" id="gcNo"></button></div></div>
+  <!-- v16: вступление бонус-забега — как управлять -->
+  <div id="vIntro" class="vintro hidden"><i class="vhand">👆</i><b id="vIntroT"></b><span id="vIntroS"></span></div>
 </section>
 
 <!-- итог забега -->
@@ -86,13 +86,13 @@
     <div class="big" id="oScore">0</div>
     <div class="sub" id="oDetail"></div>
     <div class="stats" id="oStats"></div>
-    <button class="btn gw cta" id="bGw"></button>
-    <p class="micro" data-t="gwMicro"></p>
     <button class="btn main" id="bNext"></button>
     <div class="row">
       <button class="btn alt" id="bAgain" data-t="again"></button>
       <button class="btn alt" id="bToMap" data-t="map"></button>
     </div>
+    <!-- v16: билет розыгрыша — одна строка-ссылка внизу, игра не закрывается -->
+    <button class="gwlink" id="bGw"></button>
   </div>
 </section>
 
@@ -114,9 +114,10 @@
     <div class="btip" id="bTip"></div>
     <button class="superb friend hidden" id="bFriend">👥</button>
     <button class="superb snd" id="bSnd" aria-label="sound">🔊</button>
-    <button class="superb" id="bSuper"><i id="kSup"></i><span data-t="super"></span></button>
+    <button class="superb" id="bSuper"><i id="kSup"></i><span data-t="super"></span><small id="kSupP"></small></button>
   </div>
   <canvas id="board"></canvas>
+  <div class="bhand" id="bHand">👆</div>
   <div class="legend" id="bLegend"></div>
 </section>
 
@@ -132,12 +133,10 @@
     <div class="chestbox hidden" id="boChest"></div>
     <div class="cardsbox hidden" id="boCards"></div>
     <div class="subbox hidden" id="boSub"></div>
-    <button class="btn gw cta" id="boGw"></button>
-    <p class="micro" data-t="gwMicro"></p>
-    <button class="btn main" id="boMain"></button>
-    <button class="btn alt bonusb hidden" id="boBonus"></button>
-    <button class="btn alt" id="boShare" data-t="shareWin"></button>
-    <button class="btn ghost" id="boMap" data-t="map"></button>
+    <!-- v16: главное действие — внизу экрана, всегда на виду -->
+    <div class="boacts"><button class="btn main" id="boMain"></button><button class="btn alt bonusb hidden" id="boBonus"></button></div>
+    <button class="btn ghost" id="boShare" data-t="shareWin"></button>
+    <button class="gwlink" id="boGw"></button>
   </div>
 </section>
 
@@ -169,6 +168,16 @@
     <div class="tutdots" id="tutDots"></div>
     <button class="btn main" id="tutNext"></button>
     <button class="btn ghost" id="tutSkip"></button>
+  </div>
+</section>
+
+<!-- v16: «‹» в бою — сдаться? -->
+<section id="giveup" class="sheet hidden">
+  <div class="card">
+    <h2 id="giveH"></h2>
+    <p class="sub" id="giveP"></p>
+    <button class="btn main" id="giveNo"></button>
+    <button class="btn ghost" id="giveYes"></button>
   </div>
 </section>
 
@@ -210,6 +219,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16.2"></script>
 </body>
 </html>

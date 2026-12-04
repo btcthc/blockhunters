@@ -8,7 +8,8 @@ import { createBattle } from './battle.js';
 import { icon, TOKEN_IDS, HERO_IDS, logosReady } from './tokens.js';
 import { createStage } from './fighters.js';
 import { createBg } from './bg.js';
-import { sfx } from './sfx.js';
+import { sfx, audioPrefs } from './sfx.js';
+import { music } from './music.js';
 
 const tg = window.Telegram?.WebApp;
 const Q = new URLSearchParams(location.search);
@@ -30,111 +31,106 @@ const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const T = {
   ru: {
     tag: 'Бей боссов крипто-мира шариками: 3 в ряд — удар KAI, цепочка — серия приёмов.',
-    play: '▶ Играть', quests: '🎁 Задания', coll: '🧩 Коллекция', top: '🏆 Лидеры', invite: '👥 Друг', free: '🏙 Город Биткоина · 90 с',
-    map: 'Карта', again: '↻ Ещё раз', result: '// забег окончен', super: 'СУПЕР',
+    sticker: '// ЛЕГЕНДАРНЫЙ ОХОТНИК',
+    play: '▶ Играть', quests: '🎁 Задания', coll: '🧩 Коллекция', top: '📊 Рекорды', invite: '👥 Друг',
+    map: '⚔ К боссам', again: '↻ Ещё раз', result: '// забег окончен', super: 'СУПЕР',
     level: (n) => `Остров ${n}`, bossLvl: 'Босс', goal: (g) => `Цель: ${g} очков`, goalHud: (s, g) => `${s} / ${g}`,
     next: '▶ Дальше', toBoss: '⚔ К боссу', retry: '↻ Ещё раз',
     stars: (a, b, c) => `★ ${a} · ★★ ${b} · ★★★ ${c}`, locked: 'Сначала пройди прошлый остров',
-    chLocked: { tg: '🔒 Глава 2 — за подписку на канал KAI в Telegram (задание в 🎁)', ch2: '🔒 Глава 3 — победи любого босса главы 2' },
+    chLocked: { tg: '🔒 Открой подпиской на Telegram KAI (+200 ₿P) ›', ch2: '🔒 Сначала победи Кита, Пампа или Хакера Моста' },
     bombs: (n) => `₿-бомбы на бой: ${n} (каждые ${BRAND.charge.per} ₿-блоков из забегов = 1)`,
     bossTurn: (n) => n <= 1 ? 'удар на этом ходу!' : `удар через ${n}`,
     win: 'ПОБЕДА', lose: 'KAI упал', winKick: '// босс повержен', loseKick: '// попробуй ещё',
-    winDetail: (d, m) => `урон ${d} · ходов ${m}`, loseDetail: 'Собирай Trac — лечит, TAP — щит. Пробеги острова ещё раз: больше ₿-бомб на старте.',
+    winDetail: (d, m) => `урон ${d} · ходов ${m}`, loseDetail: 'Собирай Trac — лечит, TAP — щит. Жми СУПЕР, когда шкала полная.',
     nextCh: '▶ Глава 2', fight: '⚔ Ещё бой', shareWin: '📣 Поделиться победой',
-    toast: { ice: '❄ Значок во льду — лопни рядом', nomatch: 'Нужно 3 в ряд', shuffle: '🔀 Ходов нет — перемешал', freeze: '❄ Медведь заморозил значки', eat: '🐋 Кит проглотил ₿ и лечится', gas: '☁ Монстр Газа надул газа', fog: '🌫 FUD-Лорд напустил туман страха', paper: '🧻 Бумажные Руки слили твой супер и щит', hack: '🦝 Хакер украл 10 ₿P и сломал спецшарики', margin: '⚠ МАРЖИН-КОЛЛ! Удар ×2', print: '🖨 BRRR! Станок печатает купюры', lock: '📛 Регулятор опечатал ряд', rug: '🧞 Ковёр выдернут — щит утащен!', laser: '🔴 Лазер выжег столбец', pump: '📈 Памп — босс лечится', dump: '📉 Дамп — сильный удар', made: (n) => `✨ ${n}!` },
-    questsTitle: 'Задания и подарки', collTitle: 'Коллекция значков', collText: 'Лопай значки в боях — растут уровни карточек. Персонажи Ordinals появляются за 4, 5 и углы.',
+    toast: { ice: '❄ Шарик во льду — лопни рядом', nomatch: 'Нужно 3 в ряд', shuffle: '🔀 Ходов нет — перемешал', freeze: '❄ Медведь заморозил шарики', eat: '🐋 Кит проглотил ₿ и лечится', gas: '☁ Монстр Газа надул газа', fog: '🌫 FUD-Лорд напустил туман страха', paper: '🧻 Бумажные Руки слили твой супер и щит', hack: '🦝 Хакер украл 10 ₿P и сломал спецшарики', margin: '⚠ МАРЖИН-КОЛЛ! Удар ×2', print: '🖨 BRRR! Станок печатает купюры', lock: '📛 Регулятор опечатал ряд', rug: '🪤 Ковёр выдернут — щит утащен!', laser: '🔴 Лазер выжег столбец', pump: '📈 Памп — босс лечится', dump: '📉 Дамп — сильный удар', made: (n) => `✨ ${n}!` },
+    questsTitle: 'Задания и подарки', collTitle: 'Коллекция шариков', collText: 'Лопай шарики в боях — растут уровни карточек. Редкие фигуры появляются за 4 и 5 в ряд и за уголок.',
     lvl: ['новичок', 'бронза', 'серебро', 'золото'],
     q: {
-      tg: ['Подписка на KAI в Telegram', '+200 ₿P · 2 ₿-бомбы · открывает главу 2'],
+      tg: ['Подписка на KAI в Telegram', '+200 ₿P · 2 ₿-бомбы · открывает 3 новых босса'],
       x: ['Подписка на KAI в X', '+100 ₿P'],
       bot: ['Поделиться игрой в чат', '+50 ₿P'],
       home: ['Игра на главный экран', '+50 ₿P'],
       daily: ['Вход дня', (d, p) => `день ${d} из 7 · +${p} ₿P`],
-      friend: ['Друзья-помощники', 'Позови друга — его KAI выходит в бой с боссом. Проверка — ботом'],
+      friend: ['Друзья-помощники', 'Позови друга — в бою появится кнопка 👥: его KAI ударит босса. Проверяет бот'],
     },
     go: 'Открыть', check: 'Проверить', take: 'Забрать', done: '✓', wait: (s) => `${s} с…`,
     qNote: 'Подписку на канал и друзей проверяет бот: «Проверить» → бот → «Вернуться в игру». X проверить нельзя — бонус без проверки.',
-    topTitle: `Лидеры ${GN}`, myTitle: 'Мои лучшие забеги', empty: 'Пока никого — будь первым!',
+    topTitle: `Рекорды ${GN}`, myTitle: 'Мои рекорды', empty: 'Пока нет рекордов — пройди бонус-забег',
     soon: 'Общий топ охотников — скоро. Твой прогресс уже сохранён в Telegram.',
-    inviteTitle: 'Позови друга', inviteText: 'Отправь другу ссылку — посоревнуйтесь, кто дальше пройдёт карту и победит босса.',
+    inviteTitle: 'Позови друга', inviteText: 'Отправь другу ссылку — посоревнуйтесь, кто быстрее победит всех боссов.',
     share: 'Отправить другу', copy: 'Скопировать ссылку', copied: 'Скопировано ✓',
-    shareText: `Охочусь за легендарными блоками Bitcoin в ${GN}. Побьёшь мой рекорд?`,
-    shareWinText: (b) => `Я победил босса «${b}» в ${GN} — шариками Bitcoin, DMT-NAT, TAP и Trac. Твоя очередь:`,
-    quizKick: '// вопрос перед боем · верно = щит 🛡 20', quizOk: '✅ Верно! KAI начинает бой со щитом 🛡 20', quizNo: (a) => `Не совсем: ${a}. В бой без щита.`, chest: '🎁 СУНДУК ГЛАВЫ', chestTxt: (b, s) => `+${b} ₿-бомбы на следующий бой · суперудар заряжен на ${s}%`,
+    shareText: `Бью боссов крипто-мира в ${GN} — шариками 3 в ряд. Побьёшь мой рекорд?`,
+    shareWinText: (b) => `Я победил босса «${b}» в ${GN} — шариками 3 в ряд. Твоя очередь:`,
+    quizKick: '// вопрос · верно = 🛡 20', quizOk: '✅ Верно! KAI начинает бой со щитом 🛡 20', quizNo: (a) => `Не совсем: ${a}. В бой без щита.`, chest: '📦 СУНДУК', chestTxt: (b, s) => `+${b} ₿-бомбы на следующий бой · суперудар заряжен на ${s}%`,
     day: '⚔ Босс дня', dayWhy: { gas: (f) => `комиссии сети высокие (${f} sat/vB)`, bear: (p) => `рынок падает (${p}% за сутки)`, pump: (p) => `рынок растёт (+${p}% за сутки)`, rot: 'по расписанию дня', weekend: 'выходные — финальный босс' }, dayLeft: (n) => `боёв сегодня: ${n}`, dayNone: 'Бои на сегодня кончились — приходи завтра', dayWin: (p) => `+${p} ₿P за первую победу дня`,
     haz: { car: '💥 Машинка! KAI оглушён', burn: '🔥 Лава! −2', fud: '✕ FUD-блок! −3', warn: '⚠ Лава закипает — беги!' },
-    gwClaim: '🎟 Забрать билет', gwOffer: '🎟 Забрать билет', gwMicro: 'бесплатно · 1 тап · розыгрыш 10 USDT каждую неделю',
-    subMenu: (c) => c ? '✅ Проверить подписку — забрать подарок' : '🎁 Подпишись на Telegram KAI: +200 ₿P · 2 ₿-бомбы · глава 2', subWin: 'Завтра новый Босс дня, а каждую неделю — розыгрыш 10 USDT. Подпишись, чтобы не пропустить: +200 ₿P за Telegram KAI', subWinOk: 'Завтра новый Босс дня — анонс в канале игры @kai_games', subBtn: 'Подписаться ›', subBtnOk: 'Босс дня ›',
-    heroTitle: 'Подпишись на KAI — забери подарок', heroSub: '1 тап · бесплатно · подписку проверит бот', heroBtn: 'Подписаться', heroCheck: 'Проверить подписку', heroDone: 'Подписка есть ✓ — глава 2 открыта', gift: ['+200 ₿P', '2 ₿-бомбы', 'глава 2'],
+    gwClaim: '🎟 Билет в розыгрыш 10 USDT ›', gwOffer: '🎟 Билет в розыгрыш 10 USDT ›', gwMicro: 'бесплатно · откроется бот розыгрыша',
+    subMenu: (c) => c ? '✅ Проверить подписку — забрать подарок' : '🎁 Подпишись на Telegram KAI: +200 ₿P и 3 новых босса', subWin: 'Подпишись на Telegram KAI: +200 ₿P, новые боссы и розыгрыш 10 USDT каждую неделю', subWinOk: 'Анонс Босса дня — в канале @kai_games', subBtn: 'Подписаться', subBtnOk: 'Босс дня',
+    heroTitle: 'Подпишись на KAI — забери подарок', heroSub: '1 тап · бесплатно · подписку проверит бот', heroBtn: 'Подписаться', heroCheck: 'Проверить подписку', heroDone: 'Подписка есть ✓ — новые боссы открыты', gift: ['+200 ₿P', '2 ₿-бомбы', '+3 босса'],
     legend: '⚡ ЛЕГЕНДАРНЫЙ БЛОК!', newBest: '🔥 Новый рекорд!',
-    detail: (n, l) => `блоков ${n} · легендарных ${l}`, total: 'всего', best: 'рекорд', rounds: 'забегов',
+    detail: (n, l) => `блоков ${n} · легендарных ${l}`, recRow: (n, g) => `монет ${n} · золотых ${g}`, total: 'всего', best: 'рекорд', rounds: 'забегов',
   },
   en: {
-    tag: 'Beat crypto-world bosses with tokens: 3 in a row — KAI strikes, chains — hit combos.',
-    play: '▶ Play', quests: '🎁 Quests', coll: '🧩 Collection', top: '🏆 Leaders', invite: '👥 Friend', free: '🏙 Bitcoin City · 90 s',
-    map: 'Map', again: '↻ Again', result: '// run over', super: 'SUPER',
+    tag: 'Match 3 tokens and KAI strikes crypto-world bosses. Chains = combos.',
+    sticker: '// LEGENDARY BITCOIN HUNTER',
+    play: '▶ Play', quests: '🎁 Quests', coll: '🧩 Collection', top: '📊 Records', invite: '👥 Friend',
+    map: '⚔ To bosses', again: '↻ Again', result: '// run over', super: 'SUPER',
     level: (n) => `Island ${n}`, bossLvl: 'Boss', goal: (g) => `Goal: ${g} points`, goalHud: (s, g) => `${s} / ${g}`,
     next: '▶ Next', toBoss: '⚔ To the boss', retry: '↻ Retry',
     stars: (a, b, c) => `★ ${a} · ★★ ${b} · ★★★ ${c}`, locked: 'Clear the previous island first',
-    chLocked: { tg: '🔒 Chapter 2 — subscribe to KAI on Telegram (quest in 🎁)', ch2: '🔒 Chapter 3 — beat any boss of chapter 2' },
+    chLocked: { tg: '🔒 Unlock by following KAI on Telegram (+200 ₿P) ›', ch2: '🔒 Beat the Whale, Pump or Bridge Hacker first' },
     bombs: (n) => `₿ bombs for the fight: ${n} (every ${BRAND.charge.per} ₿ blocks from runs = 1)`,
     bossTurn: (n) => n <= 1 ? 'strikes this turn!' : `strikes in ${n}`,
     win: 'VICTORY', lose: 'KAI is down', winKick: '// boss defeated', loseKick: '// try again',
-    winDetail: (d, m) => `damage ${d} · moves ${m}`, loseDetail: 'Trac heals, TAP shields. Run the islands again for more ₿ bombs at the start.',
+    winDetail: (d, m) => `damage ${d} · moves ${m}`, loseDetail: 'Trac heals, TAP shields. Fire SUPER when the bar is full.',
     nextCh: '▶ Chapter 2', fight: '⚔ Fight again', shareWin: '📣 Share the win',
-    toast: { ice: '❄ Frozen — pop next to it', nomatch: 'Need 3 in a row', shuffle: '🔀 No moves — shuffled', freeze: '❄ The Bear froze tokens', eat: '🐋 The Whale ate ₿ to heal', gas: '☁ Gas Monster gassed tokens', fog: '🌫 FUD Lord spreads the fog of fear', paper: '🧻 Paper Hands dumped your super and shield', hack: '🦝 Hacker stole 10 ₿P and broke specials', margin: '⚠ MARGIN CALL! Hit ×2', print: '🖨 BRRR! The Printer prints cash', lock: '📛 Regulator sealed a row', rug: '🧞 Rug pulled — shield gone!', laser: '🔴 Laser burned a column', pump: '📈 Pump — boss heals', dump: '📉 Dump — heavy hit', made: (n) => `✨ ${n}!` },
-    questsTitle: 'Quests & gifts', collTitle: 'Token collection', collText: 'Pop tokens in fights to level up the cards. Ordinals characters appear for 4, 5 and corners.',
+    toast: { ice: '❄ Frozen — pop next to it', nomatch: 'Need 3 in a row', shuffle: '🔀 No moves — shuffled', freeze: '❄ The Bear froze tokens', eat: '🐋 The Whale ate ₿ to heal', gas: '☁ Gas Monster gassed tokens', fog: '🌫 FUD Lord spreads the fog of fear', paper: '🧻 Paper Hands dumped your super and shield', hack: '🦝 Hacker stole 10 ₿P and broke specials', margin: '⚠ MARGIN CALL! Hit ×2', print: '🖨 BRRR! The Printer prints cash', lock: '📛 Regulator sealed a row', rug: '🪤 Rug pulled — shield gone!', laser: '🔴 Laser burned a column', pump: '📈 Pump — boss heals', dump: '📉 Dump — heavy hit', made: (n) => `✨ ${n}!` },
+    questsTitle: 'Quests & gifts', collTitle: 'Token collection', collText: 'Pop tokens in fights to level up the cards. Rare pieces appear for 4 or 5 in a row and L/T shapes.',
     lvl: ['rookie', 'bronze', 'silver', 'gold'],
     q: {
-      tg: ['Follow KAI on Telegram', '+200 ₿P · 2 ₿ bombs · unlocks chapter 2'],
+      tg: ['Follow KAI on Telegram', '+200 ₿P · 2 ₿ bombs · unlocks 3 new bosses'],
       x: ['Follow KAI on X', '+100 ₿P'],
       bot: ['Share the game to a chat', '+50 ₿P'],
       home: ['Add the game to home screen', '+50 ₿P'],
       daily: ['Daily check-in', (d, p) => `day ${d} of 7 · +${p} ₿P`],
-      friend: ['Friend helpers', 'Invite a friend — their KAI joins your boss fights. Checked by the bot'],
+      friend: ['Friend helpers', 'Invite a friend — a 👥 button appears in fights: their KAI hits the boss. Checked by the bot'],
     },
     go: 'Open', check: 'Check', take: 'Claim', done: '✓', wait: (s) => `${s} s…`,
-    qNote: 'The bot checks your channel follow and friends: «Check» → bot → «Back to the game». X can’t be verified — bonus is unverified.',
-    topTitle: `${GN} leaderboard`, myTitle: 'My best runs', empty: 'Nobody yet — be the first!',
+    qNote: 'The bot checks your channel follow and friends: “Check” → bot → “Back to the game”. X can’t be verified — bonus is unverified.',
+    topTitle: `${GN} records`, myTitle: 'My records', empty: 'No records yet — try a bonus run',
     soon: 'Global hunters leaderboard is coming. Your progress is already saved in Telegram.',
-    inviteTitle: 'Invite a friend', inviteText: 'Send a friend your link — see who gets further on the map and beats the boss.',
+    inviteTitle: 'Invite a friend', inviteText: 'Send a friend your link — see who beats all the bosses first.',
     share: 'Send to a friend', copy: 'Copy link', copied: 'Copied ✓',
-    shareText: `I hunt legendary Bitcoin blocks in ${GN}. Can you beat my best?`,
-    shareWinText: (b) => `I beat the “${b}” boss in ${GN} with Bitcoin, DMT-NAT, TAP and Trac. Your turn:`,
-    quizKick: '// question before the fight · right = 🛡 20 shield', quizOk: '✅ Correct! KAI starts with a 🛡 20 shield', quizNo: (a) => `Not quite: ${a}. No shield this time.`, chest: '🎁 CHAPTER CHEST', chestTxt: (b, s) => `+${b} ₿ bombs for the next fight · super charged to ${s}%`,
+    shareText: `I fight crypto-world bosses in ${GN}. Can you beat my best?`,
+    shareWinText: (b) => `I beat the “${b}” boss in ${GN} — match 3 tokens. Your turn:`,
+    quizKick: '// quiz · right = 🛡 20', quizOk: '✅ Correct! KAI starts with a 🛡 20 shield', quizNo: (a) => `Not quite: ${a}. No shield this time.`, chest: '📦 CHEST', chestTxt: (b, s) => `+${b} ₿ bombs for the next fight · super charged to ${s}%`,
     day: '⚔ Boss of the day', dayWhy: { gas: (f) => `network fees are high (${f} sat/vB)`, bear: (p) => `market is down (${p}% in 24h)`, pump: (p) => `market is up (+${p}% in 24h)`, rot: 'by the daily rotation', weekend: 'weekend — the final boss' }, dayLeft: (n) => `fights today: ${n}`, dayNone: 'No fights left today — come back tomorrow', dayWin: (p) => `+${p} ₿P for the first win of the day`,
     haz: { car: '💥 Car! KAI is stunned', burn: '🔥 Lava! −2', fud: '✕ FUD block! −3', warn: '⚠ Lava is boiling — run!' },
-    gwClaim: '🎟 Claim ticket', gwOffer: '🎟 Claim free ticket', gwMicro: 'free · 1 tap · 10 USDT giveaway every week',
-    subMenu: (c) => c ? '✅ Check your follow — claim the gift' : '🎁 Follow KAI on Telegram: +200 ₿P · 2 ₿ bombs · chapter 2', subWin: 'New Boss of the day tomorrow, 10 USDT giveaway every week. Follow so you don’t miss it: +200 ₿P for KAI on Telegram', subWinOk: 'New Boss of the day tomorrow — announced in @kai_games', subBtn: 'Follow KAI ›', subBtnOk: 'Boss of the day ›',
-    heroTitle: 'Follow KAI — get a gift', heroSub: '1 tap · free · the bot checks your follow', heroBtn: 'Follow', heroCheck: 'Check follow', heroDone: 'Following ✓ — chapter 2 unlocked', gift: ['+200 ₿P', '2 ₿ bombs', 'chapter 2'],
+    gwClaim: '🎟 10 USDT giveaway ticket ›', gwOffer: '🎟 10 USDT giveaway ticket ›', gwMicro: 'free · opens the giveaway bot',
+    subMenu: (c) => c ? '✅ Check your follow — claim the gift' : '🎁 Follow KAI on Telegram: +200 ₿P and 3 new bosses', subWin: 'Follow KAI on Telegram: +200 ₿P, new bosses and a 10 USDT giveaway every week', subWinOk: 'Boss of the day is announced in @kai_games', subBtn: 'Follow', subBtnOk: 'Boss of the day',
+    heroTitle: 'Follow KAI — get a gift', heroSub: '1 tap · free · the bot checks your follow', heroBtn: 'Follow', heroCheck: 'Check follow', heroDone: 'Following ✓ — new bosses unlocked', gift: ['+200 ₿P', '2 ₿ bombs', '+3 bosses'],
     legend: '⚡ LEGENDARY BLOCK!', newBest: '🔥 New best!',
-    detail: (n, l) => `blocks ${n} · legendary ${l}`, total: 'total', best: 'best', rounds: 'runs',
+    detail: (n, l) => `blocks ${n} · legendary ${l}`, recRow: (n, g) => `coins ${n} · gold ${g}`, total: 'total', best: 'best', rounds: 'runs',
   },
 }[lang];
 // 03.12: серия побед, добыча боя, карта-бонус
 const T2 = lang === 'ru' ? {
   streak: (n, m) => `🔥 Серия побед ${n} · награда ×${m}`, streakLost: (n) => `Серия ${n} прервана — начни новую`,
-  loot: (p, g, c, k) => `Добыча боя +${p} ₿P · сокровищ ${g} · лучшее комбо ×${c} · критов ${k}`,
+  // v16: в добыче только ненулевое
+  loot: (p, g, c, k) => [p && `+${p} ₿P`, g && `💰 ${g}`, c > 1 && `комбо ×${c}`, k && `крит ${k}`].filter(Boolean).join(' · '),
   cardsTitle: '🎴 Выбери карту-бонус', cardsGot: (t) => `Твоя карта: ${t}`, chip: (m) => `🔥×${m}`,
   bossProg: (n, t) => `Боссы ${n}/${t} · бей любого`, finalLocked: (n) => `🔒 Станок BRRR откроется, когда победишь всех боссов (осталось ${n})`,
-  finalOpen: '🖨 Все боссы повержены — Станок BRRR ждёт!', finalWin: `👑 СТАНОК ОСТАНОВЛЕН! Ты прошёл ${GN}`, toMap: '🗺 К карте', chDone: (n) => `🏁 Глава пройдена: +${n} ₿P`,
-  // v13: город
-  cityHi: '🏙 Город Биткоина: собирай ₿, ищи 3 тайных двора, заходи в двери боссов', toCity: '🏙 В город', again: '🏙 Ещё забег',
-  gold: '+5 ₿ ЗОЛОТОЙ БЛОК', chest: '📦 Мемпул-сундук! Вылетели ещё 3 блока', pad: '🌀 Телепорт — шорткат через город', padSecret: '🌀 Тайный телепорт!',
-  secret: (n, of) => `🗝 Тайный двор ${n}/${of} · +5`, rainWarn: '⛈ Халвинг близко — сейчас посыплются блоки!', rain: '⛈ ДОЖДЬ ХАЛВИНГА — лови блоки!',
-  raid: '🖨 Облава Станка! Беги от дронов BRRR', raided: '🖨 Дрон BRRR догнал: −2', raidEnd: '🖨 Облава кончилась',
-  gateGo: '⚔ В бой', gateNo: '🏃 Бежать дальше', gateBeaten: '✓ уже побеждён — можно ещё раз', cityDetail: (n, g, s) => `блоков ${n} · золотых ${g} · тайных дворов ${s}/3`,
+  finalOpen: '🖨 Все боссы повержены — Станок BRRR ждёт!', finalWin: `👑 СТАНОК ОСТАНОВЛЕН! Ты прошёл ${GN}`, toMap: '⚔ К боссам', chDone: (n) => `🏁 Глава пройдена: +${n} ₿P`,
+  // острова (эфир) и забег
+  gold: '+5 ₿ ЗОЛОТОЙ БЛОК', chest: '📦 Мемпул-сундук! Вылетели ещё 3 блока',
 } : {
   streak: (n, m) => `🔥 Win streak ${n} · reward ×${m}`, streakLost: (n) => `Streak of ${n} lost — start a new one`,
-  loot: (p, g, c, k) => `Fight loot +${p} ₿P · treasures ${g} · best combo ×${c} · crits ${k}`,
+  loot: (p, g, c, k) => [p && `+${p} ₿P`, g && `💰 ${g}`, c > 1 && `combo ×${c}`, k && `crit ${k}`].filter(Boolean).join(' · '),
   cardsTitle: '🎴 Pick a bonus card', cardsGot: (t) => `Your card: ${t}`, chip: (m) => `🔥×${m}`,
   bossProg: (n, t) => `Bosses ${n}/${t} · fight any`, finalLocked: (n) => `🔒 The BRRR Printer opens after you beat every boss (${n} left)`,
-  finalOpen: '🖨 All bosses down — the BRRR Printer awaits!', finalWin: `👑 PRINTER STOPPED! You beat ${GN}`, toMap: '🗺 To the map', chDone: (n) => `🏁 Chapter cleared: +${n} ₿P`,
-  cityHi: '🏙 Bitcoin City: grab ₿, find 3 secret yards, enter boss doors', toCity: '🏙 Back to the city', again: '🏙 Run again',
-  gold: '+5 ₿ GOLD BLOCK', chest: '📦 Mempool chest! 3 more blocks popped out', pad: '🌀 Teleport — a shortcut across town', padSecret: '🌀 Secret teleport!',
-  secret: (n, of) => `🗝 Secret yard ${n}/${of} · +5`, rainWarn: '⛈ Halving is near — blocks incoming!', rain: '⛈ HALVING RAIN — catch the blocks!',
-  raid: '🖨 Printer raid! Run from the BRRR drones', raided: '🖨 A BRRR drone got you: −2', raidEnd: '🖨 Raid is over',
-  gateGo: '⚔ Fight', gateNo: '🏃 Keep running', gateBeaten: '✓ already beaten — fight again', cityDetail: (n, g, s) => `blocks ${n} · gold ${g} · secret yards ${s}/3`,
+  finalOpen: '🖨 All bosses down — the Money Printer BRRR awaits!', finalWin: `👑 PRINTER STOPPED! You beat ${GN}`, toMap: '⚔ To bosses', chDone: (n) => `🏁 Chapter cleared: +${n} ₿P`,
+  gold: '+5 ₿ GOLD BLOCK', chest: '📦 Mempool chest! 3 more blocks popped out',
 };
 document.documentElement.lang = lang;
 document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = T[e.dataset.t]; });
@@ -158,21 +154,48 @@ const KEY = 'bh_me_v1';
 const cloud = tg?.CloudStorage && tg.isVersionAtLeast?.('6.9') ? tg.CloudStorage : null;
 const lsGet = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 const lsSet = (v) => { try { localStorage.setItem(KEY, v); } catch {} };
-function cloudGet() { return new Promise((res) => { if (!cloud) return res(null); try { cloud.getItem(KEY, (err, v) => res(err ? null : (v || null))); } catch { res(null); } setTimeout(() => res(null), 4000); }); }
+// v16 (QA): ошибка или таймаут облака ≠ «пусто» — { err: true }; успех — { v }. Иначе пустой прогресс затирал облако
+function cloudGet() { return new Promise((res) => { if (!cloud) return res({ v: null }); try { cloud.getItem(KEY, (err, v) => res(err ? { err: true } : { v: v || null })); } catch { res({ err: true }); } setTimeout(() => res({ err: true }), 4000); }); }
 function cloudSet(v) { return new Promise((res) => { if (!cloud) return res(false); try { cloud.setItem(KEY, v, (err, ok) => res(!err && ok !== false)); } catch { res(false); } setTimeout(() => res(false), 4000); }); }
 const parse = (v) => { try { const o = JSON.parse(v); return o && typeof o === 'object' ? o : null; } catch { return null; } };
 // pts — кошелёк (можно тратить), earned — заработано всего (под будущий учёт), ch — главы, coll — коллекция, q — задания
 const blank = () => ({ v: 2, pts: 0, earned: 0, total: 0, best: 0, rounds: 0, legend: 0, runs: [], ch: {}, coll: {}, q: {}, daily: { last: '', streak: 0 }, charge: 0, bombs: 0, upd: 0 });
 let me = blank();
+// v16 (QA): поля сохранения — по типам blank() и списку ниже; битое (coll:null, pts:"100", skins:"gold") → по умолчанию.
+// coll:null раньше вешал конец боя (endBattle), q/daily:null — меню
+const OPT = { beat: 'o', rare: 'o', boost: 'o', day: 'o', skins: 'a', chests: 'n', tickets: 'n', bonusFree: 'n', streak: 'n', bestStreak: 'n', friends: 'n', friendsAt: 'n', superNext: 'n', subN: 'n', vIntro: 'n', skin: 's', quizDay: 's' };
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x), isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+function fixSave(o) {
+  for (const [k, d] of Object.entries(blank())) {
+    const x = o[k];
+    if (Array.isArray(d) ? !Array.isArray(x) : typeof d === 'object' ? !isObj(x) : typeof d === 'number' ? !isNum(x) : typeof x !== typeof d) o[k] = d;
+  }
+  for (const [k, t] of Object.entries(OPT)) { if (!(k in o)) continue; const x = o[k]; if (!(t === 'o' ? isObj(x) : t === 'a' ? Array.isArray(x) : t === 'n' ? isNum(x) : typeof x === 'string')) delete o[k]; }
+  for (const k of Object.keys(o.coll)) if (!isNum(o.coll[k])) delete o.coll[k];
+  if (o.skins) o.skins = o.skins.filter((x) => typeof x === 'string');
+  if (typeof o.daily.last !== 'string') o.daily.last = ''; if (!isNum(o.daily.streak)) o.daily.streak = 0;
+  for (const k of Object.keys(o.ch)) if (!isObj(o.ch[k]) || !Array.isArray(o.ch[k].s)) delete o.ch[k];
+  return o;
+}
+let cloudBad = false;   // облако не прочиталось — в него не пишем, пока не прочитаем
 async function loadLocal() {
-  const a = parse(await cloudGet()), b = parse(lsGet());
+  const c = await cloudGet(); cloudBad = !!c.err;
+  const a = c.err ? null : parse(c.v), b = parse(lsGet());
   const pick = [a, b].filter(Boolean).sort((x, y) => (y.upd || y.rounds || 0) - (x.upd || x.rounds || 0))[0];
   const o = { ...blank(), ...(pick || {}) };
   if (!pick?.v) { o.pts = o.earned = o.total || 0; o.v = 2; }   // переход со старой версии: очки забегов → кошелёк
-  return o;
+  return fixSave(o);
 }
 let saveT = 0;
-function save() { me.upd = Date.now(); const v = JSON.stringify(me); lsSet(v); clearTimeout(saveT); saveT = setTimeout(() => cloudSet(v).then((ok) => { window.__saved = { cloud: ok, at: Date.now() }; }), 300); }
+function save() { me.upd = Date.now(); try { me.snd = audioPrefs?.get?.(); } catch {} const v = JSON.stringify(me); lsSet(v); clearTimeout(saveT); if (cloudBad) return; saveT = setTimeout(() => cloudSet(v).then((ok) => { window.__saved = { cloud: ok, at: Date.now() }; }), 300); }
+// облако не прочиталось при старте — раз в 10 с пробуем снова; прочли: свежее (upd) побеждает, флаг снимаем
+setInterval(async () => {
+  if (!cloudBad) return;
+  const c = await cloudGet(); if (c.err) return;
+  const r = parse(c.v); cloudBad = false;
+  if (r && (r.upd || 0) > (me.upd || 0) && (screen === 'menu' || screen === 'bosses')) { me = fixSave({ ...blank(), ...r }); inv(); renderPts(); if (screen === 'menu') renderMenu(); lsSet(JSON.stringify(me)); }
+  else save();
+}, 10000);
 function award(n, why) {
   if (!n) return; me.pts += n; me.earned += n; save();
   const p = $('ptsPlus'); p.textContent = '+' + fmt(n); p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
@@ -187,7 +210,8 @@ function renderPts() { $('ptsN').textContent = fmt(me.pts + live); $('qDot').cla
 let screen = 'menu';
 const SCREENS = ['menu', 'map', 'bosses', 'hud', 'over', 'battle', 'bover'];
 function go(name) {
-  closeSheets(); screen = name;
+  closeSheets(); screen = name; hideToast();
+  if (name === 'menu' || name === 'bosses') music.start?.('menu');   // v16: музыка меню (в бою/забеге — своя); hideToast — тост прошлого экрана не висит поверх нового
   // 03.12: меню — рисованная картинка (BRAND.art.menu): 3D-мир и шейдер в меню спят — легче для слабых телефонов
   const artMenu = name === 'menu' && !!BRAND.art?.menu;
   const fx = (name === 'menu' && !artMenu) || name === 'bover'; document.body.dataset.scr = name; fx ? bg.start() : bg.stop();
@@ -202,16 +226,18 @@ function go(name) {
 }
 function back() {
   if (closeSheets()) return;
-  if (screen === 'battle') { battle?.stop(); battle = null; stage?.stop(); stage = null; return openMap(); }
+  if (screen === 'battle' && battle && !battle.S?.over) return askGiveUp();   // v16: «‹» в бою — подтверждение
+  if (screen === 'battle') { clearTimeout(endT); battle?.stop(); battle = null; stage?.stop(); stage = null; return openMap(); }
   if (screen === 'over' || screen === 'bover') return openMap();
   if (screen === 'map' || screen === 'bosses') return go('menu');
 }
 $('bBack').onclick = back;
 function closeSheets() {
-  const open = ['top', 'invite', 'quests', 'coll', 'tut', 'rew'].some((s) => !$(s).classList.contains('hidden'));
-  ['top', 'invite', 'quests', 'coll', 'tut', 'rew'].forEach((s) => show(s, false)); return open;
+  const L6 = ['top', 'invite', 'quests', 'coll', 'tut', 'rew', 'giveup', 'quiz'];   // v16 (QA): и викторина
+  const open = L6.some((s) => !$(s).classList.contains('hidden'));
+  L6.forEach((s) => show(s, false)); document.body.classList.remove('sheeton'); return open;
 }
-function sheet(id) { show(id); tg?.BackButton?.show(); }
+function sheet(id) { show(id); document.body.classList.add('sheeton'); tg?.BackButton?.show(); }
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => { closeSheets(); if (screen === 'menu') tg?.BackButton?.hide(); }; });
 
 // ---------- карта главы ----------
@@ -293,7 +319,7 @@ function nodeTap(k) {
 // ---------- забег (остров) ----------
 let hunt = null;
 function startHunt(h) {
-  hunt = h; live = 0; inCity = false; inBonus = false; show('miniMap', false); show('gateCard', false); go('hud');
+  hunt = h; live = 0; inBonus = false; go('hud');
   $('hGoal').textContent = h ? T.goalHud(0, h.goal) : '';
   show('hGoal', !!h);
   const lv = h ? BRAND.levels[h.k] : null;
@@ -303,11 +329,11 @@ function startHunt(h) {
 }
 function starsFor(score, goal) { return score >= goal * 2 ? 3 : score >= Math.ceil(goal * 1.5) ? 2 : score >= goal ? 1 : 0; }
 function finishHunt() {
-  const G = game.G; go('over'); $('arrows').innerHTML = ''; show('miniMap', false); show('gateCard', false);
+  const G = game.G; go('over'); $('arrows').innerHTML = '';
   live = 0;
   const prevBest = me.best;
   me.rounds++; me.total += G.score; me.legend += G.l; me.best = Math.max(me.best, G.score);
-  me.runs = [...me.runs, { s: G.score, n: G.n, l: G.l, t: Math.floor(Date.now() / 1000) }].sort((x, y) => y.s - x.s).slice(0, 10);
+  me.runs = [...me.runs, { s: G.score, n: G.n, l: G.l, g: G.g || 0, t: Math.floor(Date.now() / 1000) }].sort((x, y) => y.s - x.s).slice(0, 10);
   me.charge += G.n + G.l * 5;
   award(G.score, 'hunt');
   $('oScore').textContent = G.score; $('oDetail').textContent = T.detail(G.n, G.l) + (G.score > prevBest && G.score > 0 ? ' · ' + T.newBest : '');
@@ -324,12 +350,10 @@ function finishHunt() {
   } else if (inBonus) {
     $('oDetail').textContent = T3.bonusDetail(G.n, G.g || 0, G.chests || 0); me.chests = (me.chests || 0) + (G.chests || 0);
     $('bNext').textContent = T3.toBosses; $('bNext').onclick = openBosses; show('bToMap', false);
-  } else if (inCity) {
-    $('oDetail').textContent = T2.cityDetail(G.n, G.g || 0, G.secrets || 0) + (G.score > prevBest && G.score > 0 ? ' · ' + T.newBest : '');
-    $('bNext').textContent = T2.again; $('bNext').onclick = startCity; show('bToMap', true);
   } else { $('bNext').textContent = T.play; $('bNext').onclick = () => openMap(); }
   $('bGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
-  $('bAgain').onclick = () => (inBonus ? startBonus() : inCity ? startCity() : startHunt(hunt));
+  const wasBonus = inBonus;   // v16 (QA): «Ещё раз» после бонус-забега — снова забег, а не остров
+  $('bAgain').onclick = () => (wasBonus ? startBonus() : startHunt(hunt));
   show('bAgain', !inBonus || bonusState().ready); inBonus = false;
   save(); haptic('ok');
 }
@@ -338,43 +362,49 @@ $('bToMap').onclick = () => openMap();
 // ---------- бой с боссом ----------
 let battle = null, fightCh = null, stage = null;
 // 01.12: тряска всего экрана боя на сильных ударах
+function tension() { const S = battle?.S; if (!S || !music.tension) return; music.tension(S.bossHp / S.bossMax < 0.3 ? 1 : S.kaiHp / S.kaiMax < 0.3 ? 0.6 : 0); }
 function bigShake() { document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake'); }
 function startBattle(ch, pre = {}) {
-  if (!pre.asked && !ch.test) return askQuiz((shield) => startBattle(ch, { asked: 1, shield }));
-  fightCh = ch; go('battle');
+  // v16: викторина — раз в день (первый бой дня), не перед каждым боем
+  if (!pre.asked && !ch.test && me.quizDay !== today()) return askQuiz((shield) => { me.quizDay = today(); save(); startBattle(ch, { asked: 1, shield }); });
+  clearTimeout(endT); fightCh = ch; go('battle'); supWas = false; firstFight = !!pre.first; handN = 0;
   const b = BRAND.bosses[ch.boss];
   const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
-  $('bName').textContent = L(b).toUpperCase(); $('bTip').textContent = L(b.tip);
-  const legend = () => { $('bLegend').innerHTML = BRAND.tokens.map((t) => `<span><img src="${icon(t.id, 48)}" alt="">${L(t)}</span>`).join(''); };
+  $('bName').textContent = L(b).toUpperCase(); $('bTip').textContent = L(b.tip); bossTip = L(b.tip);
+  // v16: в легенде полная подпись и короткая (на низких экранах видна короткая, в одну строку)
+  const legend = () => { $('bLegend').innerHTML = BRAND.tokens.map((t) => `<span><img src="${icon(t.id, 48)}" alt=""><b class="lf">${L(t)}</b><b class="ls">${T3.legShort[t.id] || L(t).split(' · ')[0]}</b></span>`).join(''); };
   legend(); logosReady.then(legend);
   $('kHpT').style.width = $('bHpT').style.width = '100%';
   const cv = $('board');
   battle?.stop(); stage?.stop();
-  stage = createStage($('stage'), { boss: ch.boss, bossImg: `media/art/boss-${ch.boss}.webp`, lang, skin: skinCol(), onImpact: (big, crit) => (crit ? sfx.crit() : sfx.hit(big)) });
+  stage = createStage($('stage'), { boss: ch.boss, bossImg: `media/art/boss-${ch.boss}.webp`, lang, skin: skinCol(), onImpact: (big, crit) => { if (crit) sfx.critLayer?.(); if (big || crit) bigShake(); } });   // v16: удар звучит из fighters (sfx.move), тряска — в момент удара
+  sfx.setBoss?.(ch.boss); music.start?.('fight', ch.boss);
   const boost = me.boost || {};
   taunt(b, 0);
   const sk = me.streak || 0; $('kStreak').textContent = T2.chip(streakMul(sk + 1)); show('kStreak', sk > 0);
   battle = createBattle(cv, {
     boss: ch.boss, bombs, shield: Math.min(40, (pre.shield || 0) + (boost.sh || 0)), superStart: Math.max(me.superNext ? BRAND.chest.superStart : 0, boost.sup || 0),
     onState: renderBattle,
-    onStrike: (info) => { stage?.strike(info); if (info.cascade >= 2 || info.special) bigShake(); sfx.pop(info.cascade); if (info.cascade) sfx.combo(info.cascade + 1); if (info.gold) { sfx.coin(); haptic('ok'); } renderBattle(battle?.S || null); },
+    waitStage: (cap) => (stage ? stage.idle(cap) : Promise.resolve()),   // v16: поле ждёт, пока сцена доиграет серию
+    onStrike: (info) => { stage?.strike(info); sfx.pop(info.cascade); tension(); if (info.cascade) sfx.combo(info.cascade + 1); if (info.gold) { sfx.coin(); haptic('ok'); } renderBattle(battle?.S || null); },
     onHit: (d, cascade) => { haptic(cascade ? 'heavy' : 'light'); },
-    onSwap: () => sfx.swap(),
+    onSwap: () => { sfx.swap(); handOff(); },
     onSpecial: (t) => (t === 'puppet' || t === 'bomb' ? sfx.boom() : sfx.special()),
     onSuper: (d) => { stage?.superMove(d); bigShake(); sfx.super(); },
     onAssist: (d) => { stage?.assist(d); sfx.special(); },
-    onBossHit: (hit, blocked) => { stage?.bossHit(hit, blocked); sfx.bossHit(!hit); if (hit) bigShake(); },
-    onBoss: (k) => { if (k === 'attack') { stage?.bossAttack(); haptic('heavy'); sfx.bossWarn(); taunt(b, 1); } else { stage?.bossTrick(k); toastMsg(T.toast[k] || ''); } },
+    onBossHit: (hit, blocked) => { stage?.bossHit(hit, blocked); hit >= 18 ? sfx.bossHitHeavy?.() : sfx.bossHit(!hit); if (hit) bigShake(); tension(); },
+    onBoss: (k) => { if (k === 'attack') { stage?.bossAttack(); haptic('heavy'); taunt(b, 1); } else { stage?.bossTrick(k); toastMsg(T.toast[k] || ''); } },
     onFee: (n) => { stage?.fee(n); },
     onToast: (k) => { toastMsg(T.toast[k]); if (k === 'nomatch' || k === 'ice') sfx.bad(); },
     onMake: (id) => { const h = BRAND.heroes.find((x) => x.id === id); if (h) toastMsg(T.toast.made(L(h))); haptic('medium'); sfx.card(); },
-    onEnd: (kind, S) => { stage?.end(kind); kind === 'win' ? sfx.win() : sfx.lose(); endBattle(kind, S); },
+    onEnd: (kind, S) => { stage?.end(kind); if (kind === 'win') { music.stop?.(0.4); setTimeout(() => sfx.win(), 1600); } else { music.stop?.(0.3); sfx.lose(); } endBattle(kind, S); },
   });
   me.boost = null;
   // ₿-бомбы из забегов потрачены
   me.charge = Math.max(0, me.charge - Math.max(0, bombs - me.bombs) * BRAND.charge.per); me.bombs = Math.max(0, me.bombs - bombs); save();
   me.superNext = 0;
   window.__battle = battle; window.__stage = stage;
+  if (firstFight) handLater(1500);   // v16: первый бой — показываем рукой, какой ход сделать
   const fr = me.friends || 0; show('bFriend', fr > 0); $('bFriend').classList.remove('used');
   $('bFriend').onclick = () => { if (battle?.S.assisted) return; battle?.assist(20 + 5 * Math.min(fr, 6)); $('bFriend').classList.add('used'); toastMsg(lang === 'ru' ? '👥 Друг пришёл на помощь!' : '👥 Your friend jumps in!'); haptic('heavy'); };
 }
@@ -393,14 +423,43 @@ function renderBattle(S) {
   $('kHp').style.width = $('kHpT').style.width = kp; $('kHpN').textContent = `${S.kaiHp}`;
   if (S.bossHp > 0 && S.bossHp <= S.bossMax * 0.25) stage?.lowHp();
   $('kSh').textContent = '🛡 ' + S.shield; $('kSup').style.width = S.superP + '%';
-  $('bSuper').classList.toggle('ready', S.superP >= 100);
+  const sup = S.superP >= 100; $('bSuper').classList.toggle('ready', sup); $('kSupP').textContent = sup ? '' : Math.floor(S.superP) + '%';
+  if (sup && !supWas && !S.over) { toastMsg(T3.superReady, true); haptic('medium'); } supWas = sup;
+  // v16: подсказка под ареной — совет по ходу боя, иначе фишка босса
+  $('bTip').textContent = S.over ? bossTip : S.kaiHp <= S.kaiMax * 0.35 ? T3.adv.heal : S.toBoss <= 1 ? T3.adv.strike : sup ? T3.adv.sup : bossTip;
   $('bTurn').textContent = T.bossTurn(S.toBoss); $('bTurn').classList.toggle('warn', S.toBoss <= 1);
   live = S.loot || 0; renderPts();   // 03.12: добыча боя видна в плашке очков сразу
   void b;
+  if (firstFight && !S.over) handLater(2500);
+}
+// v16: рука-подсказка в первом бою — ведёт от шарика к соседу (ход из battle.options())
+let supWas = false, firstFight = false, bossTip = '', handT = 0, handN = 0;
+function handOff() { clearTimeout(handT); $('bHand').classList.remove('on'); }
+function handLater(ms) {
+  clearTimeout(handT); if (handN >= 3) return;
+  handT = setTimeout(() => {
+    if (!battle || battle.busy || battle.S?.over || screen !== 'battle') return handLater(800);
+    const mv = battle.options?.()?.[0]?.m; if (!mv) return;
+    const r = $('board').getBoundingClientRect(), sc = $('battle').getBoundingClientRect(), c = r.width / 7;
+    const at = ([y, x]) => [r.left - sc.left + (x + 0.5) * c, r.top - sc.top + (y + 0.5) * c];
+    const [a, b2] = [at(mv[0]), at(mv[1])], h = $('bHand');
+    h.style.left = a[0] + 'px'; h.style.top = a[1] + 'px'; h.style.setProperty('--dx', (b2[0] - a[0]) + 'px'); h.style.setProperty('--dy', (b2[1] - a[1]) + 'px');
+    h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); handN++;
+  }, ms);
+}
+function askGiveUp() {
+  $('giveH').textContent = T3.giveH; $('giveP').textContent = T3.giveP; $('giveNo').textContent = T3.giveNo; $('giveYes').textContent = T3.giveYes;
+  sheet('giveup'); haptic('light');
+  $('giveNo').onclick = () => closeSheets();
+  $('giveYes').onclick = () => { closeSheets(); handOff(); clearTimeout(endT); battle?.stop(); battle = null; stage?.stop(); stage = null; openBosses(); };
 }
 $('bSuper').onclick = () => { battle?.superHit(); haptic('heavy'); };
-const sndIcon = () => { $('bSnd').textContent = sfx.on ? '🔊' : '🔇'; };
-$('bSnd').onclick = () => { sfx.toggle(); sndIcon(); }; sndIcon();
+const sndIcon = () => { const a = audioPrefs?.get?.() || { sfx: sfx.on, music: true }; $('bSnd').textContent = a.sfx ? '🔊' : '🔇'; $('mSnd').textContent = a.sfx ? '🔊' : '🔇'; $('mMus').classList.toggle('off', !a.music); };
+$('bSnd').onclick = () => { sfx.setOn ? sfx.setOn(!sfx.on) : sfx.toggle(); sndIcon(); save(); };
+$('mSnd').onclick = () => { sfx.setOn ? sfx.setOn(!sfx.on) : sfx.toggle(); sndIcon(); save(); };
+$('mMus').onclick = () => { music.setOn?.(!music.on); sndIcon(); save(); };
+sndIcon();
+document.addEventListener('click', (e) => { if (e.target.closest('button') && screen !== 'battle') sfx.tap?.(); }, true);
 // серия побед: множитель награды за победу номер n подряд (1-я — ×1, 2-я — ×1,1 … до ×1,5)
 const streakMul = (n) => +(1 + BRAND.streak.step * Math.min(Math.max(0, n - 1), BRAND.streak.max)).toFixed(1);
 // карта-бонус после победы: 3 рубашкой вверх, открываешь одну — остальные показываются («что могло быть»)
@@ -424,8 +483,9 @@ function endBattle(kind, S) {
   for (const [t, n] of Object.entries(S.made)) me.coll[t] = (me.coll[t] || 0) + n;
   const st = fightCh.daily ? {} : chState(fightCh.id); const b = BRAND.bosses[fightCh.boss];
   const wasBeat = !!beat()[fightCh.boss];
-  setTimeout(() => {
-    battle?.stop(); battle = null; stage?.stop(); stage = null; go('bover');
+  // v16 (QA): награды и экран итога готовим сразу (экран скрыт), а через 2,6–2,9 с (добивание и K.O.) только показываем.
+  // Ушёл «‹» до таймера — clearTimeout(endT): итог не всплывёт поверх нового экрана, а награды уже начислены.
+  const fill = () => {
     const win = kind === 'win';
     $('boKick').textContent = win ? T.winKick : T.loseKick; $('boTitle').textContent = win ? T.win : T.lose;
     $('boTitle').classList.toggle('lose', !win);
@@ -434,7 +494,8 @@ function endBattle(kind, S) {
     const was = me.streak || 0; me.streak = win ? was + 1 : 0; me.bestStreak = Math.max(me.bestStreak || 0, me.streak);
     const mul = win ? streakMul(me.streak) : 1, loot = Math.round((S.loot || 0) * mul); live = 0;
     if (loot) award(loot, 'loot');
-    $('boLoot').innerHTML = `<span>${T2.loot(loot, S.gold || 0, S.maxCombo || 1, S.crits || 0)}</span>` + (win && me.streak > 1 ? `<span class="fire">${T2.streak(me.streak, mul)}</span>` : !win && was > 1 ? `<span>${T2.streakLost(was)}</span>` : '');
+    const lootTxt = T2.loot(loot, S.gold || 0, S.maxCombo || 1, S.crits || 0);
+    $('boLoot').innerHTML = (lootTxt ? `<span>${lootTxt}</span>` : '') + (win && me.streak > 1 ? `<span class="fire">${T2.streak(me.streak, mul)}</span>` : !win && was > 1 ? `<span>${T2.streakLost(was)}</span>` : '');
     show('boCards', false); if (win) dealCards();
     $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;   // 03.12: раньше для «Босса дня» кнопка билета оставалась пустой
     const rw = (n) => Math.round(n * mul);
@@ -457,7 +518,6 @@ function endBattle(kind, S) {
       const nextOpen = chDone && chOpen(chIdx + 1);
       $('boMain').textContent = nextOpen ? `▶ ${lang === 'ru' ? 'Глава' : 'Chapter'} ${BRAND.chapters[chIdx + 1].id}` : T2.toMap;
       $('boMain').onclick = () => nextOpen ? openMap(chIdx + 1) : openMap();
-      if (fightCh.fromCity) { $('boMain').textContent = T2.toCity; $('boMain').onclick = startCity; }
       haptic('ok');
     } else { $('boMain').textContent = T.fight; $('boMain').onclick = () => fightCh.daily ? openDay() : startBattle(fightCh); }
     if (!win || fightCh.daily) show('boChest', false);
@@ -466,15 +526,19 @@ function endBattle(kind, S) {
     $('boShare').onclick = () => shareLink(T.shareWinText(L(b)));
     afterFight(win, win && !wasBeat && !fightCh.daily);
     save();
-  }, kind === 'win' ? 2900 : 2600);   // 01.12: сначала добивание и K.O. на сцене
+  };
+  fill();
+  clearTimeout(endT);
+  endT = setTimeout(() => { endT = 0; battle?.stop(); battle = null; stage?.stop(); stage = null; go('bover'); }, kind === 'win' ? 2900 : 2600);   // 01.12: сначала добивание и K.O. на сцене
 }
-$('boMap').onclick = () => openMap();
+let endT = 0;
 
 // 30.11 розыгрыш KAI (kai/tggrow.py): сыграл раунд → «Забрать билет» → бот получает /start gwplay и даёт билет
 function claimTicket() {
   const url = `https://t.me/${BRAND.giveawayBot}?start=gwplay`;
   haptic('ok');
-  if (tg?.openTelegramLink) { tg.openTelegramLink(url); setTimeout(() => { try { tg.close(); } catch {} }, 400); } else open(url, '_blank');
+  // v16: без tg.close() — игра остаётся открытой; это одна строка-ссылка внизу итога
+  if (tg?.openTelegramLink) tg.openTelegramLink(url); else open(url, '_blank');
 }
 $('bGw').onclick = claimTicket; $('boGw').onclick = claimTicket;
 
@@ -497,7 +561,7 @@ async function bossOfDay() {
 async function openDay() {
   if (me.day?.date !== today()) me.day = { date: today(), fights: 0, won: 0 };
   const left = BRAND.daily.fights - me.day.fights;
-  if (left <= 0) { toastMsg(T.dayNone); return go('menu'); }
+  if (left <= 0) { go('menu'); return toastMsg(T.dayNone); }
   const info = await bossOfDay();
   me.day.fights++; save();
   startBattle({ id: 'day', boss: info.boss, daily: true });
@@ -511,12 +575,12 @@ function askQuiz(done) {
   const order = opts.map((o, i) => i).sort(() => Math.random() - 0.5);
   $('qzQ').textContent = q; $('qzR').textContent = '';
   $('qzO').innerHTML = order.map((i) => `<button class="btn alt" data-i="${i}">${opts[i]}</button>`).join('');
-  show('quiz'); window.__quizRight = right;
+  show('quiz'); tg?.BackButton?.show(); window.__quizRight = right;
   $('qzO').querySelectorAll('button').forEach((b) => { b.onclick = () => {
     const ok = +b.dataset.i === right; b.classList.add(ok ? 'right' : 'wrong'); haptic(ok ? 'ok' : 'heavy');
     $('qzO').querySelectorAll('button').forEach((x) => { x.disabled = true; if (+x.dataset.i === right) x.classList.add('right'); });
     $('qzR').textContent = ok ? T.quizOk : T.quizNo(opts[right]);
-    setTimeout(() => { show('quiz', false); done(ok ? BRAND.quiz.shield : 0); }, 1300);
+    setTimeout(() => { if ($('quiz').classList.contains('hidden')) return; show('quiz', false); done(ok ? BRAND.quiz.shield : 0); }, 1300);   // закрыли «‹» — бой не начинаем
   }; });
 }
 
@@ -544,11 +608,11 @@ function renderSub() {
   b.onclick = () => { openQuests(); questTap('tg'); };
 }
 function renderBossSub(win) {
-  const box = $('boSub'); show('boSub', !!win); if (!win) return;
-  const done = !!me.q.tg;
-  box.innerHTML = `<span>${done ? T.subWinOk : T.subWin}</span><div class="subbtns">`
-    + (done ? '' : `<button class="btn mini main" data-s="tg">${T.subBtn}</button>`)
-    + `<button class="btn mini ${done ? 'main' : 'alt'}" data-s="day">${T.subBtnOk}</button></div>`;
+  // v16: зов в канал — только без подписки и раз в 3 победы (1-я, 4-я, 7-я…), иначе экран итога перегружен
+  const done = !!me.q.tg; let on = !!win && !done;
+  if (on) { me.subN = (me.subN || 0) + 1; on = me.subN % 3 === 1; }
+  const box = $('boSub'); show('boSub', on); if (!on) return;
+  box.innerHTML = `<span>${T.subWin}</span><div class="subbtns"><button class="btn mini main" data-s="tg">${T.subBtn}</button></div>`;
   box.querySelectorAll('button[data-s]').forEach((b) => { b.onclick = () => {
     haptic('light');
     if (b.dataset.s === 'tg') { go('menu'); openQuests(); return questTap('tg'); }   // бонус и проверка — тем же заданием
@@ -591,7 +655,7 @@ function questTap(id) {
   }
   if (qWait[id] && Date.now() >= qWait[id]) {   // X: проверить нельзя — бонус без проверки (в учёте verified: false)
     me.q[id] = { at: Date.now(), verified: false }; q.gift?.(); award(q.pts, id); delete qWait[id];
-    if (id === 'tg') toastMsg(lang === 'ru' ? '🔓 Глава 2 открыта · +2 ₿-бомбы' : '🔓 Chapter 2 unlocked · +2 ₿ bombs');
+    if (id === 'tg') toastMsg(lang === 'ru' ? '🔓 Новые боссы открыты · +2 ₿-бомбы' : '🔓 New bosses unlocked · +2 ₿ bombs');
     return renderQuests();
   }
   qWait[id] = Date.now() + q.wait * 1000;
@@ -617,7 +681,7 @@ function openColl() {
 function openTop() {
   sheet('top'); $('top').querySelector('h2').textContent = T.myTitle;
   const runs = me.runs || [];
-  $('topList').innerHTML = runs.length ? runs.map((r, i) => `<li><span class="r">${i + 1}</span><span class="n">${T.detail(r.n, r.l)}</span><span class="s">${r.s}</span></li>`).join('') : `<li>${T.empty}</li>`;
+  $('topList').innerHTML = runs.length ? runs.map((r, i) => `<li><span class="r">${i + 1}</span><span class="n">${T.recRow(r.n, r.g || 0)}</span><span class="s">${r.s}</span></li>`).join('') : `<li>${T.empty}</li>`;
   $('topMe').textContent = T.soon;
 }
 function refLink() { const id = tgUser?.id || devUser?.id || 0; return `https://t.me/${BOT}?start=r${id}`; }
@@ -630,95 +694,42 @@ $('bTop').onclick = openTop; $('bInvite').onclick = openInvite;
 $('bShare').onclick = () => shareLink(T.shareText);
 $('bCopy').onclick = async () => { try { await navigator.clipboard.writeText(refLink()); $('bCopy').textContent = T.copied; } catch {} };
 $('bPlay').onclick = () => openMap(chOpen(1) && chState(1).boss ? 1 : 0);
-$('bFree').onclick = () => startCity();
-
-// ---------- v13: город Биткоина (city.js) — большой забег, входы к боссам, миникарта ----------
-let inCity = false;
-const cityLocks = () => BRAND.chapters.flatMap((c, k) => (chOpen(k) ? [] : chBosses(c)));
-function startCity() {
-  hunt = null; inCity = true; live = 0; go('hud'); show('hGoal', false); show('gateCard', false); show('miniMap', true);
-  game.start({ city: 1, time: BRAND.city?.time || 90 });
-  game.city.setGates(beat(), bossesLeft() === 0, cityLocks());
-  miniBase = null; haptic('medium'); setTimeout(() => toastMsg(T2.cityHi, true), 250);
-}
-function bankRun() {   // вошёл к боссу посреди забега — очки забега засчитываем
-  const G = game.G; game.end(); inCity = false; show('miniMap', false); $('arrows').innerHTML = '';
-  if (G.score > 0) { me.rounds++; me.total += G.score; me.legend += G.l; me.best = Math.max(me.best, G.score); me.charge += G.n + G.l * 5; award(G.score, 'hunt'); save(); }
-}
-function cityGate(id) {
-  const ci = BRAND.chapters.findIndex((c) => chBosses(c).includes(id)), ch = BRAND.chapters[ci], b = BRAND.bosses[id];
-  if (!ch || !b) return;
-  if (ch.final && ch.boss === id && bossesLeft() > 0) { toastMsg(T2.finalLocked(bossesLeft()), true); haptic('light'); return; }
-  if (!chOpen(ci)) { toastMsg(T.chLocked[ch.gate] || T.locked, true); haptic('light'); return; }
-  game.pause(true); haptic('medium');
-  $('gcImg').style.backgroundImage = `url(media/art/boss-${id}.webp)`; $('gcName').textContent = L(b).toUpperCase();
-  $('gcTip').textContent = L(b.tip); $('gcSay').textContent = beat()[id] ? T2.gateBeaten : '«' + (L(b.say)?.[0] || '') + '»';
-  $('gcGo').textContent = T2.gateGo; $('gcNo').textContent = T2.gateNo; show('gateCard', true);
-  $('gcGo').onclick = () => { show('gateCard', false); bankRun(); chIdx = ci; startBattle({ ...ch, boss: id, fromCity: 1 }); };
-  $('gcNo').onclick = () => { show('gateCard', false); game.pause(false); };
-}
-// миникарта: круг в углу, повёрнута как камера; тап — KAI бежит туда
-let miniBase = null; const MM_ROT = -30 * Math.PI / 180;
-function miniDraw() {
-  const C = game.city, cv = $('miniMap'), x = cv.getContext('2d'), W = cv.width, N = C.TN;
-  if (!miniBase) {
-    miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = N * 6; const b = miniBase.getContext('2d');
-    const COL = { '#': '#2b3354', s: '#2b3354', P: '#1f8a4c', G: '#ff9a1f', '.': '#0b0e1a', '$': '#0b0e1a', o: '#3b2a63', S: '#ffb02e', g: '#1d5a30', t: '#2f9a4a' };
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { b.fillStyle = COL[C.tiles[i][j]] || '#0b0e1a'; b.fillRect(i * 6, j * 6, 6, 6); }
-  }
-  x.clearRect(0, 0, W, W); x.save(); x.translate(W / 2, W / 2); x.rotate(MM_ROT); x.translate(-W / 2, -W / 2);
-  x.drawImage(miniBase, 0, 0, W, W);
-  const k = W / (N * C.TS), off = (N * C.TS) / 2, P = (wx, wz) => [(wx + off) * k, (wz + off) * k], G = game.G;
-  const dot = (wx, wz, r, c) => { const [a, bb] = P(wx, wz); x.fillStyle = c; x.beginPath(); x.arc(a, bb, r, 0, 7); x.fill(); };
-  for (const s of C.secrets) if (G.found?.has(s.i * 100 + s.j)) dot(s.x, s.z, 4, '#ffd35a');
-  for (const p of C.pads) if (!p.secret) dot(p.x, p.z, 2.5, '#19e3ff');
-  for (const gt of C.gates) dot(gt.fx, gt.fz, gt.final ? 5 : 3.5, beat()[gt.id] ? '#3dff8a' : gt.final ? '#ff4f6a' : '#ff9a1f');
-  for (const bl of G.blocks) dot(bl.g.position.x, bl.g.position.z, bl.kind === 'gold' || bl.legend ? 3 : 2, bl.fud ? '#ff2850' : bl.legend ? '#ff4fae' : bl.kind === 'gold' ? '#ffd35a' : bl.kind === 'chest' ? '#c58bff' : '#ffb02e');
-  for (const d of C.drones) if (d.on) dot(d.x, d.z, 3.5, '#3dff8a');
-  const kp = game.kaiPos(); dot(kp.x, kp.z, 4.5, '#ffffff'); dot(kp.x, kp.z, 2.5, '#19e3ff');
-  x.restore();
-}
-$('miniMap').addEventListener('pointerdown', (e) => {
-  e.stopPropagation(); if (!inCity || game.G.state !== 'play') return;
-  const r = $('miniMap').getBoundingClientRect(), C = game.city;
-  let px = e.clientX - r.left - r.width / 2, py = e.clientY - r.top - r.height / 2;
-  const c = Math.cos(-MM_ROT), sn = Math.sin(-MM_ROT); [px, py] = [px * c - py * sn, px * sn + py * c];
-  const size = C.TN * C.TS; game.goTo(px / r.width * size, py / r.height * size); haptic('light');
-});
+// v16 (QA): код города (startCity, cityGate, миникарта, #bFree) удалён — world.js его больше не строит. Острова оставлены: на них идёт эфир
 
 // ---------- управление и HUD забега ----------
 $('world').addEventListener('pointerdown', (e) => { if (game.G.state === 'play') { game.tap(e.clientX, e.clientY); haptic('light'); } });
-let toastT = 0, miniT = 0;
-function toastMsg(text, lg) { const t = $('toast'); t.textContent = text; t.className = 'on' + (lg ? ' lg' : ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, lg ? 1600 : 1400); }
+let toastT = 0;
+// v16: тост горит столько, чтобы успеть прочитать (длинный — дольше)
+function toastMsg(text, lg) { const t = $('toast'); if (!text) return; t.textContent = text; t.className = 'on' + (lg ? ' lg' : ''); clearTimeout(toastT); toastT = setTimeout(hideToast, Math.min(5000, (lg ? 2500 : 1400) + String(text).length * (lg ? 40 : 25))); }
+function hideToast() { clearTimeout(toastT); const t = $('toast'); if (t) t.className = ''; }
 document.body.appendChild($('toast'));   // тост виден на всех экранах
+let vStreak = 0, vLast = 0, lastTick = 0;
+function vSound(ev) {   // v16: звуки бонус-забега
+  if (ev.type === 'collect') { if (ev.kind === 'gold') sfx.vgold?.(); else if (ev.kind === 'runner') sfx.vrunner?.(); else if (ev.kind !== 'chest') { const n = performance.now(); vStreak = n - vLast < 1500 ? vStreak + 1 : 0; vLast = n; sfx.vcoin?.(vStreak); } }
+  else if (ev.type === 'fud') sfx.vfud?.(); else if (ev.type === 'wave') sfx.vwave?.(); else if (ev.type === 'vchestup') sfx.vchestUp?.(); else if (ev.type === 'vchest') sfx.vchest?.();
+  else if (ev.type === 'over') { sfx.vover?.(); music.start?.('menu'); }
+}
 function hud() {
   const G = game.G;
   for (const ev of game.takeEvents()) {
+    if (inBonus) vSound(ev);
     if (ev.type === 'collect') { if (ev.kind === 'gold') toastMsg(T2.gold, true); else if (ev.kind !== 'chest') toastMsg(inBonus ? `+${ev.pts} ₿P${ev.kind === 'runner' ? ' · ' + T3.runner : ''}` : `+${ev.pts}  ${ev.num}`, ev.legend); haptic(ev.legend || ev.kind === 'gold' ? 'heavy' : 'light'); }
     else if (ev.type === 'legend') { toastMsg(T.legend, true); haptic('medium'); }
     else if (ev.type === 'car') { toastMsg(T.haz.car); haptic('heavy'); }
     else if (ev.type === 'burn') { toastMsg(T.haz.burn, true); haptic('heavy'); }
-    else if (ev.type === 'fud') { toastMsg(T.haz.fud, true); haptic('heavy'); }
+    else if (ev.type === 'fud') { toastMsg(inBonus ? T3.vfud : T.haz.fud, true); haptic('heavy'); }
     else if (ev.type === 'lavawarn') { toastMsg(T.haz.warn, true); haptic('medium'); }
     else if (ev.type === 'over') finishHunt();
     else if (ev.type === 'chest') { toastMsg(T2.chest, true); haptic('medium'); }
-    else if (ev.type === 'pad') { toastMsg(ev.secret ? T2.padSecret : T2.pad, ev.secret); haptic('medium'); }
-    else if (ev.type === 'secret') { toastMsg(T2.secret(ev.n, ev.of), true); haptic('heavy'); }
-    else if (ev.type === 'rainwarn') { toastMsg(T2.rainWarn, true); haptic('medium'); }
-    else if (ev.type === 'rain') { toastMsg(T2.rain, true); haptic('heavy'); }
-    else if (ev.type === 'raid') { toastMsg(T2.raid, true); haptic('heavy'); }
-    else if (ev.type === 'raided') { toastMsg(T2.raided, true); haptic('heavy'); }
-    else if (ev.type === 'raidend') toastMsg(T2.raidEnd);
-    else if (ev.type === 'gate') cityGate(ev.id);
     else if (ev.type === 'wave') { toastMsg(T3.wave(ev.room)); haptic('light'); }
     else if (ev.type === 'vchestup') { toastMsg(T3.vchestUp, true); haptic('medium'); }
     else if (ev.type === 'vchest') { toastMsg(T3.vchest, true); haptic('heavy'); }
   }
-  if (inCity && screen === 'hud' && (miniT = (miniT + 1) % 4) === 0) miniDraw();
   if (G.state === 'play' && screen === 'hud') {
     if (live !== G.score) { live = G.score; renderPts(); }
     if (hunt) { $('hGoal').textContent = T.goalHud(G.score, hunt.goal); $('hGoal').classList.toggle('ok', G.score >= hunt.goal); }
     const s = Math.ceil(G.left); $('hTime').textContent = s; $('hTime').classList.toggle('low', s <= 10);
+    if (inBonus && s <= 5 && s > 0 && s !== lastTick) { lastTick = s; sfx.tick?.(s === 1); music.tension?.(1); }
     const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
     $('arrows').innerHTML = game.markers().filter((m) => m.off).map((m) => {
       const a = Math.atan2(-m.y, m.x); const k = Math.min((cx - 26) / Math.abs(Math.cos(a) || 1e-6), (cy - 90) / Math.abs(Math.sin(a) || 1e-6));
@@ -730,7 +741,7 @@ function hud() {
 requestAnimationFrame(hud);
 window.__bg = bg;
 window.__game = game; window.__stars = STARS.enabled;
-window.__app = { startCity, cityGate, screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), streamBoss: (boss) => startBattle({ id: 'live', boss, daily: true }, { asked: 1 }), bosses: BRAND.bosses,openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go, startBonus, openBosses, openRew, showTut, renderMenu };
+window.__app = { screen: () => screen, chapters: BRAND.chapters, streamFight: (i) => startBattle(BRAND.chapters[i], { asked: 1 }), streamBoss: (boss) => startBattle({ id: 'live', boss, daily: true }, { asked: 1 }), bosses: BRAND.bosses,openMap, startBattle: (i = 0) => startBattle(BRAND.chapters[i]), fight: (b) => startBattle({ id: 'test', boss: b, daily: true, test: true }), quiz: askQuiz, openDay, startHunt, openQuests, openColl, me: () => me, go, startBonus, openBosses, openRew, showTut, renderMenu };
 void HERO_IDS; void ONLINE; void API; void initData;
 
 // код задания от бота: ?qv=<base64 JSON>.<подпись r||s> — проверяем подпись открытым ключом и что код наш и свежий
@@ -740,67 +751,86 @@ async function applyQuestCode(code) {
     const key = await crypto.subtle.importKey('jwk', { ...BRAND.questKey, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
     const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, un(sig), new TextEncoder().encode(body));
     const d = JSON.parse(new TextDecoder().decode(un(body)));
-    if (!ok || String(d.u) !== String(tgUser?.id) || Date.now() / 1000 - d.t > 3600) return false;
+    if (!ok || String(d.u) !== String(tgUser?.id) || Date.now() / 1000 - d.t > 3600) { qvBad(); return false; }   // v16 (QA): не молчим
     me.friends = Math.max(me.friends || 0, d.f || 0); me.friendsAt = Date.now();
     if (d.tg) {
       const was = me.q.tg;
       me.q.tg = { at: Date.now(), verified: true };
       if (!was) { me.bombs += 2; award(BRAND.reward.tg, 'tg-verified'); }
-      toastMsg(lang === 'ru' ? '✅ Подписка проверена ботом · глава 2 открыта' : '✅ Follow verified by the bot · chapter 2 unlocked', true);
-    } else toastMsg(lang === 'ru' ? 'Бот не видит подписку на канал KAI' : 'The bot doesn’t see your KAI follow', true);
+      toastMsg(lang === 'ru' ? '✅ Подписка есть — новые боссы открыты' : '✅ Follow verified — new bosses unlocked', true);
+    } else toastMsg(lang === 'ru' ? 'Бот не видит подписку — подпишись и нажми «Проверить» ещё раз' : 'The bot doesn’t see your follow — follow and tap “Check” again', true);
     save(); return true;
-  } catch (e) { console.warn('qv', e); return false; }
+  } catch (e) { console.warn('qv', e); qvBad(); return false; }
 }
+function qvBad() { toastMsg(lang === 'ru' ? 'Код проверки устарел — нажми «Проверить» в Заданиях ещё раз' : 'The check code expired — tap “Check” in Quests again', true); }
 window.__applyQuestCode = applyQuestCode;
 
 // =====================================================================================
 // v14 (03.12, владелец: «при входе непонятно, что делать»): главный экран «В БОЙ», выбор босса, обучение в 3 шага,
 // награды (₿P, редкие токены, сундуки, усилители, скины KAI), бонус-забег 30 с в Хранилище — билет за победу или раз в 4 ч.
 // =====================================================================================
+const N0 = chBosses(BRAND.chapters[0]).length;   // v16: сколько боссов открыто с первого входа
 const T3 = lang === 'ru' ? {
   play: '⚔ В БОЙ', playSub: (n, t) => (n ? `боссы ${n}/${t} · бей любого` : 'шарики 3 в ряд = удары KAI'),
   bonus: '🏃 Бонус-забег', bonusReady: (n) => (n > 1 ? `готов · билетов ${n}` : 'готов · 30 секунд'), bonusWait: (t) => `через ${t} · или победи босса`,
-  rew: '🎁 Награды', bossesT: '// ВЫБЕРИ БОССА', prog: (n, t) => `Побеждено ${n} из ${t} · после всех — финал: Станок BRRR`,
-  beat: '✓ ПОБЕЖДЁН · ещё раз', fight: '⚔ В БОЙ', finalLock: (n) => `🔒 откроется после всех (ещё ${n})`,
+  rew: '📦 Награды', bossesT: '// ВЫБЕРИ БОССА', prog: (n, t) => `Побеждено ${n} из ${t} · победи всех — откроется финал`,
+  beat: '✓ ПОБЕЖДЁН · ещё раз', fight: '⚔ В БОЙ', finalLock: (n) => `🔒 Победи всех боссов (осталось ${n})`,
   tut: [
-    ['Бой шариками', 'Меняй местами соседние значки: 3 в ряд — KAI бьёт. Цепочка — серия ударов, 4 и больше — спецприём. Bitcoin бьёт, DMT-NAT пинает, TAP — щит, Trac лечит, Ordinals копит суперудар.'],
-    ['Выбирай любого босса', '9 боссов крипто-мира — в любом порядке. Победишь всех — откроется финал: Печатный Станок BRRR.'],
+    ['Бой шариками', 'Меняй соседние шарики: 3 в ряд — KAI бьёт, 4 и больше — спецприём. Что делает каждый шарик — внизу экрана боя.'],
+    ['Выбирай босса', `Начни с любого из ${N0} боссов — остальные откроются по ходу. Победишь всех — финал: Печатный Станок BRRR.`],
     ['Награды и бонус', 'За победу — ₿P, редкие токены, сундуки, усилители и скины KAI. И билет в бонус-забег: 30 секунд собираешь монеты в Хранилище биткоинов.'],
   ],
+  tutChips: ['₿P', 'сундук', 'забег'],
   next: 'Дальше ▶', go: '⚔ В бой!', skip: 'Пропустить',
-  rewH: '🎁 Награды', pts: 'Очки ₿P', rare: 'Редкие токены', chests: 'Сундуки', open: '📦 Открыть сундук', boosts: 'Усилители на следующий бой', skins: 'Скины KAI',
-  wear: 'Надеть', worn: '✓ надет', skinNeed: (n) => `победи ${n} боссов`, skinChest: 'выпадает из сундука', noBoost: 'пока нет — после победы выбери карту-бонус', coll: '🧩 Коллекция значков',
+  rewH: '📦 Награды', pts: 'Очки ₿P', rare: 'Редкие токены', chests: 'Сундуки', open: '📦 Открыть сундук', boosts: 'Усилители на следующий бой', skins: 'Скины KAI',
+  wear: 'Надеть', worn: '✓ надет', skinNeed: (n) => `победи ${n} боссов`, skinChest: 'выпадает из сундука', noBoost: 'пока нет — после победы выбери карту-бонус', coll: '🧩 Коллекция шариков',
   boostNames: { sh: (v) => `🛡 Щит ${v}`, sup: (v) => `⚡ Суперудар ${v}%`, bombs: (v) => `💣 ₿-бомбы ×${v}` },
-  chestGot: '📦 сундук', skinGot: (n) => `👕 скин «${n}»`, ticket: '🎟 билет в бонус-забег',
+  chestGot: '📦 сундук', skinGot: (n) => `👕 скин «${n}»`, ticket: '🏃 билет в бонус-забег',
   chestOpen: { pts: (v) => `📦 +${v} ₿P`, boost: (t) => `📦 Усилитель: ${t}`, rare: (t) => `📦 Редкие токены: ${t}`, skin: (n) => `📦 Новый скин KAI: ${n}` },
-  toBonus: '🏃 Бонус-забег · 30 с', nextBoss: '⚔ Следующий босс', toBosses: '⚔ К выбору босса', retry: '↻ Реванш',
-  runner: 'догнал беглянку!',
+  toBonus: '🏃 Бонус-забег', nextBoss: '⚔ Следующий босс', toBosses: '⚔ К выбору босса', retry: '↻ Реванш',
+  runner: 'поймал убегающую монету!', vfud: '✕ FUD! −5 и KAI оглушён',
   wave: (r) => `💰 Волна монет: ${({ gold: 'Хранилище', mine: 'Майнинг', srv: 'Серверная', pool: 'Мемпул' })[r] || ''}!`, vchestUp: '📦 Появился сундук — успей забрать!', vchest: '📦 Сундук твой — откроешь в «Наградах»',
-  bonusNo: 'Бонус-забег откроется после победы над боссом или через', bonusDetail: (n, g, c) => `монет ${n} · золотых ${g} · сундуков ${c}`, bonusHi: '🏃 Хранилище биткоинов: 30 секунд — хватай монеты, золотые дороже, красные FUD не трогай!',
+  bonusNo: 'Бонус-забег откроется после победы над боссом или через', bonusDetail: (n, g, c) => `монет ${n} · золотых ${g} · сундуков ${c}`, bonusHi: '👆 Тапай, куда бежать. Хватай монеты, красные FUD — мимо!',
+  // v16: бой — короткая легенда, СУПЕР, советы, сдаться; вступление бонус-забега
+  legShort: { btc: '×2', nat: 'пинок', tap: 'щит', trac: 'лечит', ord: 'супер' },
+  superReady: '⚡ СУПЕР готов — жми!',
+  adv: { heal: '❤ Мало HP — собирай Trac (красные): лечит', strike: '⚠ Босс бьёт на этом ходу — TAP даст щит', sup: '⚡ СУПЕР готов — жми кнопку справа' },
+  giveH: 'Сдаться?', giveP: 'Бой не засчитается, потраченные ₿-бомбы не вернутся.', giveNo: '⚔ Продолжить бой', giveYes: 'Сдаться',
+  vIntro: 'Тапни, куда бежать', vIntroSub: 'хватай ₿-монеты · красные FUD — мимо',
 } : {
   play: '⚔ FIGHT', playSub: (n, t) => (n ? `bosses ${n}/${t} · fight any` : 'match 3 tokens = KAI strikes'),
   bonus: '🏃 Bonus run', bonusReady: (n) => (n > 1 ? `ready · ${n} tickets` : 'ready · 30 seconds'), bonusWait: (t) => `in ${t} · or beat a boss`,
-  rew: '🎁 Rewards', bossesT: '// PICK A BOSS', prog: (n, t) => `Beaten ${n} of ${t} · after all — the final: BRRR Printer`,
-  beat: '✓ BEATEN · again', fight: '⚔ FIGHT', finalLock: (n) => `🔒 opens after all (${n} left)`,
+  rew: '📦 Rewards', bossesT: '// PICK A BOSS', prog: (n, t) => `Beaten ${n} of ${t} · beat them all to unlock the final boss`,
+  beat: '✓ BEATEN · again', fight: '⚔ FIGHT', finalLock: (n) => `🔒 Beat every boss first (${n} left)`,
   tut: [
-    ['Token fights', 'Swap neighbour tokens: 3 in a row — KAI strikes. Chains are hit combos, 4+ is a special move. Bitcoin punches, DMT-NAT kicks, TAP shields, Trac heals, Ordinals charge the super.'],
-    ['Pick any boss', '9 crypto-world bosses — in any order. Beat them all to unlock the final: the Great BRRR Printer.'],
+    ['Token fights', 'Swap neighbouring tokens: 3 in a row — KAI strikes, 4+ — a special move. What each token does is shown under the board.'],
+    ['Pick a boss', `Start with any of ${N0} bosses — the rest unlock as you go. Beat them all for the final: the Money Printer BRRR.`],
     ['Rewards and bonus', 'Each win gives ₿P, rare tokens, chests, boosters and KAI skins. Plus a bonus-run ticket: 30 seconds of grabbing coins in the Bitcoin Vault.'],
   ],
+  tutChips: ['₿P', 'chest', 'run'],
   next: 'Next ▶', go: '⚔ Fight!', skip: 'Skip',
-  rewH: '🎁 Rewards', pts: '₿P points', rare: 'Rare tokens', chests: 'Chests', open: '📦 Open a chest', boosts: 'Boosters for the next fight', skins: 'KAI skins',
-  wear: 'Wear', worn: '✓ on', skinNeed: (n) => `beat ${n} bosses`, skinChest: 'drops from chests', noBoost: 'none yet — pick a bonus card after a win', coll: '🧩 Token collection',
+  rewH: '📦 Rewards', pts: '₿P points', rare: 'Rare tokens', chests: 'Chests', open: '📦 Open a chest', boosts: 'Boosters for the next fight', skins: 'KAI skins',
+  wear: 'Wear', worn: '✓ equipped', skinNeed: (n) => `beat ${n} bosses`, skinChest: 'drops from chests', noBoost: 'none yet — pick a bonus card after a win', coll: '🧩 Token collection',
   boostNames: { sh: (v) => `🛡 Shield ${v}`, sup: (v) => `⚡ Super ${v}%`, bombs: (v) => `💣 ₿ bombs ×${v}` },
-  chestGot: '📦 chest', skinGot: (n) => `👕 skin “${n}”`, ticket: '🎟 bonus-run ticket',
+  chestGot: '📦 chest', skinGot: (n) => `👕 skin “${n}”`, ticket: '🏃 bonus-run ticket',
   chestOpen: { pts: (v) => `📦 +${v} ₿P`, boost: (t) => `📦 Booster: ${t}`, rare: (t) => `📦 Rare tokens: ${t}`, skin: (n) => `📦 New KAI skin: ${n}` },
-  toBonus: '🏃 Bonus run · 30 s', nextBoss: '⚔ Next boss', toBosses: '⚔ Pick a boss', retry: '↻ Rematch',
-  runner: 'caught a runner!',
+  toBonus: '🏃 Bonus run', nextBoss: '⚔ Next boss', toBosses: '⚔ Pick a boss', retry: '↻ Rematch',
+  runner: 'caught a runaway coin!', vfud: '✕ FUD! −5, KAI is stunned',
   wave: (r) => `💰 Coin wave: ${({ gold: 'Vault', mine: 'Mining', srv: 'Servers', pool: 'Mempool' })[r] || ''}!`, vchestUp: '📦 A chest appeared — grab it!', vchest: '📦 Chest is yours — open it in Rewards',
-  bonusNo: 'The bonus run opens after a boss win or in', bonusDetail: (n, g, c) => `coins ${n} · gold ${g} · chests ${c}`, bonusHi: '🏃 Bitcoin Vault: 30 seconds — grab coins, gold is worth more, avoid red FUD!',
+  bonusNo: 'The bonus run opens after a boss win or in', bonusDetail: (n, g, c) => `coins ${n} · gold ${g} · chests ${c}`, bonusHi: '👆 Tap where to run. Grab coins, avoid red FUD!',
+  legShort: { btc: '×2', nat: 'kick', tap: 'shield', trac: 'heal', ord: 'super' },
+  superReady: '⚡ SUPER is ready — tap it!',
+  adv: { heal: '❤ Low HP — grab Trac (red): it heals', strike: '⚠ Boss strikes this turn — TAP gives a shield', sup: '⚡ SUPER is ready — tap the button on the right' },
+  giveH: 'Give up?', giveP: 'The fight won’t count, spent ₿ bombs are gone.', giveNo: '⚔ Keep fighting', giveYes: 'Give up',
+  vIntro: 'Tap where to run', vIntroSub: 'grab ₿ coins · skip red FUD',
 };
 const RARE = BRAND.rare, SKINS = BRAND.skins;
 const rareIcon = (r, s = 40) => (r.logo ? `<img src="${icon(r.logo, s)}" alt="">` : `<i class="rsign" style="color:${r.color}">${r.sign}</i>`);
-function inv() { me.rare ||= {}; me.chests ||= 0; me.skins ||= ['base']; me.skin ||= 'base'; me.tickets ||= 0; me.bonusFree ||= 0; me.boost ||= {}; return me; }
+function inv() {   // v16 (QA): по типам, а не ||= (skins:"gold" или chests:"2" ломали награды)
+  if (!isObj(me.rare)) me.rare = {}; if (!isObj(me.boost)) me.boost = {}; if (!Array.isArray(me.skins) || !me.skins.length) me.skins = ['base'];
+  if (typeof me.skin !== 'string') me.skin = 'base'; for (const k of ['chests', 'tickets', 'bonusFree']) if (!isNum(me[k])) me[k] = 0;
+  return me;
+}
 const skinCol = () => SKINS.find((s) => s.id === inv().skin)?.col || null;
 const beatN = () => ALL_BOSSES.filter((id) => beat()[id]).length;
 function bonusState() {
@@ -825,11 +855,17 @@ function bossLock(id) {
   if (!chOpen(ci)) return { ci, ch, why: T.chLocked[ch.gate] || T.chLocked.ch2 };
   return { ci, ch, why: null };
 }
+// v16: порядок боссов — BRAND.order (геймдизайн, от лёгкого к трудному), без него — как в главах
+// пока в brand.js нет order — порядок руководителя студии 04.12: gas → paper → fud → bear …
+const bossOrder = () => { const o = BRAND.order || ['gas', 'paper', 'fud', 'bear']; return [...ALL_BOSSES].sort((a, b) => (o.includes(a) ? o.indexOf(a) : 99) - (o.includes(b) ? o.indexOf(b) : 99)); };
+const firstBoss = () => bossOrder().find((id) => !bossLock(id).why) || 'gas';
+// первый запуск: один шаг обучения → сразу бой с самым лёгким боссом, без викторины, с рукой-подсказкой
+function startFirstFight() { const id = firstBoss(), lk = bossLock(id); chIdx = lk.ci; startBattle({ ...lk.ch, boss: id }, { asked: 1, first: 1 }); }
 function openBosses() {
   go('bosses');
   $('bossesT').textContent = T3.bossesT; $('bossProg').textContent = T3.prog(beatN(), ALL_BOSSES.length);
   const fin = BRAND.chapters.find((c) => c.final)?.boss;
-  const ids = [...ALL_BOSSES, fin].filter(Boolean);
+  const ids = [...bossOrder(), fin].filter(Boolean);
   $('bossGrid').innerHTML = ids.map((id) => {
     const b = BRAND.bosses[id], lk = bossLock(id), done = beat()[id];
     const st = lk.why ? lk.why : done ? T3.beat : T3.fight;
@@ -845,18 +881,20 @@ function bossTap(id) {
 
 // ---------- обучение ----------
 let tutI = 0;
-function showTut(i = 0) {
+function showTut(i = 0, first = false) {
   tutI = i; sheet('tut');
   const [h, p] = T3.tut[i];
   const vis = [
     `<div class="tv">${['btc', 'btc', 'btc'].map((t) => `<img src="${icon(t, 64)}" alt="">`).join('')}<b>→</b><img class="k" src="media/toon/kai-punch.webp" alt=""></div>`,
-    `<div class="tv">${['bear', 'fud', 'gas', 'whale'].map((x) => `<img class="bf" src="media/art/boss-${x}.webp" alt="">`).join('')}<b>→</b><img class="bf big" src="media/art/boss-brrr.webp" alt=""></div>`,
-    `<div class="tv"><span class="chip">₿P</span>${RARE.slice(0, 3).map((r) => rareIcon(r, 48)).join('')}<span class="chip">📦</span><span class="chip">🏃</span></div>`,
+    `<div class="tv">${bossOrder().slice(0, 4).map((x) => `<img class="bf" src="media/art/boss-${x}.webp" alt="">`).join('')}<b>→</b><img class="bf big" src="media/art/boss-brrr.webp" alt=""></div>`,
+    `<div class="tv"><span class="chip">${T3.tutChips[0]}</span>${RARE.slice(0, 3).map((r) => rareIcon(r, 48)).join('')}<span class="chip">📦 ${T3.tutChips[1]}</span><span class="chip">🏃 ${T3.tutChips[2]}</span></div>`,
   ][i];
   $('tutVis').innerHTML = vis; $('tutH').textContent = h; $('tutP').textContent = p;
-  $('tutDots').innerHTML = T3.tut.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
-  $('tutNext').textContent = i < T3.tut.length - 1 ? T3.next : T3.go; $('tutSkip').textContent = T3.skip;
-  $('tutNext').onclick = () => { if (tutI < T3.tut.length - 1) return showTut(tutI + 1); me.tut = 1; save(); show('tut', false); openBosses(); };
+  const last = first || i === T3.tut.length - 1;
+  $('tutDots').innerHTML = first ? '' : T3.tut.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  $('tutNext').textContent = last ? T3.go : T3.next; $('tutSkip').textContent = T3.skip;
+  show('tutSkip', !last || first);   // v16: на последнем шаге справки «Пропустить» не нужна
+  $('tutNext').onclick = () => { if (!last) return showTut(tutI + 1); me.tut = 1; save(); closeSheets(); if (first) startFirstFight(); else openBosses(); };
   $('tutSkip').onclick = () => { me.tut = 1; save(); show('tut', false); if (screen === 'menu') tg?.BackButton?.hide(); };
 }
 $('bHelp').onclick = () => showTut(0);
@@ -910,11 +948,9 @@ function afterFight(win, first) {
   $('boRew').innerHTML = chips.join(''); show('boRew', chips.length > 0);
   const b = bonusState();
   show('boBonus', b.ready); $('boBonus').textContent = T3.toBonus; $('boBonus').onclick = startBonus;
-  if (!fightCh.fromCity) {
-    if (win) { $('boMain').textContent = T3.nextBoss; $('boMain').onclick = openBosses; }
-    else if (!fightCh.daily) $('boMain').textContent = T3.retry;
-  }
-  $('boMap').textContent = T3.toBosses; save();
+  if (win) { $('boMain').textContent = T3.nextBoss; $('boMain').onclick = openBosses; }
+  else if (!fightCh.daily) $('boMain').textContent = T3.retry;
+  save();
 }
 
 // ---------- бонус-забег 30 с (Хранилище биткоинов, world.js режим vault) ----------
@@ -924,18 +960,29 @@ function startBonus() {
   if (!b.ready) { toastMsg(`${T3.bonusNo} ${hm(b.wait)}`, true); haptic('light'); return; }
   if (b.free) me.bonusFree = Date.now() + BRAND.bonus.freeHours * 3600e3; else me.tickets--;
   save();
-  hunt = null; inCity = false; inBonus = true; live = 0; show('miniMap', false); show('gateCard', false); show('hGoal', false); go('hud');
-  game.start({ vault: 1, time: BRAND.bonus.time });
-  haptic('medium'); setTimeout(() => toastMsg(T3.bonusHi, true), 250);
+  hunt = null; inBonus = true; live = 0; show('hGoal', false); go('hud');
+  music.start?.('vault'); music.tension?.(0); vStreak = 0; vLast = 0; lastTick = 0;
+  game.start({ vault: 1, time: BRAND.bonus.time }); $('hTime').textContent = BRAND.bonus.time; $('hTime').classList.remove('low');
+  haptic('medium');
+  // v16: перед стартом — пауза с подсказкой «Тапни, куда бежать» (первый раз 2,2 с, потом 1,2 с)
+  if (Q.get('intro') === '0') return;
+  const vi = $('vIntro'), long = !(me.vIntro >= 2); me.vIntro = (me.vIntro || 0) + 1;
+  $('vIntroT').textContent = T3.vIntro; $('vIntroS').textContent = T3.vIntroSub; show('vIntro', true);
+  game.pause(true);
+  setTimeout(() => { show('vIntro', false); game.pause(false); }, long ? 2200 : 1200);
 }
 $('bBonus').onclick = startBonus;
 
 (async () => {
-  me = await loadLocal(); renderPts(); inv(); renderMenu();
+  me = await loadLocal(); try { if (me.snd) audioPrefs.set(me.snd); } catch {} sndIcon(); renderPts(); inv(); renderMenu();
+  // v16 (QA): старт — через go('menu'): мир и шейдер спят под картинкой меню (кроме эфира — там мир виден по бокам)
+  if (!Q.get('stream') && screen === 'menu') go('menu');
   if (Q.get('stream') === '1') import('./stream.js').then((m) => m.startStream(window.__app, game));
-  if (Q.get('qv')) { await applyQuestCode(Q.get('qv')); openQuests(); }
+  const qv = !!Q.get('qv');
+  if (qv) { await applyQuestCode(Q.get('qv')); openQuests(); }
   // приглашение по ссылке ?startapp=play / map — сразу на карту
   const sp = tg?.initDataUnsafe?.start_param || Q.get('start') || '';
   if (sp === 'map' || sp === 'play') openMap();
-  else if (!me.tut && !Q.get('stream') && !Object.keys(beat()).length && !me.rounds) setTimeout(() => showTut(0), 600);
+  // v16: один шаг → сразу бой. Не поверх Заданий после ?qv= и не поверх уже начатого боя (лист затемнял арену)
+  else if (!qv && !me.tut && !Q.get('stream') && !Object.keys(beat()).length && !me.rounds) setTimeout(() => { if (screen === 'menu' && !document.body.classList.contains('sheeton')) showTut(0, true); }, 600);
 })().finally(() => { $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 400); window.__ready = true; });

@@ -2,7 +2,6 @@
 // Лёгкий: изометрическая камера, инстансинг, без теней; свой bloom на 1/4 разрешения. Качество само снижается, если телефон не тянет.
 import * as THREE from 'three';
 import { BRAND } from './brand.js';
-import { buildCity } from './city.js';
 import { buildVault } from './vault.js';
 
 const Q = new URLSearchParams(location.search);
@@ -420,9 +419,11 @@ function findPath(sx, sz, tx, tz) {
 }
 // ---------- v13: большой город (city.js) — свой набор точек, своя сетка пути, острова прячутся ----------
 const ISL = scene.children.filter((o) => !o.isLight && o !== kai && o !== coins);
-const CITY = buildCity({ btcMat: M.btc, label }); scene.add(CITY.root);
-const cityWall = (x, z) => CITY.isSolidAt(x - KR, z - KR) || CITY.isSolidAt(x + KR, z - KR) || CITY.isSolidAt(x - KR, z + KR) || CITY.isSolidAt(x + KR, z + KR);
-const NAV_CITY = makeNav(0.5, -50, -50, 200, 200, cityWall);
+// v16 QA: город убран из игры с v14 (#bFree скрыт), но строился при каждом старте: city.js, 10 картинок боссов (~230 КБ), сетка пути 200×200.
+// Теперь — пустая заглушка с тем же интерфейсом (game.city, cityPlay, setMode не падают); city.js не грузится. Вернуть город — import { buildCity } и buildCity(...)
+const CITY = { root: new THREE.Group(), spots: [], start: [0, 0], printer: [0, 0], drones: [], pads: [], secrets: [], gates: [], tiles: [], TS: 4, TN: 0,
+  isSolidAt: () => false, tileIJ: () => [0, 0], tc: () => 0, setGates() {}, update() {} };
+const NAV_CITY = NAV_IS;
 // v14: бонус-забег в помещениях — Хранилище биткоинов (vault.js)
 const VAULT = buildVault({ btcMat: M.btc, label }); scene.add(VAULT.root);
 const vWall = (x, z) => VAULT.isSolidAt(x - KR, z - KR) || VAULT.isSolidAt(x + KR, z - KR) || VAULT.isSolidAt(x - KR, z + KR) || VAULT.isSolidAt(x + KR, z + KR);
@@ -506,7 +507,7 @@ function start(level = null) {
   if (level?.vault) {   // v14: бонус-забег 30 с — монеты летают, крутятся, убегают, идут волнами
     LV = { zones: null, spots: null, haz: {}, time: level.time || 30, legendEvery: 1e9, vault: 1 };
     Object.assign(G, { state: 'play', time: 0, left: LV.time, score: 0, n: 0, l: 0, g: 0, fud: 0, hits: 0, stun: 0, target: null, path: null, pathFor: null, nextLegend: 1e9, nextFud: 1e9, events: [],
-      chests: 0, nextWave: 2.5, waves: 0, nextVFud: 7, chestAt: [9 + Math.random() * 6, 20 + Math.random() * 4] });
+      chests: 0, nextWave: 2.5, waves: 0, nextVFud: VB.fud?.first ?? 7, chestAt: (VB.chestTries ?? 2) >= 2 ? [9 + Math.random() * 6, 20 + Math.random() * 4] : [9 + Math.random() * 12] });   // v16: первый FUD на 5-й с, 1 попытка сундука (BRAND.bonus)
     kai.position.set(VAULT.start[0], 0, VAULT.start[1]); G.camPos.set(VAULT.start[0], 0, VAULT.start[1]);
     for (let i = 0; i < 10; i++) spawnV(i < 1 ? 'gold' : i < 3 ? 'runner' : 'n');
     return;
@@ -536,6 +537,7 @@ function spawnV(kind, op = {}) {
   const b = G.blocks[G.blocks.length - 1];
   if (b && mv === 'fly') { const a = Math.random() * 6.28; b.vx = Math.cos(a) * 3.2; b.vz = Math.sin(a) * 3.2; }
 }
+const VB = BRAND.bonus || {};   // v16: числа бонус-забега
 const vaultKind = () => { const r = Math.random(); return r < 0.1 ? 'gold' : r < 0.28 ? 'runner' : 'n'; };
 function vMove(b, dx, dz) {   // шаг с отскоком от стен
   const p = b.g.position, nx = p.x + dx, nz = p.z + dz;
@@ -552,7 +554,7 @@ function vaultPlay(dt) {
     G.nextWave = G.time + 5;
   }
   if (G.time >= G.nextVFud) { spawnV('fud', { near: [kx, kz, 14] }); G.nextVFud = G.time + 6 + Math.random() * 3; }
-  if (G.chestAt.length && G.time >= G.chestAt[0]) { G.chestAt.shift(); if (Math.random() < 0.6) { spawnV('chest'); G.events.push({ type: 'vchestup' }); } }
+  if (G.chestAt.length && G.time >= G.chestAt[0]) { G.chestAt.shift(); if (Math.random() < (VB.chestChance ?? 0.6)) { spawnV('chest'); G.events.push({ type: 'vchestup' }); } }
   for (const b of G.blocks) {
     if (!b.mv || b.fall) continue;
     const p = b.g.position, dx = p.x - kx, dz = p.z - kz, d = Math.hypot(dx, dz) || 1;
@@ -562,7 +564,7 @@ function vaultPlay(dt) {
       if (d < 7.5) { const sp = (b.kind === 'gold' ? 7.2 : 6.4) * dt; if (!vMove(b, dx / d * sp, dz / d * sp)) vMove(b, -dz / d * sp, dx / d * sp); }
       else vMove(b, Math.cos(G.time + b.ph) * 1.2 * dt, Math.sin(G.time * 0.8 + b.ph) * 1.2 * dt);
       if (Math.random() < dt * 12) burst(p.x, 1.2, p.z, 1, b.kind === 'gold' ? 0xffd35a : 0xff2bd6, 0.5, 1, 0.6);
-    } else if (b.mv === 'chase') { const sp = 2.6 * dt; vMove(b, -dx / d * sp, -dz / d * sp); }
+    } else if (b.mv === 'chase') { const sp = (VB.fud?.speed ?? 2.6) * dt; vMove(b, -dx / d * sp, -dz / d * sp); }
   }
 }
 
@@ -672,7 +674,7 @@ function gameStep(dt) {
     if (G.state !== 'play') continue;
     if (!b.fall && Math.hypot(b.g.position.x - kai.position.x, b.g.position.z - kai.position.z) < 1.7) {
       const bx = b.g.position.x, by = b.g.position.y + 1.4, bz = b.g.position.z;
-      if (b.fud) { G.score = Math.max(0, G.score - 3); G.fud++; G.events.push({ type: 'fud', pts: -3 }); burst(bx, by, bz, 14, 0xff2850, 5, 5); removeBlock(b); continue; }
+      if (b.fud) { const fp = LV.vault ? (VB.fud?.pts ?? -3) : -3; G.score = Math.max(0, G.score + fp); G.fud++; G.events.push({ type: 'fud', pts: fp }); if (LV.vault && VB.fud?.stun) { G.stun = VB.fud.stun; G.target = null; G.path = null; } burst(bx, by, bz, 14, 0xff2850, 5, 5); removeBlock(b); continue; }   // v16: в забеге FUD −5 и оглушение 0,6 с (BRAND.bonus.fud)
       const gold = b.kind === 'gold', chest = b.kind === 'chest', big = b.legend || gold || chest;
       const runner = b.kind === 'runner';
       const pts = b.legend ? 10 : gold ? 5 : runner ? 3 : chest ? 3 : 1; G.score += pts; if (chest && LV.vault) G.chests++; if (b.legend) G.l++; else G.n++; if (gold) G.g++;
@@ -725,7 +727,8 @@ function autoQuality(dt) {
   const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; G.fps = Math.round(fps);
   if (fps < 40 && QUAL > 0.6) { QUAL = Math.max(0.6, QUAL - 0.2); PR = Math.min(devicePixelRatio, 1.5) * QUAL; renderer.setPixelRatio(PR); renderer.setSize(innerWidth, innerHeight); rtMain.setSize(W(), H()); rtA.setSize(W() >> 2, H() >> 2); rtB.setSize(W() >> 2, H() >> 2); }
 }
-let last = performance.now(), paused = false, sleeping = false;   // sleeping — мир под картой/боем, не рисуем (экономия батареи)
+let last = performance.now(), paused = false, sleeping = !!BRAND.art?.menu && Q.get('stream') !== '1';   // sleeping — мир под картой/боем, не рисуем (экономия батареи)
+// v16 QA: первое меню — рисованная картинка (BRAND.art.menu), мир под ней не виден: спим с самого старта (раньше до первого перехода ~170 к/с впустую). Будит game.sleep(false) из go(). Эфир (?stream=1): мир виден по бокам экрана 1920×1080 — там не спим, как раньше
 function loop(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
   if (!paused && !sleeping && !window.__capture) { gameStep(dt); autoQuality(dt); }
