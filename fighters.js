@@ -773,9 +773,9 @@ export function createStage(canvas, opt) {
   }
   function drawStamp(real) {   // «ЛИКВИДИРОВАН»: красная печать с ударом поверх босса
     const c = stampFx; c.t += real; if (c.t > 1.6) { stampFx = null; return; }
-    const k = Math.min(1, c.t / .14), sc = 2.2 - 1.2 * ease(k), x = bossX() - F() * .05, y = ground() - F() * .55;
+    const sp = textSpr(FAT.n[LR], Math.max(16, H * .085), '#FF2850', false), w = sp.w + 14, h = sp.h + 6, fitK = Math.min(1, W * .8 / w);   // печать целиком в кадре
+    const k = Math.min(1, c.t / .14), sc = (2.2 - 1.2 * ease(k)) * fitK, x = Math.min(bossX() - F() * .05, W - w * fitK * .5 - 8), y = ground() - F() * .55;
     g.save(); g.translate(x, y); g.rotate(-.22); g.scale(sc, sc); g.globalAlpha = Math.min(1, c.t / .08) * (c.t > 1.3 ? (1.6 - c.t) / .3 : 1);
-    const sp = textSpr(FAT.n[LR], Math.max(16, H * .085), '#FF2850', false); const w = sp.w + 14, h = sp.h + 6;
     g.strokeStyle = '#FF2850'; g.lineWidth = 4; g.strokeRect(-w / 2, -h / 2, w, h); g.drawImage(sp.c, -sp.cx, -sp.cy, sp.w, sp.h); g.restore(); g.globalAlpha = 1;
   }
   function doLater(t, f) { later.push({ t, f }); }
