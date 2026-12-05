@@ -9,9 +9,9 @@
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <link rel="preload" href="fonts/unbounded-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=17">
+<link rel="stylesheet" href="app.css?v=18">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=17","./brand.js":"./brand.js?v=17","./tokens.js":"./tokens.js?v=17","./fighters.js":"./fighters.js?v=17","./kaiRig.js":"./kaiRig.js?v=17","./sfx.js":"./sfx.js?v=17","./music.js":"./music.js?v=17","./arenas.js":"./arenas.js?v=17","./kaiPortrait.js":"./kaiPortrait.js?v=17","./stream.js":"./stream.js?v=17","./world.js":"./world.js?v=17","./city.js":"./city.js?v=17","./vault.js":"./vault.js?v=17"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=18","./brand.js":"./brand.js?v=18","./tokens.js":"./tokens.js?v=18","./fighters.js":"./fighters.js?v=18","./kaiRig.js":"./kaiRig.js?v=18","./sfx.js":"./sfx.js?v=18","./music.js":"./music.js?v=18","./arenas.js":"./arenas.js?v=18","./kaiPortrait.js":"./kaiPortrait.js?v=18","./stream.js":"./stream.js?v=18","./world.js":"./world.js?v=18","./city.js":"./city.js?v=18","./vault.js":"./vault.js?v=18","./combo.js":"./combo.js?v=18"}}</script>
 </head>
 <body>
 <div id="world"></div>
@@ -106,18 +106,22 @@
     <div class="fhud">
       <div class="fbar kai"><b class="who">KAI</b><div class="hp kai"><u id="kHpT"></u><i id="kHp"></i><span id="kHpN"></span></div></div>
       <div class="turn" id="bTurn"></div>
-      <div class="fbar boss"><b class="bname" id="bName"></b><div class="hp boss"><u id="bHpT"></u><i id="bHp"></i><span id="bHpN"></span></div></div>
+      <div class="fbar boss"><b class="bname" id="bName"></b><div class="hp boss"><u id="bHpT"></u><i id="bHp"></i><span id="bHpN"></span></div><div class="rage" id="bRageW"><i id="bRage"></i><b id="bRageL"></b></div></div>
     </div>
+    <!-- v18: добивание «ХАЛВИНГ»: последовательность кнопок за 4 с -->
+    <div class="fatal hidden" id="fatal"><b id="fatalH"></b><div class="fseq" id="fatalSeq"></div><u><i id="fatalT"></i></u></div>
   </div>
+  <!-- v18: пульт боя — заряд ⚡, кнопки ✊ РУКА / 🦵 НОГА (combo.js), СУПЕР; ниже — фишки комбо-рецептов -->
   <div class="kaibar">
-    <div class="shield" id="kSh">🛡 0</div>
-    <div class="streakc hidden" id="kStreak"></div>
-    <div class="btip" id="bTip"></div>
-    <button class="superb friend hidden" id="bFriend">👥</button>
-    <button class="superb snd" id="bSnd" aria-label="sound">🔊</button>
+    <div class="kstat"><b class="shield" id="kSh">🛡 0</b><b class="energy" id="kEn"></b></div>
+    <button class="padb" id="bP" data-k="p"><em>✊</em><span id="bPL"></span></button>
+    <button class="padb" id="bK" data-k="k"><em>🦵</em><span id="bKL"></span></button>
     <button class="superb" id="bSuper"><i id="kSup"></i><span data-t="super"></span><small id="kSupP"></small></button>
+    <div class="kside"><button class="superb snd" id="bSnd" aria-label="sound">🔊</button><button class="superb friend hidden" id="bFriend">👥</button></div>
   </div>
+  <div class="crow" id="cRow"></div>
   <canvas id="board"></canvas>
+  <div class="brow"><div class="streakc hidden" id="kStreak"></div><div class="btip" id="bTip"></div></div>
   <div class="bhand" id="bHand">👆</div>
   <div class="legend" id="bLegend"></div>
 </section>
@@ -229,6 +233,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>

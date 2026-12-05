@@ -25,11 +25,15 @@ export function createBattle(canvas, opt) {
   // v16 QA: числа из сохранения (усилители, Мастерская) могут быть строкой/NaN — тогда бой не кончался (щит/HP = NaN). Чиним на входе
   const num = (x, d) => (x != null && x !== '' && Number.isFinite(+x) ? +x : d);
   for (const k of ['heal', 'shieldMax', 'hp', 'hit']) if (!(BAL[k] > 0)) BAL[k] = ({ heal: 2, shieldMax: 30, hp: 1.35, hit: 1.6 })[k];
+  const EMAX = 5, BSUP = 34, BSUPK = 1.8;   // v18: заряд пульта, ярость босса за ход, сила его супер-удара
   const SUPK = num(opt.superK, 1) || 1, KMAX = Math.max(1, Math.round(num(opt.kaiMax, 100)));
   const S = {
     bossHp: Math.round(boss.hp * BAL.hp), bossMax: Math.round(boss.hp * BAL.hp), kaiHp: KMAX, kaiMax: KMAX, shield: Math.max(0, num(opt.shield, 0)), superP: Math.min(100, Math.max(0, num(opt.superStart, 0))),
     moves: 0, toBoss: boss.every, over: null, combo: 0, dealt: 0, popped: {}, made: {},
     loot: 0, gold: 0, crits: 0, maxCombo: 0,   // 03.12: ₿P за бой (сокровища + комбо), криты, лучший каскад
+    // v18 (05.12, владелец: «комбинации кнопками, супер-удар, фаталити»): заряд ⚡ для ударов с пульта ✊/🦵 (копится сборами),
+    // ярость босса (0–100, +BSUP за его ход) — на 100 босс бьёт своим супер-ударом; приёмы с пульта и комбо-рецепты — combo.js
+    energy: Math.min(EMAX, 2), bossSup: 0, padHits: 0, combos: 0,
   };
   const LOOT = BRAND.loot || { gold: 15, combo: 3, goldChance: 0.035, goldMax: 2, crit: 0.1, critMul: 1.5 };
   const g = canvas.getContext('2d');
@@ -165,6 +169,7 @@ export function createBattle(canvas, opt) {
     if (boss.trick === 'twin' && S.bossHp > S.bossMax * 0.51) dmg = Math.round(dmg * 0.5);   // 51%: пока у близнецов больше половины — урон вдвое меньше
     S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg;
     S.kaiHp = Math.min(S.kaiMax, S.kaiHp + heal); S.shield = Math.min(BAL.shieldMax, S.shield + sh); S.superP = Math.min(100, S.superP + sup);
+    S.energy = Math.min(EMAX, S.energy + 1);   // v18: каждый сбор (и каждая ступень каскада) — +1 заряд пульта
     opt.onStrike?.({ dmg, heal, sh, sup, cascade, tokens, special, cols, crit, gold, loot });
     if (cascade >= 1) { let cx = 0, cy = 0, n = 0; for (const [r, c] of set.values()) { cx += c; cy += r; n++; } if (n) fx.push({ txt: `×${cascade + 1}`, x: (cx / n + 0.5) * cell, y: (cy / n + 0.5) * cell, t: 0, col: cascade >= 3 ? '#FF2BD6' : '#00F0FF', big: 1 }); }
     if (dmg) { shake = Math.min(14, 4 + dmg / 6); opt.onHit?.(dmg, cascade); }
@@ -282,10 +287,13 @@ export function createBattle(canvas, opt) {
   }
   async function bossTurn() {
     S.toBoss = boss.every;
-    opt.onBoss?.('attack');
-    await anim(500, () => {});   // v14: босс успевает добежать/долететь до KAI своим приёмом
+    const sup = S.bossSup >= 100;   // v18: ярость полна — супер-удар босса (сцена: затемнение, имя приёма, камера на босса), урон ×1,8
+    if (sup) { S.bossSup = 0; opt.onState?.(S); opt.onBoss?.('super'); await anim(1300, () => {}); }
+    else { opt.onBoss?.('attack'); await anim(500, () => {}); }   // v14: босс успевает добежать/долететь до KAI своим приёмом
     S.turns = (S.turns || 0) + 1;
     let hit = Math.round((boss.trick === 'pump' ? (S.turns % 2 ? 6 : boss.hit + (boss.dump ?? 12)) : boss.hit) * BAL.hit);   // памп-н-дамп: слабый / сильный удар по очереди
+    if (sup) hit = Math.round(hit * BSUPK);
+    else S.bossSup = Math.min(100, S.bossSup + BSUP);
     if (S.rage) hit = Math.round(hit * S.rage);
     if (boss.trick === 'margin' && S.kaiHp < S.kaiMax * 0.4) { hit *= 2; opt.onBoss?.('margin'); }   // ликвидатор: маржин-колл — удар ×2 при HP < 40%   // 30.11: «опасный бой» эфира (stream.js) — босс в ярости; в игре S.rage нет
     const blocked = Math.min(S.shield, hit); S.shield -= blocked; hit -= blocked;
@@ -358,11 +366,20 @@ export function createBattle(canvas, opt) {
     busy = false; opt.onState?.(S);
     if (S.bossHp <= 0) end('win');
   }
+  // v18: удар с пульта (✊/🦵, combo.js): тратит 1 заряд, ход не тратит; dmg/sup считает пульт (рецепт комбо — больше)
+  function padHit(dmg, sup = 4) {
+    if (busy || S.over || S.energy < 1) return false;
+    S.energy--; S.padHits++; dmg = Math.max(1, Math.round(dmg));
+    S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; S.superP = Math.min(100, S.superP + sup * SUPK);
+    opt.onState?.(S);
+    if (S.bossHp <= 0) { busy = true; (opt.waitStage ? opt.waitStage(2500) : anim(600, () => {})).then(() => { busy = false; if (!S.over) end('win'); }); }
+    return true;
+  }
   async function superHit() {
     if (busy || S.over || S.superP < 100) return;
     busy = true; S.superP = 0; const dmg = 70; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 18; opt.onSuper?.(dmg);
     opt.onHit?.(dmg, 3);
-    await (opt.waitStage ? opt.waitStage(2500) : anim(900, () => {}));   // v16: суперудар на сцене (~1,9 с) доигрывается целиком
+    await (opt.waitStage ? opt.waitStage(3600) : anim(900, () => {}));   // v18: с врезкой ~2,6 с; v16: суперудар на сцене (~1,9 с) доигрывается целиком
     busy = false; opt.onState?.(S);
     if (S.bossHp <= 0) end('win');
   }
@@ -491,7 +508,7 @@ export function createBattle(canvas, opt) {
   raf = requestAnimationFrame(frame);
   addEventListener('resize', resize);
   return {
-    S, superHit, assist, resize,
+    S, superHit, assist, resize, padHit,
     get busy() { return busy; },
     // эфир: 3 разных варианта хода (лучший, средний, случайный), подсветка с номерами, сделать выбранный
     options() { const all = allMoves().sort((a, b) => b.v - a.v); if (!all.length) return []; const pick = [all[0]]; const rest = all.slice(1).sort(() => Math.random() - 0.5); for (const x of rest) { if (pick.length >= 3) break; if (!pick.some((p) => p.m[0][0] === x.m[0][0] && p.m[0][1] === x.m[0][1])) pick.push(x); } return pick.sort(() => Math.random() - 0.5).map((x, i) => ({ m: x.m, n: i + 1, v: x.v })); },

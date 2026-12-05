@@ -8,6 +8,7 @@ import { kaiURL } from './kaiPortrait.js';
 import { createBattle } from './battle.js';
 import { icon, TOKEN_IDS, HERO_IDS, logosReady } from './tokens.js';
 import { createStage } from './fighters.js';
+import { createPad, RECIPES, BASE, ICON, FATAL_SEQ, FATAL_MS } from './combo.js';
 import { createBg } from './bg.js';
 import { sfx, audioPrefs } from './sfx.js';
 import { music } from './music.js';
@@ -234,7 +235,7 @@ function go(name) {
 function back() {
   if (closeSheets()) return;
   if (screen === 'battle' && battle && !battle.S?.over) return askGiveUp();   // v16: «‹» в бою — подтверждение
-  if (screen === 'battle') { clearTimeout(endT); battle?.stop(); battle = null; stage?.stop(); stage = null; return openMap(); }
+  if (screen === 'battle') { clearTimeout(endT); killFatal(); battle?.stop(); battle = null; stage?.stop(); stage = null; return openMap(); }
   if (screen === 'over' || screen === 'bover') return openMap();
   if (screen === 'map' || screen === 'bosses') return go('menu');
 }
@@ -407,17 +408,18 @@ function startBattle(ch, pre = {}) {
     onSuper: (d) => { stage?.superMove(d); bigShake(); sfx.super(); },
     onAssist: (d) => { stage?.assist(d); sfx.special(); },
     onBossHit: (hit, blocked) => { stage?.bossHit(hit, blocked); hit >= 18 ? sfx.bossHitHeavy?.() : sfx.bossHit(!hit); if (hit) bigShake(); tension(); },
-    onBoss: (k) => { if (k === 'attack') { stage?.bossAttack(); haptic('heavy'); taunt(b, 1); } else { stage?.bossTrick(k); toastMsg(T.toast[k] || ''); } },
+    onBoss: (k) => { if (k === 'attack') { stage?.bossAttack(); haptic('heavy'); taunt(b, 1); } else if (k === 'super') { stage?.bossSuper(); haptic('heavy'); sfx.super?.(); bigShake(); } else { stage?.bossTrick(k); toastMsg(T.toast[k] || ''); } },
     onFee: (n) => { stage?.fee(n); },
     onToast: (k) => { toastMsg(T.toast[k]); if (k === 'nomatch' || k === 'ice') sfx.bad(); },
     onMake: (id) => { const h = BRAND.heroes.find((x) => x.id === id); if (h) toastMsg(T.toast.made(L(h))); haptic('medium'); sfx.card(); },
-    onEnd: (kind, S) => { stage?.end(kind); if (kind === 'win') { music.stop?.(0.4); setTimeout(() => sfx.win(), 1600); } else { music.stop?.(0.3); sfx.lose(); } endBattle(kind, S); },
+    onEnd: (kind, S) => { if (kind === 'win') { music.stop?.(0.4); askFatal(S); } else { stage?.end(kind); music.stop?.(0.3); sfx.lose(); endBattle(kind, S); } },   // v18: победа — сначала «ДОБЕЙ!»
   });
   me.boost = null;
   // ₿-бомбы из забегов потрачены
   me.charge = Math.max(0, me.charge - Math.max(0, bombs - me.bombs) * BRAND.charge.per); me.bombs = Math.max(0, me.bombs - bombs); save();
   me.superNext = 0;
   window.__battle = battle; window.__stage = stage;
+  pad = createPad(lang); killFatal(); renderPad(); $('bPL').textContent = T3.padP; $('bKL').textContent = T3.padK;
   if (firstFight) handLater(1500);   // v16: первый бой — показываем рукой, какой ход сделать
   const fr = me.friends || 0; show('bFriend', fr > 0); $('bFriend').classList.remove('used');
   $('bFriend').onclick = () => { if (battle?.S.assisted) return; battle?.assist(20 + 5 * Math.min(fr, 6)); $('bFriend').classList.add('used'); toastMsg(lang === 'ru' ? '👥 Друг пришёл на помощь!' : '👥 Your friend jumps in!'); haptic('heavy'); };
@@ -437,6 +439,7 @@ function renderBattle(S) {
   $('kHp').style.width = $('kHpT').style.width = kp; $('kHpN').textContent = `${S.kaiHp}`;
   if (S.bossHp > 0 && S.bossHp <= S.bossMax * 0.25) stage?.lowHp();
   $('kSh').textContent = '🛡 ' + S.shield; $('kSup').style.width = S.superP + '%';
+  renderPad(S);
   const sup = S.superP >= 100; $('bSuper').classList.toggle('ready', sup); $('kSupP').textContent = sup ? '' : Math.floor(S.superP) + '%';
   if (sup && !supWas && !S.over) { toastMsg(T3.superReady, true); haptic('medium'); } supWas = sup;
   // v16: подсказка под ареной — совет по ходу боя, иначе фишка босса
@@ -465,9 +468,72 @@ function askGiveUp() {
   $('giveH').textContent = T3.giveH; $('giveP').textContent = T3.giveP; $('giveNo').textContent = T3.giveNo; $('giveYes').textContent = T3.giveYes;
   sheet('giveup'); haptic('light');
   $('giveNo').onclick = () => closeSheets();
-  $('giveYes').onclick = () => { closeSheets(); handOff(); clearTimeout(endT); battle?.stop(); battle = null; stage?.stop(); stage = null; openBosses(); };
+  $('giveYes').onclick = () => { closeSheets(); handOff(); clearTimeout(endT); killFatal(); battle?.stop(); battle = null; stage?.stop(); stage = null; openBosses(); };
 }
-$('bSuper').onclick = () => { battle?.superHit(); haptic('heavy'); };
+$('bSuper').onclick = () => { if (fatal) return fatalInput('s'); battle?.superHit(); haptic('heavy'); };
+// ---------- v18 (05.12): пульт боя ✊/🦵, комбо, ярость босса, добивание «ХАЛВИНГ» (combo.js) ----------
+let pad = null, fatal = null, enWas = 0, padTip = false;
+function renderPad(S = battle?.S) {
+  if (!S) return;
+  const en = S.energy || 0; $('kEn').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < en ? 'on' : ''}"></i>`).join('');
+  if (en > enWas) { const e = $('kEn'); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
+  if (en > 0 && !padTip && !me.padTut && !S.over && !Q.get('stream') && S.moves > 0) { padTip = true; me.padTut = 1; save(); setTimeout(() => toastMsg(T3.padTut, true), 900); }
+  enWas = en;
+  for (const id of ['bP', 'bK']) $(id).classList.toggle('dim', !fatal && (en < 1 || !!S.over));
+  $('bRage').style.width = (S.bossSup || 0) + '%'; $('bRageW').classList.toggle('full', (S.bossSup || 0) >= 100);
+  if ((S.bossSup || 0) >= 100 && !S.rageSaid && !S.over) { S.rageSaid = 1; toastMsg(T3.bossSup, true); } else if ((S.bossSup || 0) < 100) S.rageSaid = 0;
+  if (pad) $('cRow').innerHTML = pad.html();
+}
+function padPress(k, el) {
+  el?.classList.remove('hit'); void el?.offsetWidth; el?.classList.add('hit'); setTimeout(() => el?.classList.remove('hit'), 120);
+  if (fatal) return fatalInput(k);
+  const S = battle?.S; if (!battle || !stage || !S || S.over) return;
+  if (battle.busy) { el?.classList.add('no'); setTimeout(() => el?.classList.remove('no'), 300); return; }
+  if ((S.energy || 0) < 1) { toastMsg(T3.noEnergy); sfx.bad(); el?.classList.add('no'); setTimeout(() => el?.classList.remove('no'), 300); return; }
+  const r = pad.press(k).recipe, dmg = r ? r.dmg : BASE[k];
+  if (!battle.padHit(dmg, r ? r.sup : 4)) return;
+  stage.padMove(k, r, dmg); haptic(r ? 'heavy' : 'light');
+  if (r) { S.combos++; sfx.combo?.(4); bigShake(); setTimeout(() => { const c = document.querySelector(`.crec[data-r="${r.id}"]`); c?.classList.add('done'); }, 0); }
+  setTimeout(() => renderPad(), GAP_UI);
+}
+const GAP_UI = 1700;   // фишки рецептов гаснут, когда пауза между нажатиями вышла
+for (const id of ['bP', 'bK']) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); padPress($(id).dataset.k, $(id)); });
+function killFatal() { if (fatal) clearTimeout(fatal.timer); fatal = null; show('fatal', false); padFat(false); }
+function padFat(on) { for (const id of ['bP', 'bK', 'bSuper']) $(id).classList.toggle('fat', on); }
+// победа: босс оглушён, «ДОБЕЙ!» и последовательность из 3–4 кнопок за 4,2 с. Успел — ХАЛВИНГ (своё добивание у босса, +₿P), нет — обычный K.O.
+// В эфире (?stream=1) и в автопроверках (window.__autoFatal) кнопки нажимает бот.
+function askFatal(S) {
+  const seq = FATAL_SEQ[fightCh.boss] || 'pks';
+  fatal = { S, seq, i: 0, t0: performance.now() };
+  stage?.dizzy(); sfx.special?.(); haptic('heavy');
+  $('fatalH').textContent = T3.fatalH;
+  $('fatalSeq').innerHTML = [...seq].map((c, i) => `<i class="${i ? '' : 'cur'}">${ICON[c]}</i>`).join('');
+  show('fatal', true); padFat(true); renderPad(S);
+  const bar = $('fatalT'); bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)'; void bar.offsetWidth; bar.style.transition = `transform ${FATAL_MS}ms linear`; bar.style.transform = 'scaleX(0)';
+  fatal.timer = setTimeout(() => fatalDone(false), FATAL_MS);
+  if (Q.get('stream') || window.__autoFatal) { const f = fatal; [...seq].forEach((c, i) => setTimeout(() => { if (fatal === f) fatalInput(c); }, 700 + i * 380)); }
+}
+function fatalInput(k) {
+  const f = fatal; if (!f) return;
+  const cells = $('fatalSeq').children;
+  if (k === f.seq[f.i]) {
+    cells[f.i]?.classList.remove('cur'); cells[f.i]?.classList.add('ok'); f.i++; cells[f.i]?.classList.add('cur'); sfx.pop?.(f.i); haptic('medium');
+    if (f.i >= f.seq.length) fatalDone(true);
+  } else {   // ошибся — заново с первой кнопки (время идёт)
+    f.i = 0; [...cells].forEach((c, i) => { c.classList.remove('ok'); c.classList.toggle('cur', !i); }); const sq = $('fatalSeq'); sq.classList.remove('bad'); void sq.offsetWidth; sq.classList.add('bad'); sfx.bad(); haptic('light');
+  }
+}
+function fatalDone(ok) {
+  const f = fatal; if (!f) return; fatal = null; clearTimeout(f.timer);
+  show('fatal', false); padFat(false);
+  if (ok) {
+    f.S.fatal = 1; sfx.super?.(); bigShake();
+    stage?.fatality(() => {}); setTimeout(() => sfx.win(), 3200);
+    endBattle('win', f.S, { fatal: stage?.fatalName || '' });
+  } else { stage?.end('win'); setTimeout(() => sfx.win(), 1600); endBattle('win', f.S); }
+  renderPad(f.S);
+}
+window.__pad = { press: (k) => padPress(k, $(k === 'p' ? 'bP' : k === 's' ? 'bSuper' : 'bK')), fatal: () => fatal && { seq: fatal.seq, i: fatal.i } };
 const sndIcon = () => { const a = audioPrefs?.get?.() || { sfx: sfx.on, music: true }; $('bSnd').textContent = a.sfx ? '🔊' : '🔇'; $('mSnd').textContent = a.sfx ? '🔊' : '🔇'; $('mMus').classList.toggle('off', !a.music); };
 $('bSnd').onclick = () => { sfx.setOn ? sfx.setOn(!sfx.on) : sfx.toggle(); sndIcon(); save(); };
 $('mSnd').onclick = () => { sfx.setOn ? sfx.setOn(!sfx.on) : sfx.toggle(); sndIcon(); save(); };
@@ -492,7 +558,7 @@ function dealCards() {
   }; });
   window.__cards = hand;
 }
-function endBattle(kind, S) {
+function endBattle(kind, S, ex = {}) {
   for (const [t, n] of Object.entries(S.popped)) me.coll[t] = (me.coll[t] || 0) + n;
   for (const [t, n] of Object.entries(S.made)) me.coll[t] = (me.coll[t] || 0) + n;
   const st = fightCh.daily ? {} : chState(fightCh.id); const b = BRAND.bosses[fightCh.boss];
@@ -515,8 +581,10 @@ function endBattle(kind, S) {
     const mul = win ? streakMul(me.streak) : 1, loot = Math.round((S.loot || 0) * mul); live = 0;
     if (loot) award(loot, 'loot');
     const lootTxt = T2.loot(loot, S.gold || 0, S.maxCombo || 1, S.crits || 0);
+    let fatTxt = '';   // v18: добивание ХАЛВИНГ — бонус ₿P и отметка босса (me.fatals)
+    if (win && ex.fatal) { const fb = BRAND.fatalBonus ?? 25; award(fb, 'fatal'); (me.fatals ||= {})[fightCh.boss] = (me.fatals[fightCh.boss] || 0) + 1; fatTxt = `<span class="fire">${T3.fatalWin(ex.fatal)}</span>`; }
     $('boLoot').innerHTML = (win ? `<span class="bstars">${'★'.repeat(fx.stars)}${'☆'.repeat(3 - fx.stars)}<small>${fx.stars < 3 ? T3.starHint(fx.stars) : T3.star3}</small></span>` : '')
-      + (lootTxt ? `<span>${lootTxt}</span>` : '') + (win && me.streak > 1 ? `<span class="fire">${T2.streak(me.streak, mul)}</span>` : !win && was > 1 ? `<span>${T2.streakLost(was, me.streak)}</span>` : '');
+      + fatTxt + (lootTxt ? `<span>${lootTxt}</span>` : '') + (win && me.streak > 1 ? `<span class="fire">${T2.streak(me.streak, mul)}</span>` : !win && was > 1 ? `<span>${T2.streakLost(was, me.streak)}</span>` : '');
     show('boCards', false); if (win) dealCards();
     $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;   // 03.12: раньше для «Босса дня» кнопка билета оставалась пустой
     const rw = (n) => Math.round(n * mul);
@@ -552,7 +620,7 @@ function endBattle(kind, S) {
   };
   fill();
   clearTimeout(endT);
-  endT = setTimeout(() => { endT = 0; battle?.stop(); battle = null; stage?.stop(); stage = null; go('bover'); }, kind === 'win' ? 2900 : 2600);   // 01.12: сначала добивание и K.O. на сцене
+  endT = setTimeout(() => { endT = 0; battle?.stop(); battle = null; stage?.stop(); stage = null; go('bover'); }, ex.fatal ? 4700 : kind === 'win' ? 2900 : 2600);   // v18: ХАЛВИНГ ~4,5 с   // 01.12: сначала добивание и K.O. на сцене
 }
 let endT = 0;
 
@@ -819,6 +887,8 @@ const T3 = lang === 'ru' ? {
   // v16: бой — короткая легенда, СУПЕР, советы, сдаться; вступление бонус-забега
   legShort: { btc: '×2', nat: 'пинок', tap: 'щит', trac: 'лечит', ord: 'супер' },
   superReady: '⚡ СУПЕР готов — жми!',
+  padP: 'РУКА', padK: 'НОГА', noEnergy: '⚡ Нет заряда — собери шарики', padTut: '⚡ Заряд есть! Жми ✊ и 🦵 — собирай комбо ✊✊🦵',
+  fatalH: 'ДОБЕЙ!', fatalWin: (n) => `ХАЛВИНГ! ${n} · +${BRAND.fatalBonus ?? 25} ₿P`, bossSup: '🔥 Ярость полна — СУПЕР-удар босса! Набери щит 🛡',
   adv: { heal: '❤ Мало HP — собирай Trac (красные): лечит', strike: '⚠ Босс бьёт на этом ходу — TAP даст щит', sup: '⚡ СУПЕР готов — жми кнопку справа' },
   giveH: 'Сдаться?', giveP: 'Бой не засчитается, потраченные ₿-бомбы не вернутся.', giveNo: '⚔ Продолжить бой', giveYes: 'Сдаться',
   vIntro: 'Тапни, куда бежать', vIntroSub: 'хватай ₿-монеты · красные FUD — мимо',
@@ -855,6 +925,8 @@ const T3 = lang === 'ru' ? {
   bonusNo: 'The bonus run opens after a boss win or in', bonusDetail: (n, g, c) => `coins ${n} · gold ${g} · chests ${c}`, bonusHi: '👆 Tap where to run. Grab coins, avoid red FUD!',
   legShort: { btc: '×2', nat: 'kick', tap: 'shield', trac: 'heal', ord: 'super' },
   superReady: '⚡ SUPER is ready — tap it!',
+  padP: 'PUNCH', padK: 'KICK', noEnergy: '⚡ No charge — match some orbs', padTut: '⚡ Charged! Tap ✊ and 🦵 — chain combos ✊✊🦵',
+  fatalH: 'FINISH IT!', fatalWin: (n) => `HALVING! ${n} · +${BRAND.fatalBonus ?? 25} ₿P`, bossSup: '🔥 Rage is full — boss SUPER incoming! Get a shield 🛡',
   adv: { heal: '❤ Low HP — grab Trac (red): it heals', strike: '⚠ Boss strikes this turn — TAP gives a shield', sup: '⚡ SUPER is ready — tap the button on the right' },
   giveH: 'Give up?', giveP: 'The fight won’t count, spent ₿ bombs are gone.', giveNo: '⚔ Keep fighting', giveYes: 'Give up',
   vIntro: 'Tap where to run', vIntroSub: 'grab ₿ coins · skip red FUD',

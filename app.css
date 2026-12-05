@@ -519,3 +519,55 @@ body.sheeton #toast{top:auto;bottom:calc(24px + var(--safe-b, 0px))}
 .superb.ready,.superb.friend{animation:beatT .8s infinite}
 .turn.warn{animation:pulseO .4s infinite alternate}
 #battle{will-change:transform}
+
+/* ===== v18 (05.12): пульт боя ✊/🦵 + заряд ⚡, фишки комбо, ярость босса, добивание «ХАЛВИНГ» ===== */
+.arena{height:clamp(150px,calc(100vh - 100vw - 232px),250px)}
+#battle{gap:6px}
+.kaibar{gap:6px}
+.kstat{flex:none;display:flex;flex-direction:column;gap:3px;min-width:46px}
+.kstat .shield{min-width:0;font-size:12px}
+.energy{display:flex;gap:2px}
+.energy i{width:8px;height:12px;border-radius:2px;background:#1b2233;border:1px solid #2d3a55;transform:skewX(-12deg)}
+.energy i.on{background:linear-gradient(#fff36b,#ffb02e);border-color:#ffd34d;box-shadow:0 0 6px #ffb02e}
+.energy.bump{animation:enb .35s}
+@keyframes enb{30%{transform:scale(1.25)}}
+.padb{flex:1;min-width:0;height:48px;border-radius:11px;border:2px solid #3ff6ff;background:linear-gradient(#10263a,#071019);color:#fff;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;
+  box-shadow:0 3px 0 #0b0620,0 0 12px #00f0ff33;font:900 11px Unbounded;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .06s}
+.padb em{font-style:normal;font-size:22px;line-height:1;filter:drop-shadow(0 1px 0 #000)}
+.padb#bK{border-color:#3cff8a;box-shadow:0 3px 0 #0b0620,0 0 12px #3cff8a33}
+.padb:active,.padb.hit{transform:translateY(2px) scale(.96);box-shadow:0 1px 0 #0b0620}
+.padb.dim{opacity:.45}
+.padb.no{animation:nope .3s}
+@keyframes nope{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.padb.fat,#bSuper.fat{animation:beat .5s infinite;border-color:#ffd34d}
+.kside{flex:none;display:flex;flex-direction:column;gap:4px}
+.kside .superb{width:34px;height:22px;font-size:12px;border-radius:7px}
+.kside .superb.hidden{display:none}
+#bSuper{flex:none;width:78px;height:48px}
+.crow{display:flex;justify-content:center;gap:5px;flex-wrap:nowrap;overflow:hidden;min-height:20px}
+.crec{display:inline-flex;align-items:center;gap:1px;padding:2px 6px;border-radius:7px;background:#0b0f1a;border:1px solid #23304a;font:900 9px Unbounded;color:#8fa3bd;white-space:nowrap}
+.crec i{font-style:normal;font-size:11px;opacity:.55}
+.crec i.ok{opacity:1;filter:drop-shadow(0 0 4px #00f0ff)}
+.crec b{margin-left:4px;font-weight:900}
+.crec.on{border-color:#00f0ff;color:#fff;box-shadow:0 0 10px #00f0ff55}
+.crec.done{animation:cdone .5s;border-color:#ffd34d;color:#ffd34d}
+@keyframes cdone{30%{transform:scale(1.12)}}
+.brow{display:flex;align-items:center;gap:8px;min-height:16px}
+.brow .btip{font-size:11px;line-height:1.2}
+.rage{position:relative;height:6px;margin:3px 0 0 auto;width:72%;border-radius:3px;background:#1a0710;border:1px solid #5a1020;overflow:hidden}
+.rage i{position:absolute;inset:0 0 0 auto;width:0;background:linear-gradient(90deg,#ff2850,#ff9a1f);transition:width .4s}
+.rage.full i{animation:pulse .35s infinite alternate}
+.rage b{display:none}
+.fatal{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
+.fatal.hidden{display:none}
+.fatal b{font:900 26px Unbounded;color:#ff2850;text-shadow:2px 2px 0 #0b0620,0 0 14px #ff2850;letter-spacing:.04em;animation:pulse .3s infinite alternate}
+.fseq{display:flex;gap:6px}
+.fseq i{font-style:normal;width:44px;height:44px;border-radius:10px;background:#0b0620ee;border:2px solid #ffd34d;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 0 12px #ffd34d66}
+.fseq i.ok{background:#ffd34d;border-color:#fff;transform:scale(.9);transition:transform .1s}
+.fseq i.cur{animation:beat .5s infinite;border-color:#fff}
+.fseq.bad{animation:nope .3s}
+.fatal u{display:block;width:150px;height:5px;border-radius:3px;background:#0b0620;overflow:hidden}
+.fatal u i{display:block;height:100%;width:100%;background:#ffd34d;transform-origin:left}
+body.stream .kaibar .padb,body.stream .crow{display:none}
+@media (max-height:700px){.padb{height:42px}#bSuper{height:42px}.padb em{font-size:19px}.crow{min-height:18px}}
+@media (max-width:379px){.padb{gap:3px;font-size:9.5px}.padb em{font-size:18px}#bSuper{width:68px}.crow{gap:3px}.crec{padding:2px 4px;font-size:8px}.crec i{font-size:9.5px}.crec b{margin-left:2px}.kstat{min-width:40px}.energy i{width:6px}}
