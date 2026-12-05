@@ -12,6 +12,7 @@ import { createPad, RECIPES, BASE, ICON, FATAL_SEQ, FATAL_MS } from './combo.js'
 import { createBg } from './bg.js';
 import { sfx, audioPrefs } from './sfx.js';
 import { music } from './music.js';
+import { createStory } from './story.js';   // 05.12: сюжет «Империя Печатного Станка» (заставка, вставки, финал, карта островов)
 
 const tg = window.Telegram?.WebApp;
 const Q = new URLSearchParams(location.search);
@@ -168,7 +169,7 @@ const blank = () => ({ v: 2, pts: 0, earned: 0, total: 0, best: 0, rounds: 0, le
 let me = blank();
 // v16 (QA): поля сохранения — по типам blank() и списку ниже; битое (coll:null, pts:"100", skins:"gold") → по умолчанию.
 // coll:null раньше вешал конец боя (endBattle), q/daily:null — меню
-const OPT = { beat: 'o', rare: 'o', boost: 'o', day: 'o', skins: 'a', chests: 'n', tickets: 'n', bonusFree: 'n', streak: 'n', bestStreak: 'n', friends: 'n', friendsAt: 'n', superNext: 'n', subN: 'n', vIntro: 'n', skin: 's', quizDay: 's' };
+const OPT = { beat: 'o', rare: 'o', boost: 'o', day: 'o', skins: 'a', chests: 'n', tickets: 'n', bonusFree: 'n', streak: 'n', bestStreak: 'n', friends: 'n', friendsAt: 'n', superNext: 'n', subN: 'n', vIntro: 'n', skin: 's', quizDay: 's', st: 'o' };   // st — сюжет (story.js)
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x), isNum = (x) => typeof x === 'number' && Number.isFinite(x);
 function fixSave(o) {
   for (const [k, d] of Object.entries(blank())) {
@@ -235,13 +236,13 @@ function go(name) {
 function back() {
   if (closeSheets()) return;
   if (screen === 'battle' && battle && !battle.S?.over) return askGiveUp();   // v16: «‹» в бою — подтверждение
-  if (screen === 'battle') { clearTimeout(endT); killFatal(); battle?.stop(); battle = null; stage?.stop(); stage = null; return openMap(); }
+  if (screen === 'battle') { clearTimeout(endT); killFatal(); storyFight?.stop(); storyFight = null; battle?.stop(); battle = null; stage?.stop(); stage = null; return openMap(); }
   if (screen === 'over' || screen === 'bover') return openMap();
   if (screen === 'map' || screen === 'bosses') return go('menu');
 }
 $('bBack').onclick = back;
 function closeSheets() {
-  const L6 = ['top', 'invite', 'quests', 'coll', 'tut', 'rew', 'giveup', 'quiz', 'shop'];   // v17: + Мастерская   // v16 (QA): и викторина
+  const L6 = ['top', 'invite', 'quests', 'coll', 'tut', 'rew', 'giveup', 'quiz', 'shop', 'storyS'];   // 05.12: + Сюжет   // v17: + Мастерская   // v16 (QA): и викторина
   const open = L6.some((s) => !$(s).classList.contains('hidden'));
   L6.forEach((s) => show(s, false)); document.body.classList.remove('sheeton'); return open;
 }
@@ -381,6 +382,8 @@ function bigShake() { document.body.classList.remove('shake'); void document.bod
 function startBattle(ch, pre = {}) {
   // v16: викторина — раз в день (первый бой дня), не перед каждым боем
   if (!pre.asked && !ch.test && me.quizDay !== today()) return askQuiz((shield) => { me.quizDay = today(); save(); startBattle(ch, { asked: 1, shield }); });
+  if (story.open) story.close(true);   // проверки и эфир: бой поверх заставки — заставку убираем
+  storyFight?.stop(); storyFight = null;
   clearTimeout(endT); fightCh = ch; go('battle'); supWas = false; firstFight = !!pre.first; handN = 0;
   const b = BRAND.bosses[ch.boss];
   const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
@@ -412,13 +415,14 @@ function startBattle(ch, pre = {}) {
     onFee: (n) => { stage?.fee(n); },
     onToast: (k) => { toastMsg(T.toast[k]); if (k === 'nomatch' || k === 'ice') sfx.bad(); },
     onMake: (id) => { const h = BRAND.heroes.find((x) => x.id === id); if (h) toastMsg(T.toast.made(L(h))); haptic('medium'); sfx.card(); },
-    onEnd: (kind, S) => { if (kind === 'win') { music.stop?.(0.4); askFatal(S); } else { stage?.end(kind); music.stop?.(0.3); sfx.lose(); endBattle(kind, S); } },   // v18: победа — сначала «ДОБЕЙ!»
+    onEnd: (kind, S) => { storyFight?.stop(); storyFight = null; if (kind === 'win') { music.stop?.(0.4); askFatal(S); } else { stage?.end(kind); music.stop?.(0.3); sfx.lose(); endBattle(kind, S); } },   // v18: победа — сначала «ДОБЕЙ!»
   });
   me.boost = null;
   // ₿-бомбы из забегов потрачены
   me.charge = Math.max(0, me.charge - Math.max(0, bombs - me.bombs) * BRAND.charge.per); me.bombs = Math.max(0, me.bombs - bombs); save();
   me.superNext = 0;
   window.__battle = battle; window.__stage = stage;
+  storyFight = story.fight(ch.boss, { battle, arena: $('arena'), toast: (t) => toastMsg(t), shake: bigShake });   // 05.12: Станок BRRR — купюры и помощь RUST
   pad = createPad(lang); killFatal(); renderPad(); $('bPL').textContent = T3.padP; $('bKL').textContent = T3.padK;
   if (firstFight) handLater(1500);   // v16: первый бой — показываем рукой, какой ход сделать
   const fr = me.friends || 0; show('bFriend', fr > 0); $('bFriend').classList.remove('used');
@@ -620,7 +624,10 @@ function endBattle(kind, S, ex = {}) {
   };
   fill();
   clearTimeout(endT);
-  endT = setTimeout(() => { endT = 0; battle?.stop(); battle = null; stage?.stop(); stage = null; go('bover'); }, ex.fatal ? 4700 : kind === 'win' ? 2900 : 2600);   // v18: ХАЛВИНГ ~4,5 с   // 01.12: сначала добивание и K.O. на сцене
+  // 05.12: первая победа над генералом — комикс «остров свободен» (Станок — финал и секретная концовка), потом итог
+  const storyAfter = kind === 'win' && !wasBeat && !fightCh.daily && !fightCh.test && fightCh.id !== 'live';
+  const bossId = fightCh.boss;
+  endT = setTimeout(() => { endT = 0; battle?.stop(); battle = null; stage?.stop(); stage = null; if (storyAfter) story.after(bossId, beat(), () => go('bover')); else go('bover'); }, ex.fatal ? 4700 : kind === 'win' ? 2900 : 2600);   // v18: ХАЛВИНГ ~4,5 с   // 01.12: сначала добивание и K.O. на сцене
 }
 let endT = 0;
 
@@ -985,7 +992,13 @@ function bossLock(id) {
 const bossOrder = () => { const o = BRAND.order || ['gas', 'paper', 'fud', 'bear']; return [...ALL_BOSSES].sort((a, b) => (o.includes(a) ? o.indexOf(a) : 99) - (o.includes(b) ? o.indexOf(b) : 99)); };
 const firstBoss = () => bossOrder().find((id) => !bossLock(id).why) || 'gas';
 // первый запуск: один шаг обучения → сразу бой с самым лёгким боссом, без викторины, с рукой-подсказкой
-function startFirstFight() { const id = firstBoss(), lk = bossLock(id); chIdx = lk.ci; startBattle({ ...lk.ch, boss: id }, { asked: 1, first: 1 }); }
+function startFirstFight() { const id = firstBoss(), lk = bossLock(id); chIdx = lk.ci; story.before(id, beat(), () => startBattle({ ...lk.ch, boss: id }, { asked: 1, first: 1 })); }
+// 05.12: сюжет (story.js). ?story=0 — без комиксов (старые проверки); в эфире вставок и купюр нет
+const STORY_ON = Q.get('story') !== '0';
+const story = createStory({ lang, sfx, haptic, me: () => me, save: () => save(), order: [...bossOrder(), 'brrr'], stream: !!Q.get('stream') || !STORY_ON });
+let storyFight = null;
+window.__story = story;
+
 function openBosses() {
   go('bosses');
   $('bossesT').textContent = T3.bossesT; $('bossProg').textContent = T3.prog(beatN(), ALL_BOSSES.length);
@@ -1002,11 +1015,15 @@ function openBosses() {
       + `<b>${nm}</b><span>${L(b.tip)}</span><em>${st}</em>${lv2}</button>`;
   }).join('');
   $('bossGrid').querySelectorAll('.bcard2').forEach((el) => { el.onclick = (e) => bossTap(el.dataset.b, !!e.target.closest('[data-l2]')); });
+  // 05.12: карта Империи Станка — острова генералов серые, освобождённые неоновые; тап по острову = выбор босса
+  requestAnimationFrame(() => { const r = story.drawMap($('wmap'), beat(), (id) => bossTap(id)); $('wmapS').textContent = story.T.mapS(r.found); $('bossesT').textContent = story.T.mapT(r.freed, r.total); });
 }
 function bossTap(id, lvl2 = false) {
   const lk = bossLock(id);
   if (lk.why) { toastMsg(lk.why, true); haptic('light'); if (lk.ch.gate === 'tg' && !lk.final) setTimeout(openQuests, 900); return; }
-  haptic('medium'); chIdx = lk.ci; startBattle({ ...lk.ch, boss: id, ...(lvl2 ? { lvl2: 1 } : {}) });
+  haptic('medium'); chIdx = lk.ci;
+  const go2 = () => startBattle({ ...lk.ch, boss: id, ...(lvl2 ? { lvl2: 1 } : {}) });
+  if (lvl2) go2(); else story.before(id, beat(), go2);   // 05.12: комикс-вставка перед первым боем с генералом
 }
 
 // ---------- обучение ----------
@@ -1028,6 +1045,9 @@ function showTut(i = 0, first = false) {
   $('tutSkip').onclick = () => { me.tut = 1; save(); show('tut', false); if (screen === 'menu') tg?.BackButton?.hide(); };
 }
 $('bHelp').onclick = () => showTut(0);
+// 05.12: «Смотреть снова» — пролог, освобождённые острова, финал, секрет
+$('mStory').onclick = () => { sheet('storyS'); $('storyH').textContent = story.T.menuT; $('storyP').textContent = story.T.menuP; story.menuList($('storyL'), beat()); };
+$('storyL').addEventListener('pick', () => closeSheets());
 
 // ---------- награды ----------
 function openRew() {
@@ -1198,5 +1218,7 @@ $('bBonus').onclick = startBonus;
   const sp = tg?.initDataUnsafe?.start_param || Q.get('start') || '';
   if (sp === 'map' || sp === 'play') openMap();
   // v16: один шаг → сразу бой. Не поверх Заданий после ?qv= и не поверх уже начатого боя (лист затемнял арену)
+  // 05.12: игру открыл — начинается сюжет (заставка один раз, и старым игрокам тоже); новичку после неё — шаг обучения и первый бой
+  else if (!qv && !Q.get('stream') && STORY_ON && !me.st?.intro) setTimeout(() => { if (screen === 'menu' && !document.body.classList.contains('sheeton') && !story.open) story.intro(() => { if (screen === 'menu' && !me.tut && !Object.keys(beat()).length && !me.rounds) showTut(0, true); }); }, 600);
   else if (!qv && !me.tut && !Q.get('stream') && !Object.keys(beat()).length && !me.rounds) setTimeout(() => { if (screen === 'menu' && !document.body.classList.contains('sheeton')) showTut(0, true); }, 600);
 })().finally(() => { $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 400); window.__ready = true; });

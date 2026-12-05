@@ -571,3 +571,102 @@ body.sheeton #toast{top:auto;bottom:calc(24px + var(--safe-b, 0px))}
 body.stream .kaibar .padb,body.stream .crow{display:none}
 @media (max-height:700px){.padb{height:42px}#bSuper{height:42px}.padb em{font-size:19px}.crow{min-height:18px}}
 @media (max-width:379px){.padb{gap:3px;font-size:9.5px}.padb em{font-size:18px}#bSuper{width:68px}.crow{gap:3px}.crec{padding:2px 4px;font-size:8px}.crec i{font-size:9.5px}.crec b{margin-left:2px}.kstat{min-width:40px}.energy i{width:6px}}
+
+/* ===================== 05.12: сюжет «Империя Печатного Станка» (story.js) — комикс, карта островов, купюры Станка, RUST ===================== */
+body.comicon #bar{visibility:hidden}
+.comic{position:fixed;inset:0;z-index:40;background:#000;overflow:hidden;touch-action:none;animation:cfade .3s;cursor:pointer}
+.comic.bye{opacity:0;transition:opacity .25s}
+@keyframes cfade{from{opacity:0}}
+.cpanel{position:absolute;top:calc(8px + var(--safe-t));bottom:calc(8px + var(--safe-b));left:8px;right:8px;border:3px solid #fff;border-radius:6px;overflow:hidden;background:#07090D;
+  opacity:0;transform:translateX(16%) rotate(1.5deg);transition:opacity .35s,transform .45s cubic-bezier(.2,1.3,.4,1);box-shadow:0 0 0 3px #000}
+.cpanel.in{opacity:1;transform:none}
+.cpanel.gone{opacity:0;transform:translateX(-14%) rotate(-2deg)}
+.cpanel.shake.in .cbg{animation-name:var(--pan),cshake;animation-duration:9s,.55s;animation-delay:0s,.2s;animation-timing-function:linear,ease-out}
+@keyframes cshake{15%{translate:-9px 5px}35%{translate:8px -6px}55%{translate:-5px 4px}75%{translate:4px -2px}100%{translate:0 0}}
+.cbg{position:absolute;inset:-7%;background:#07090D center/cover no-repeat;will-change:transform;animation:var(--pan) 9s linear forwards}
+.cbg.pan-up{--pan:kbup}.cbg.pan-down{--pan:kbdown}.cbg.pan-zoom{--pan:kbzoom}.cbg.pan-left{--pan:kbleft}.cbg.pan-right{--pan:kbright}
+@keyframes kbup{from{transform:translateY(5%) scale(1.05)}to{transform:translateY(-5%) scale(1.05)}}
+@keyframes kbdown{from{transform:translateY(-5%) scale(1.05)}to{transform:translateY(5%) scale(1.05)}}
+@keyframes kbzoom{from{transform:scale(1)}to{transform:scale(1.14)}}
+@keyframes kbleft{from{transform:translateX(4%) scale(1.08)}to{transform:translateX(-4%) scale(1.08)}}
+@keyframes kbright{from{transform:translateX(-4%) scale(1.08)}to{transform:translateX(4%) scale(1.08)}}
+.cbg.grey{filter:grayscale(1) brightness(.7) contrast(1.08)}
+.cbg.grey.tocolor{filter:grayscale(0) brightness(1) contrast(1);transition:filter 1.8s ease}
+.ctone{position:absolute;inset:0;pointer-events:none;background:radial-gradient(rgba(0,0,0,.32) 1px,transparent 1.5px) 0 0/5px 5px,linear-gradient(#0008,#0000 22%,#0000 52%,#000d 86%)}
+.cissue{font:900 10px/1 Unbounded,system-ui;letter-spacing:.04em;background:var(--cy);color:#0B0620;padding:6px 8px;border:2px solid #000;box-shadow:3px 3px 0 #000;transform:rotate(-2deg)}
+.cui{position:absolute;z-index:4;top:calc(18px + var(--safe-t));left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.cskip{pointer-events:auto;background:#000b;border:2px solid #fff;color:#fff;border-radius:20px;padding:8px 13px;font:800 11px/1 Unbounded,system-ui;cursor:pointer}
+.cdots{position:absolute;z-index:4;top:calc(54px + var(--safe-t));left:0;right:0;display:flex;justify-content:center;gap:5px;pointer-events:none}
+.cdots i{width:18px;height:4px;border-radius:2px;background:#fff4}.cdots i.on{background:var(--sun)}
+.chint{position:absolute;z-index:4;right:22px;bottom:calc(14px + var(--safe-b));font:600 10px/1 system-ui;color:#fff9;pointer-events:none;animation:chint 1.6s infinite}
+.chint.hide{display:none}
+@keyframes chint{50%{opacity:.35}}
+.csp{position:absolute;bottom:31%;width:44%;max-width:250px;pointer-events:none;filter:drop-shadow(4px 4px 0 #000)}
+.csp.l{left:1%}.csp.r{right:0}.csp.c{left:28%}
+.csp.boss{width:56%;max-width:300px;bottom:34%;filter:drop-shadow(4px 4px 0 #000) drop-shadow(0 0 14px #ff285088)}
+.csp.rust{width:50%;max-width:270px}
+.csp.sm{width:32%;bottom:36%}
+.csp.in-l{animation:spinl .6s .25s cubic-bezier(.2,1.4,.4,1) both}
+.csp.in-r{animation:spinr .6s .4s cubic-bezier(.2,1.4,.4,1) both}
+.csp.drop{animation:spdrop .7s .15s cubic-bezier(.2,1.5,.4,1) both}
+.csp.out{animation:spout 1.6s .9s ease-in forwards}
+@keyframes spinl{from{transform:translateX(-130%)}}
+@keyframes spinr{from{transform:translateX(130%)}}
+@keyframes spdrop{from{transform:translateY(-60%) scale(.8);opacity:0}}
+@keyframes spout{0%{transform:none}25%{transform:translateX(5%) rotate(9deg)}100%{transform:translate(70%,30%) rotate(50deg) scale(.35);opacity:0}}
+.cbig{position:absolute;left:0;right:0;top:15%;text-align:center;font:900 clamp(32px,11vw,60px)/1 Unbounded,system-ui;color:var(--sun);-webkit-text-stroke:2px #000;
+  text-shadow:5px 5px 0 #000,0 0 30px #ff9a1f88;transform:rotate(-6deg);animation:cbig .6s .3s cubic-bezier(.2,1.6,.4,1) both;pointer-events:none;padding:0 8px}
+@keyframes cbig{from{transform:rotate(-6deg) scale(2.6);opacity:0}}
+.ctext{position:absolute;left:10px;right:10px;bottom:30px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.hasbtn .ctext{bottom:86px}.hassec .ctext{bottom:136px}
+.ccap{align-self:flex-start;max-width:96%;background:#FFE14D;color:#0B0620;border:2.5px solid #000;box-shadow:4px 4px 0 #000;padding:8px 11px;font:700 14.5px/1.32 InterK,system-ui,sans-serif;transform:rotate(-.6deg)}
+.ccap.c2{align-self:flex-end;background:#fff;transform:rotate(.6deg)}
+.ccap:not(.on),.cbub:not(.on),.cgen:not(.on){display:none}
+.ccap.on,.cgen.on{animation:cpop .25s ease-out}
+.cbub{position:relative;max-width:84%;background:#fff;color:#0B0620;border:3px solid #000;border-radius:16px;padding:7px 12px 8px;box-shadow:4px 4px 0 #000;font:600 14.5px/1.3 InterK,system-ui,sans-serif}
+.cbub.on{animation:bpop .3s cubic-bezier(.2,1.6,.4,1)}
+.cbub b{display:block;font:900 10px/1.3 Unbounded,system-ui;letter-spacing:.04em;color:#d0143c}
+.cbub.kai b{color:#0090a3}.cbub.rust b{color:#c2410c}
+.cbub.l{align-self:flex-start}.cbub.r{align-self:flex-end}
+.cbub::after{content:"";position:absolute;top:-13px;width:0;height:0;border:7px solid transparent;border-bottom:10px solid #000}
+.cbub.l::after{left:22px}.cbub.r::after{right:22px}
+@keyframes bpop{from{transform:scale(.5);opacity:0}}
+@keyframes cpop{from{transform:translateY(8px);opacity:0}}
+.cgen{font:600 13px/1.55 JBM,monospace;color:#FFB04D;background:#000d;border:1px solid #ff9a1f99;padding:10px 12px;border-radius:6px;text-shadow:0 0 8px #ff9a1f}
+.cfound{background:#0B0620e6;border:2px solid var(--cy);border-radius:10px;padding:8px 10px;font:800 12px/1.2 Unbounded,system-ui;color:var(--cy);animation:cpop .4s .6s both}
+.cfound u{display:block;height:8px;margin-top:6px;border-radius:4px;background:#ffffff1a;overflow:hidden}
+.cfound u i{display:block;height:100%;background:linear-gradient(90deg,var(--sun),#ffd28a);box-shadow:0 0 10px var(--sun);animation:cbar 1.4s .8s both}
+@keyframes cbar{from{width:0}}
+.cgens{position:absolute;left:4%;right:4%;top:13%;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;pointer-events:none}
+.cgens img{width:86%;margin:auto;filter:grayscale(.6) drop-shadow(3px 3px 0 #000) drop-shadow(0 0 10px #ff2850aa);animation:spdrop .5s cubic-bezier(.2,1.5,.4,1) both}
+.cbtns{position:absolute;left:12px;right:12px;bottom:18px;z-index:3;display:flex;flex-direction:column;gap:6px}
+.cbtns .btn.ghost{color:#fff9;padding:8px}
+.ccred{position:absolute;inset:0;overflow:hidden;background:linear-gradient(#000b,#000d)}
+.croll{position:absolute;left:0;right:0;top:100%;text-align:center;padding:0 18px;animation:croll 9s linear forwards}
+@keyframes croll{to{transform:translateY(calc(-100% - 95vh))}}
+.croll p{margin:0 0 22px}.croll small{display:block;font:600 11px/1.3 InterK,system-ui;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.croll b{display:block;font:900 16px/1.3 Unbounded,system-ui;color:#fff}.croll p.h b{font-size:26px;color:var(--sun);text-shadow:3px 3px 0 var(--mg)}
+/* карта островов (выбор босса) */
+#wmap{display:block;width:100%;height:300px;margin:8px 0 0;cursor:pointer}
+.wmapS{color:var(--sun)!important;font-weight:700}
+/* «Сюжет» в меню */
+.slist .sitem{margin-top:8px;text-transform:none;font-size:13px;text-align:left}
+/* финальный бой: купюры Станка (тап — сбить) и врезка RUST */
+.bills{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.bill{position:absolute;right:-80px;width:74px;height:38px;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;animation:billfly 3.2s linear both}
+.bill i{position:absolute;inset:0;border:2px solid #1d3b1a;border-radius:4px;background:linear-gradient(90deg,#8db878,#cfe6b8 50%,#8db878);box-shadow:inset 0 0 0 3px #e9f5dc,2px 3px 0 #0007;transform:rotate(var(--r))}
+.bill i::before{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-9px;border-radius:50%;border:2px solid #3d6b34;background:#b9d9a3}
+.bill.hit i{animation:billhit .3s forwards}
+@keyframes billfly{0%{transform:translate(0,0)}50%{transform:translate(calc(var(--aw) * -.5),var(--dy))}100%{transform:translate(calc(var(--aw) * -1),calc(var(--dy) * -1))}}
+@keyframes billhit{to{transform:rotate(200deg) scale(.2);opacity:0}}
+.billpop{position:absolute;transform:translateX(-50%);font:900 18px Unbounded,system-ui;-webkit-text-stroke:1px #000;pointer-events:none;animation:billpop .9s ease-out forwards}
+@keyframes billpop{to{translate:0 -40px;opacity:0}}
+.rustin{position:absolute;inset:0;z-index:5;pointer-events:none;background:linear-gradient(100deg,#ff4a1a66,#0000 62%);animation:cfade .2s}
+.rustin.bye{opacity:0;transition:opacity .35s}
+.rustin img{position:absolute;left:-2%;bottom:4%;height:80%;transform:scaleX(-1);filter:drop-shadow(-4px 4px 0 #000);animation:rustin .5s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes rustin{from{transform:translateX(-110%) scaleX(-1)}}
+.rustin .cbub{position:absolute;left:34%;top:8%;max-width:62%;font-size:13px}
+.rustin .cbub::after{left:14px}
+.rustin .beam{position:absolute;left:30%;right:0;top:50%;height:14px;border-radius:7px;background:linear-gradient(90deg,#ff4a1a,#ffd28a);box-shadow:0 0 18px #ff4a1a;transform-origin:left;animation:beam .35s 1.1s both}
+@keyframes beam{from{transform:scaleX(0);opacity:1}}
+@media (prefers-reduced-motion:reduce){.cbg{animation:none}}

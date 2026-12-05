@@ -375,6 +375,14 @@ export function createBattle(canvas, opt) {
     if (S.bossHp <= 0) { busy = true; (opt.waitStage ? opt.waitStage(2500) : anim(600, () => {})).then(() => { busy = false; if (!S.over) end('win'); }); }
     return true;
   }
+  // сюжет (story.js): удар извне — сбитая купюра Станка (dmg > 0), улетевшая купюра лечит Станок (dmg < 0), помощь RUST.
+  // Ход не тратит и босса не добивает (HP ≥ 1): последний удар — за KAI, дальше «ДОБЕЙ!» как обычно
+  function extHit(dmg) {
+    if (S.over || S.bossHp <= 0) return false;
+    dmg = Math.round(dmg);
+    if (dmg > 0) { const d = Math.min(dmg, S.bossHp - 1); S.bossHp -= d; S.dealt += d; } else S.bossHp = Math.min(S.bossMax, S.bossHp - dmg);
+    opt.onState?.(S); return true;
+  }
   async function superHit() {
     if (busy || S.over || S.superP < 100) return;
     busy = true; S.superP = 0; const dmg = 70; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 18; opt.onSuper?.(dmg);
@@ -508,7 +516,7 @@ export function createBattle(canvas, opt) {
   raf = requestAnimationFrame(frame);
   addEventListener('resize', resize);
   return {
-    S, superHit, assist, resize, padHit,
+    S, superHit, assist, resize, padHit, extHit,
     get busy() { return busy; },
     // эфир: 3 разных варианта хода (лучший, средний, случайный), подсветка с номерами, сделать выбранный
     options() { const all = allMoves().sort((a, b) => b.v - a.v); if (!all.length) return []; const pick = [all[0]]; const rest = all.slice(1).sort(() => Math.random() - 0.5); for (const x of rest) { if (pick.length >= 3) break; if (!pick.some((p) => p.m[0][0] === x.m[0][0] && p.m[0][1] === x.m[0][1])) pick.push(x); } return pick.sort(() => Math.random() - 0.5).map((x, i) => ({ m: x.m, n: i + 1, v: x.v })); },

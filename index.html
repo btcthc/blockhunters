@@ -9,9 +9,9 @@
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <link rel="preload" href="fonts/unbounded-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=18">
+<link rel="stylesheet" href="app.css?v=19">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=18","./brand.js":"./brand.js?v=18","./tokens.js":"./tokens.js?v=18","./fighters.js":"./fighters.js?v=18","./kaiRig.js":"./kaiRig.js?v=18","./sfx.js":"./sfx.js?v=18","./music.js":"./music.js?v=18","./arenas.js":"./arenas.js?v=18","./kaiPortrait.js":"./kaiPortrait.js?v=18","./stream.js":"./stream.js?v=18","./world.js":"./world.js?v=18","./city.js":"./city.js?v=18","./vault.js":"./vault.js?v=18","./combo.js":"./combo.js?v=18"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=19","./brand.js":"./brand.js?v=19","./tokens.js":"./tokens.js?v=19","./fighters.js":"./fighters.js?v=19","./kaiRig.js":"./kaiRig.js?v=19","./sfx.js":"./sfx.js?v=19","./music.js":"./music.js?v=19","./arenas.js":"./arenas.js?v=19","./kaiPortrait.js":"./kaiPortrait.js?v=19","./stream.js":"./stream.js?v=19","./world.js":"./world.js?v=19","./city.js":"./city.js?v=19","./vault.js":"./vault.js?v=19","./combo.js":"./combo.js?v=19","./story.js":"./story.js?v=19"}}</script>
 </head>
 <body>
 <div id="world"></div>
@@ -31,7 +31,7 @@
   <div class="top">
     <div class="sticker" data-t="sticker">// LEGENDARY BITCOIN HUNTER</div>
     <h1 class="logo"><i class="cube"></i><span>BITCOIN<br>HUNTERS</span></h1>
-    <div class="sndbar"><button class="sndb" id="mSnd" aria-label="sound">🔊</button><button class="sndb" id="mMus" aria-label="music">🎵</button></div>
+    <div class="sndbar"><button class="sndb" id="mSnd" aria-label="sound">🔊</button><button class="sndb" id="mMus" aria-label="music">🎵</button><button class="sndb" id="mStory" aria-label="story">📖</button></div>
     <p class="tag" data-t="tag" id="mTag"></p>
     <button class="daystrip hidden" id="bDayS"></button>
   </div>
@@ -55,7 +55,9 @@
 
 <!-- v14: выбор босса — любой, в любом порядке; финал — Станок BRRR после всех -->
 <section id="bosses" class="screen hidden">
-  <div class="bhead"><div class="sticker" id="bossesT"></div><p class="sub" id="bossProg"></p></div>
+  <div class="bhead"><div class="sticker" id="bossesT"></div><p class="sub" id="bossProg"></p>
+    <!-- 05.12: карта Империи Станка (story.js drawMap): серые острова генералов → неон после победы -->
+    <canvas id="wmap"></canvas><p class="sub wmapS" id="wmapS"></p></div>
   <div class="bgrid" id="bossGrid"></div>
 </section>
 
@@ -203,6 +205,15 @@
   </div>
 </section>
 
+<!-- 05.12: сюжет — «Смотреть снова» (story.js menuList) -->
+<section id="storyS" class="sheet hidden">
+  <div class="card">
+    <div class="sheethead"><h2 id="storyH"></h2><button class="x" data-close>✕</button></div>
+    <p class="sub" id="storyP"></p>
+    <div class="slist" id="storyL"></div>
+  </div>
+</section>
+
 <!-- коллекция шариков -->
 <section id="coll" class="sheet hidden">
   <div class="card">
@@ -233,6 +244,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=19"></script>
 </body>
 </html>
