@@ -8,7 +8,7 @@ export const BRAND = {
   hero: { id: 'kai', name: 'KAI', colors: ['#00F0FF', '#FF9A1F'],
           sprites: { base: 'media/toon/kai-', list: ['idle', 'run', 'punch', 'kick', 'guard', 'hit', 'win', 'upper', 'sweep', 'special', 'ko'] } },
   // рисованный стиль (03.12): ринг боя, меню; боссы и карта — media/art/ (вырезаны, прозрачный фон → cut)
-  art: { arena: 'vox', ring: 'media/toon/ring.webp', ringFloor: .78, menu: 'media/art/menu-bg-v2.webp', cut: true,
+  art: { arena: 'vox', ring: 'media/toon/ring.webp', ringFloor: .78, menu: 'media/art/neon-menu.webp', cut: true,
          // карта-город (media/art/map-ch1.webp, 768×1344): ринги 1–7 по дороге и башня босса — в долях картинки
          mapSize: [768, 1344], mapNodes: [[.35, .856], [.47, .74], [.31, .66], [.19, .628], [.21, .545], [.62, .55], [.73, .36], [.5, .17]],
          mapNodesCh: { 2: [[.2, .8], [.32, .71], [.47, .63], [.47, .55], [.38, .48], [.3, .41], [.45, .35], [.61, .24]],   // гавань Кита

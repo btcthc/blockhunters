@@ -14,6 +14,8 @@ import { buildArena } from './arenas.js';   // v16: своя арена у ка�
 const PI = Math.PI;
 // 03.12: арена «вокс» по референсу владельца (BRAND.art.arena = 'vox'); ?arena=ring — прежний рисованный ринг
 const VOX = BRAND.art?.arena === 'vox' && new URLSearchParams(location.search).get('arena') !== 'ring';
+// v21: киберпанк-варианты сцены (?cy=1|2) и размер бойцов (FS: при cy — на 30% меньше)
+const CY = +(new URLSearchParams(location.search).get('cy') ?? 1) || 0, FS = CY ? .7 : 1;   // v22: «Неон-город» (cy=1) по умолчанию, ?cy=0 — прежняя арена
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (x) => 1 - (1 - x) * (1 - x);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -56,13 +58,14 @@ export function createStage(canvas, opt) {
     if (PIX.px) { pb = pixBuffer(canvas, dpr); RS = pb.rs; } else { pb = null; RS = dpr; }
     bg = null; bossSprite = null; bossW = bossR = null;
   }
-  const F = () => H * 0.66;                 // рост бойца
-  const ground = () => H * 0.93;
-  const heroX = () => W * 0.25, bossX = () => W * 0.74;
+  const F = () => H * 0.66 * FS;                 // рост бойца
+  const ground = () => H * (CY ? .9 : 0.93);
+  const heroX = () => W * (CY ? .3 : .25), bossX = () => W * (CY ? .7 : .74);
+  const BSZ = () => H * (BRAND.art?.cut ? .9 : 1.02) * FS;   // v21: размер спрайта босса
 
   // ---- 03.12 арена «вокс» (референс владельца): чёрная ночь, тёмные кубы с неоновой кромкой циан, оранжевый «Станок» сыплет ₿-монеты.
   // Рисуется один раз в холст; в кадре — только монеты (готовый спрайт, до 18 штук).
-  const PR = () => ({ x: W * .5, y: H * .3, s: Math.max(16, H * .085) });   // Станок: центр верхней грани, полуширина
+  const PR = () => CY === 1 ? { x: W * .5, y: H * .36, s: Math.max(12, H * .06) } : CY === 2 ? { x: W * .5, y: H * .42, s: Math.max(10, H * .05) } : { x: W * .5, y: H * .3, s: Math.max(16, H * .085) };   // Станок: центр верхней грани, полуширина
   // v16: арены (кубы, Станок, предметы боссов) — в arenas.js
   // монета ₿: спрайт рисуется один раз (с мягким свечением)
   let coinC = null;
@@ -79,7 +82,7 @@ export function createStage(canvas, opt) {
   let coins = [], coinT = 0, arena = null;
   function coinRain(x, y, n, up = 1) { for (let i = 0; i < n && coins.length < 26; i++) coins.push({ x, y, vx: rnd(-90, 90), vy: rnd(-260, -60) * up, r: rnd(0, PI * 2), vr: rnd(-8, 8), s: rnd(.55, 1), t: 0 }); }
   function drawCoins(dt) {
-    if (!VOX) return;
+    if (!VOX && !CY) return;
     const pr = PR(); coinT -= dt;
     if (coinT <= 0 && arena?.printer !== false) { coinT = rnd(.35, .8); coins.length < 18 && coins.push({ x: pr.x + rnd(-pr.s * .5, pr.s * .5), y: pr.y + pr.s * 1.6, vx: rnd(-30, 30), vy: rnd(10, 60), r: 0, vr: rnd(-4, 4), s: rnd(.45, .75), t: 0 }); }
     const gy = ground(), cs = Math.max(10, H * .07), sp = coinSpr();
@@ -93,6 +96,173 @@ export function createStage(canvas, opt) {
   }
   // ---- фон: ночь, город из блоков, неоновый пол — рисуется один раз ----
   // v17 (производительность): фон сразу растянут на (W+12)×(H+8) — в кадре он копируется 1:1 по пикселям (без пересэмплирования полного экрана)
+  // ===================== v21 (05.12, владелец: «в каком-то киберпанке поприкольней… тесно, персонажи крупные, буквы прикрывают») =====================
+  // ?cy=1 — «Неон-город»: ночной город в 3 слоя глубины, неоновые вывески, светящийся ₿ на башне, мокрый пол с неоновой сеткой.
+  // ?cy=2 — «Кубы и Станок» (как эталон владельца 03.12): чёрная сцена, поле неоновых кубов с кромкой циан, вдали — раскалённый ₿-станок,
+  //          светящиеся оранжевые ₿ на кубах. Бойцы на ~30% меньше, вокруг воздух; надписи маленькие и не над бойцами.
+  function cyberBg(b, v) {
+    const gy = ground(); let sd = 7 + v * 13; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const glow = (col, blur, f) => { b.save(); b.shadowColor = col; b.shadowBlur = blur; f(); b.restore(); };
+    const sky = b.createLinearGradient(0, 0, 0, gy); sky.addColorStop(0, '#020208'); sky.addColorStop(.55, v === 1 ? '#0b0624' : '#04050c'); sky.addColorStop(1, v === 1 ? '#2a0c3a' : '#0a0f1e');
+    b.fillStyle = sky; b.fillRect(0, 0, W, H);
+    const haze = b.createRadialGradient(W * .5, gy, 0, W * .5, gy, W * .7); haze.addColorStop(0, v === 1 ? 'rgba(255,60,170,.28)' : 'rgba(255,90,20,.22)'); haze.addColorStop(1, 'rgba(0,0,0,0)');
+    b.fillStyle = haze; b.fillRect(0, 0, W, H);
+    // город: 3 слоя (дальний — тёмный и низкий, ближний — выше, с окнами и вывесками)
+    const layers = v === 1 ? [[.55, '#0d0a22', .25], [.72, '#120b2c', .5], [.9, '#0a0716', 1]] : [[.62, '#070a14', .2], [.8, '#0a0e1a', .45]];
+    for (const [hk, col, lit] of layers) {
+      let x = -10;
+      while (x < W + 10) {
+        const w = 14 + rr() * 34 * (lit + .4), h = gy * (.18 + rr() * .42) * hk + gy * .08 * lit;
+        b.fillStyle = col; b.fillRect(x, gy - h, w, h + 2);
+        if (rr() < .35) { b.fillRect(x + w * .4, gy - h - 6 * lit - 2, 2, 6 * lit + 2); }   // антенна
+        const wcol = ['rgba(0,240,255,', 'rgba(255,150,40,', 'rgba(255,43,214,'];
+        for (let yy = gy - h + 5; yy < gy - 4; yy += 6) for (let xx = x + 3; xx < x + w - 3; xx += 5) if (rr() < .22 * lit + .05) { b.fillStyle = wcol[(rr() * 3) | 0] + (.35 + lit * .5) + ')'; b.fillRect(xx, yy, 2, 2); }
+        if (v === 1 && lit === 1 && rr() < .4) {   // вертикальная неоновая вывеска
+          const c = rr() < .5 ? '#00F0FF' : '#FF2BD6', sy = gy - h + 8, sh = Math.min(h - 14, 26 + rr() * 30);
+          glow(c, 10, () => { b.fillStyle = c; b.fillRect(x + w - 5, sy, 3, sh); });
+        }
+        x += w + 2 + rr() * 6;
+      }
+    }
+    if (v === 1) {   // башня с ₿-вывеской в центре — из неё сыплются монеты
+      const pr = PR(), bw = pr.s * 2.6, top = pr.y - pr.s * 1.2;
+      b.fillStyle = '#0c0820'; b.fillRect(pr.x - bw / 2, top, bw, gy - top);
+      b.strokeStyle = 'rgba(0,240,255,.5)'; b.lineWidth = 1; b.strokeRect(pr.x - bw / 2 + .5, top + .5, bw - 1, gy - top);
+      glow('#FF7A1A', 22, () => { b.strokeStyle = '#FF9A1F'; b.lineWidth = 3; b.beginPath(); b.arc(pr.x, pr.y, pr.s * .95, 0, PI * 2); b.stroke();
+        b.fillStyle = '#FFD34D'; b.font = `900 ${Math.round(pr.s * 1.3)}px Unbounded, system-ui`; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('₿', pr.x, pr.y + 1); });
+      // мокрый пол: отражения и неоновая сетка в перспективе
+      const fl = b.createLinearGradient(0, gy, 0, H); fl.addColorStop(0, '#1a0b2e'); fl.addColorStop(1, '#05030c'); b.fillStyle = fl; b.fillRect(0, gy - 1, W, H - gy + 1);
+      b.strokeStyle = 'rgba(255,43,214,.45)'; b.lineWidth = 1;
+      for (let i = -8; i <= 8; i++) { b.beginPath(); b.moveTo(W / 2 + i * 8, gy); b.lineTo(W / 2 + i * W * .16, H); b.stroke(); }
+      for (let k = 0; k < 5; k++) { const y = gy + (H - gy) * Math.pow(k / 5, 1.6) + 1; b.globalAlpha = .25 + k * .1; b.beginPath(); b.moveTo(0, y); b.lineTo(W, y); b.stroke(); }
+      b.globalAlpha = 1; glow('#00F0FF', 12, () => { b.fillStyle = '#00F0FF'; b.fillRect(0, gy - 1, W, 2); });
+      return;
+    }
+    // v === 2: вдали раскалённый ₿-станок (куб с ₿ и свитком), поле неоновых кубов в 3 ряда
+    const pr = PR(), cs = pr.s * 1.6;
+    glow('#FF5A14', 30, () => { b.fillStyle = '#ff5a14'; b.fillRect(pr.x - cs, pr.y - cs * 1.3, cs * 1.6, cs * 1.6); });
+    b.fillStyle = '#c23a0a'; b.beginPath(); b.moveTo(pr.x + cs * .6, pr.y - cs * 1.3); b.lineTo(pr.x + cs * .95, pr.y - cs * 1.55); b.lineTo(pr.x + cs * .95, pr.y + cs * .05); b.lineTo(pr.x + cs * .6, pr.y + cs * .3); b.fill();
+    b.fillStyle = '#ff8a3a'; b.beginPath(); b.moveTo(pr.x - cs, pr.y - cs * 1.3); b.lineTo(pr.x - cs * .65, pr.y - cs * 1.55); b.lineTo(pr.x + cs * .95, pr.y - cs * 1.55); b.lineTo(pr.x + cs * .6, pr.y - cs * 1.3); b.fill();
+    glow('#FFD34D', 10, () => { b.strokeStyle = '#FFD34D'; b.lineWidth = 2; b.font = `900 ${Math.round(cs * 1.1)}px Unbounded, system-ui`; b.textAlign = 'center'; b.textBaseline = 'middle'; b.strokeText('₿', pr.x - cs * .2, pr.y - cs * .5); });
+    b.fillStyle = '#bfe6ff'; b.fillRect(pr.x + cs * .62, pr.y - cs * 1.1, cs * .55, cs * 1.2); b.fillStyle = '#5a8ab0'; for (let i = 0; i < 5; i++) b.fillRect(pr.x + cs * .7, pr.y - cs * .95 + i * cs * .2, cs * .38, 2);
+    // кубы: ряды от дальнего к ближнему, торцы тёмные, кромка циан светится
+    const rows = [[gy - H * .3, H * .1, .3], [gy - H * .16, H * .15, .55], [gy, H * .21, 1]];
+    for (const [ry, cz, a] of rows) {
+      for (let x = -cz * rr(); x < W + cz; x += cz * (1.05 + rr() * .5)) {
+        const h = cz * (.5 + rr() * .7), top = ry - h;
+        b.fillStyle = '#0b0f19'; b.fillRect(x, top, cz, h + 2);
+        b.fillStyle = '#141b2b'; b.fillRect(x, top, cz, cz * .22);
+        glow('#00F0FF', 8 * a, () => { b.strokeStyle = `rgba(63,246,255,${.35 + a * .5})`; b.lineWidth = 1.2; b.beginPath(); b.moveTo(x, top + h); b.lineTo(x + cz, top + h); b.moveTo(x, top); b.lineTo(x + cz, top); b.stroke(); });
+        if (rr() < .35) { const r = cz * .2; glow('#FF7A1A', 14, () => { b.fillStyle = '#ff7a1a'; b.beginPath(); b.arc(x + cz * (.3 + rr() * .4), top - r * .3, r, 0, PI * 2); b.fill(); }); b.fillStyle = '#fff3c4'; b.font = `900 ${Math.round(r * 1.2)}px Unbounded, system-ui`; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('₿', x + cz * .5, top - r * .3 + 1); }
+      }
+    }
+    const fl = b.createLinearGradient(0, gy, 0, H); fl.addColorStop(0, '#0a0f1c'); fl.addColorStop(1, '#03040a'); b.fillStyle = fl; b.fillRect(0, gy, W, H - gy);
+    glow('#00F0FF', 14, () => { b.fillStyle = '#3ff6ff'; b.fillRect(0, gy, W, 2); });
+  }
+  // v22 «Неон-город» (выбор владельца 05.12): у каждого босса свой оттенок города, вывеска и погода; финальный Станок BRRR — зелёный
+  // денежный город с огромным табло BRRR и дождём из купюр. a — главный неон, b — второй, haze — свечение горизонта, wx — погода.
+  const THEME = {
+    bear:   { a: '#7fd8ff', b: '#3a6bff', haze: '90,170,255', sign: 'BEAR', wx: 'snow' },
+    whale:  { a: '#2a9dff', b: '#00f0ff', haze: '40,140,255', sign: 'WHALE', wx: 'rain' },
+    rug:    { a: '#ff2bd6', b: '#ffb02e', haze: '255,43,214', sign: 'RUG', wx: 'rain' },
+    fud:    { a: '#b16cff', b: '#ff2850', haze: '150,80,255', sign: 'FUD', wx: 'fog' },
+    gas:    { a: '#9cff3c', b: '#00f0ff', haze: '120,255,80', sign: 'GAS', wx: 'fog' },
+    paper:  { a: '#f4f4ff', b: '#ff2bd6', haze: '255,90,200', sign: 'SELL', wx: 'rain' },
+    pump:   { a: '#3cff8a', b: '#ffd34d', haze: '60,255,140', sign: 'PUMP', wx: 'rain' },
+    bridge: { a: '#00f0ff', b: '#3a6bff', haze: '0,200,255', sign: 'BRIDGE', wx: 'rain' },
+    liq:    { a: '#ff2850', b: '#ff9a1f', haze: '255,40,80', sign: 'LIQ', wx: 'rain' },
+    brrr:   { a: '#7dff5a', b: '#ffd34d', haze: '110,255,70', sign: 'BRRR', wx: 'bills' },
+  }[opt.boss] || { a: '#00f0ff', b: '#ff2bd6', haze: '255,60,170', sign: 'HODL', wx: 'rain' };
+  const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
+  function neonCity(b) {
+    const T = THEME, gy = ground(); let sd = 11 + T.sign.length * 7 + T.a.charCodeAt(2); const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const glow = (col, blur, f) => { b.save(); b.shadowColor = col; b.shadowBlur = blur; f(); b.restore(); };
+    const fb = (txt, x, y, z, col, blur = 12) => glow(col, blur, () => { b.fillStyle = col; b.font = `900 ${Math.round(z)}px Unbounded, system-ui`; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText(txt, x, y); });
+    const sky = b.createLinearGradient(0, 0, 0, gy); sky.addColorStop(0, '#020208'); sky.addColorStop(.6, '#0b0624'); sky.addColorStop(1, `rgb(${T.haze.split(',').map((v) => Math.round(v * .22)).join(',')})`);
+    b.fillStyle = sky; b.fillRect(0, 0, W, H);
+    const haze = b.createRadialGradient(W * .5, gy, 0, W * .5, gy, W * .75); haze.addColorStop(0, `rgba(${T.haze},.3)`); haze.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = haze; b.fillRect(0, 0, W, H);
+    // звёзды / дроны вдали
+    for (let i = 0; i < 40; i++) { b.fillStyle = `rgba(255,255,255,${.15 + rr() * .4})`; b.fillRect(rr() * W, rr() * gy * .45, 1, 1); }
+    const wc = [T.a, T.b, '#ff9a1f', '#ffffff'], signs = [];
+    const layers = [[.5, '#0c0a20', .25, 0], [.7, '#110b28', .55, 1], [.95, '#09060f', 1, 2]];
+    for (const [hk, col, lit, li] of layers) {
+      let x = -8;
+      while (x < W + 8) {
+        const w = 12 + rr() * 30 * (lit + .5), h = gy * (.2 + rr() * .45) * hk + gy * .06 * lit, top = gy - h;
+        b.fillStyle = col; b.fillRect(x, top, w, h + 2);
+        if (li === 2) { b.fillStyle = 'rgba(255,255,255,.05)'; b.fillRect(x, top, 1, h); }   // край крыши-контровой свет
+        if (rr() < .4) { b.fillStyle = col; b.fillRect(x + w * .45, top - 7 * lit - 3, 1.5, 7 * lit + 3); if (li === 2) { b.fillStyle = '#ff2850'; b.fillRect(x + w * .45 - .5, top - 7 * lit - 4, 2.5, 2); } }
+        const ws = li === 0 ? 4 : 5;
+        for (let yy = top + 4; yy < gy - 3; yy += ws + 1) for (let xx = x + 2; xx < x + w - 3; xx += ws) if (rr() < .16 * lit + .05) {
+          b.globalAlpha = .3 + lit * .55; b.fillStyle = wc[(rr() * 4) | 0]; b.fillRect(xx, yy, li === 0 ? 1 : 2, li === 0 ? 1 : 2); }
+        b.globalAlpha = 1;
+        if (li >= 1 && rr() < (li === 2 ? .45 : .25)) {   // вертикальная неоновая вывеска
+          const c = rr() < .5 ? T.a : T.b, sy = top + 6, sh = Math.min(h - 12, 18 + rr() * 34);
+          glow(c, 10, () => { b.fillStyle = c; b.fillRect(x + w - 4, sy, 2.5, sh); }); signs.push([x + w - 3, c]);
+        }
+        x += w + 1 + rr() * 5;
+      }
+    }
+    // вывески босса: большое табло слева и ₿-башня в центре
+    const pr = PR(), bw = pr.s * 2.6, top = pr.y - pr.s * 1.3;
+    b.fillStyle = '#0a0718'; b.fillRect(pr.x - bw / 2, top, bw, gy - top);
+    glow(T.a, 6, () => { b.strokeStyle = T.a; b.globalAlpha = .55; b.lineWidth = 1; b.strokeRect(pr.x - bw / 2 + .5, top + .5, bw - 1, gy - top); b.globalAlpha = 1; });
+    for (let yy = top + pr.s * 2.3; yy < gy - 4; yy += 5) for (let xx = pr.x - bw / 2 + 3; xx < pr.x + bw / 2 - 3; xx += 4) if (rr() < .3) { b.fillStyle = rr() < .5 ? T.a : '#ff9a1f'; b.globalAlpha = .6; b.fillRect(xx, yy, 2, 2); }
+    b.globalAlpha = 1;
+    glow('#FF7A1A', 22, () => { b.strokeStyle = '#FF9A1F'; b.lineWidth = 3; b.beginPath(); b.arc(pr.x, pr.y, pr.s * .95, 0, PI * 2); b.stroke(); });
+    fb('₿', pr.x, pr.y + 1, pr.s * 1.3, '#FFD34D', 18);
+    const bx = W * (opt.boss === 'brrr' ? .5 : .16), by = gy * .38, bz = opt.boss === 'brrr' ? H * .075 : H * .05;
+    if (opt.boss === 'brrr') {   // финал: огромное табло станка над городом, мигалки, купюры
+      b.fillStyle = 'rgba(10,30,10,.85)'; b.fillRect(W * .4, gy * .24, W * .54, bz * 1.5);
+      glow('#7dff5a', 16, () => { b.strokeStyle = '#7dff5a'; b.lineWidth = 2; b.strokeRect(W * .4 + 1, gy * .24 + 1, W * .54 - 2, bz * 1.5 - 2); });
+      fb('$ BRRR $', W * .67, gy * .24 + bz * .78, bz, '#b8ff7a', 20);
+      for (const xx of [W * .4, W * .94]) glow('#ff2850', 14, () => { b.fillStyle = '#ff2850'; b.beginPath(); b.arc(xx, gy * .24, 3, 0, PI * 2); b.fill(); });
+    } else if (T.sign) {
+      b.fillStyle = 'rgba(8,6,20,.9)'; const tw = bz * T.sign.length * .78 + 10; b.fillRect(bx - tw / 2, by - bz * .75, tw, bz * 1.5);
+      glow(T.b, 8, () => { b.strokeStyle = T.b; b.lineWidth = 1.5; b.strokeRect(bx - tw / 2, by - bz * .75, tw, bz * 1.5); });
+      fb(T.sign, bx, by + 1, bz, T.a, 14);
+    }
+    // туман у земли и мокрый пол с отражениями вывесок
+    const fog = b.createLinearGradient(0, gy - H * .16, 0, gy); fog.addColorStop(0, 'rgba(0,0,0,0)'); fog.addColorStop(1, `rgba(${T.haze},.16)`); b.fillStyle = fog; b.fillRect(0, gy - H * .16, W, H * .16);
+    const fl = b.createLinearGradient(0, gy, 0, H); fl.addColorStop(0, `rgb(${T.haze.split(',').map((v) => Math.round(v * .14) + 8).join(',')})`); fl.addColorStop(1, '#04030a'); b.fillStyle = fl; b.fillRect(0, gy - 1, W, H - gy + 1);
+    for (const [sx, c] of signs) { const gr = b.createLinearGradient(0, gy, 0, H); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); b.globalAlpha = .28; b.fillStyle = gr; b.fillRect(sx - 1.5, gy, 3, H - gy); }
+    { const gr = b.createLinearGradient(0, gy, 0, H); gr.addColorStop(0, '#ff9a1f'); gr.addColorStop(1, 'rgba(0,0,0,0)'); b.globalAlpha = .35; b.fillStyle = gr; b.fillRect(pr.x - pr.s, gy, pr.s * 2, H - gy); }
+    b.globalAlpha = .5; b.strokeStyle = T.b; b.lineWidth = 1;
+    for (let i = -9; i <= 9; i++) { b.beginPath(); b.moveTo(W / 2 + i * 9, gy); b.lineTo(W / 2 + i * W * .17, H); b.stroke(); }
+    for (let k = 1; k < 5; k++) { const y = gy + (H - gy) * Math.pow(k / 5, 1.5); b.globalAlpha = .18 + k * .08; b.beginPath(); b.moveTo(0, y); b.lineTo(W, y); b.stroke(); }
+    b.globalAlpha = 1; glow(T.a, 12, () => { b.fillStyle = T.a; b.fillRect(0, gy - 1, W, 2); });
+    // неоновый контровой свет за бойцами — запечён в фон (в кадре ничего не стоит)
+    for (const [x, r, rgb, a] of [[bossX(), BSZ() * .6, T.haze, .34], [heroX(), F() * .7, '0,240,255', .26]]) {
+      const gr = b.createRadialGradient(x, gy - r * .75, 0, x, gy - r * .75, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); b.fillStyle = gr; b.fillRect(x - r, gy - r * 1.75, r * 2, r * 2); }
+  }
+  // погода и свет на бойцах — каждый кадр (дёшево: ≤ 60 штрихов)
+  let wxP = null;
+  function drawWeather(dt) {
+    const T = THEME; if (!wxP) { wxP = []; for (let i = 0; i < (T.wx === 'fog' ? 0 : 46); i++) wxP.push({ x: Math.random() * W, y: Math.random() * H, v: .6 + Math.random() * .6 }); }
+    if (T.wx === 'fog' || T.wx === 'smog') {
+      const t = clock * 12; g.globalAlpha = .16; g.fillStyle = `rgb(${T.haze})`;
+      for (let i = 0; i < 3; i++) { const y = ground() - H * (.08 + i * .1), x = ((t * (1 + i * .4) + i * 140) % (W + 260)) - 200; g.beginPath(); g.ellipse(x, y, 140, 14, 0, 0, PI * 2); g.fill(); g.beginPath(); g.ellipse(x - W * .6, y + 6, 120, 12, 0, 0, PI * 2); g.fill(); }
+      g.globalAlpha = 1; return;
+    }
+    g.lineWidth = 1; const rain = T.wx === 'rain'; if (rain) { g.strokeStyle = 'rgba(170,210,255,.26)'; g.beginPath(); }   // дождь — один штрих на все капли
+    for (const p of wxP) {
+      if (T.wx === 'snow') { p.y += dt * 30 * p.v; p.x += Math.sin(clock * 2 + p.v * 9) * dt * 12; g.fillStyle = 'rgba(220,240,255,.7)'; g.fillRect(p.x, p.y, 1.6, 1.6); }
+      else if (T.wx === 'bills') { p.y += dt * 45 * p.v; p.x += Math.sin(clock * 3 + p.v * 7) * dt * 20; g.save(); g.translate(p.x, p.y); g.rotate(Math.sin(clock * 4 + p.v * 5)); g.fillStyle = 'rgba(140,220,110,.8)'; g.fillRect(-3, -1.5, 6, 3); g.restore(); }
+      else { p.y += dt * 420 * p.v; p.x -= dt * 60 * p.v; g.moveTo(p.x, p.y); g.lineTo(p.x + 2.5, p.y - 9); }
+      if (p.y > H) { p.y = -10; p.x = Math.random() * (W + 40); }
+    }
+    if (rain) g.stroke();
+  }
+  function drawBacklight() {   // неоновый контровой свет за бойцами и отражения на мокром полу
+    const s = BSZ(), bx = bossX() - BOSS.x * DB(), gy = ground();
+    if (bossSprite && !BOSS.dead && Math.abs(BOSS.rot) < .5 && BOSS.y < .05) {   // отражение босса в луже
+      g.save(); g.globalAlpha = .16; g.translate(bx, gy + (s * .04)); g.scale(BOSS.sx, -BOSS.sy * .55); g.drawImage(bossSprite, -s / 2, -s * .04, s, s); g.restore(); g.globalAlpha = 1;
+    }
+  }
+  function rimBake(src) {   // кайма цвета города по краю босса (свет от неона) — один раз в спрайт
+    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const q = c.getContext('2d'), d = Math.max(2, src.width * .012);
+    q.globalAlpha = .6; q.drawImage(silh(src, THEME.a), -d, 0); q.globalAlpha = 1; q.drawImage(src, 0, 0); return c;
+  }
   function makeBg() {
     const c0 = makeBg0(), c = document.createElement('canvas'); c.width = Math.round((W + 12) * dpr); c.height = Math.round((H + 8) * dpr);
     const q = c.getContext('2d'); q.drawImage(c0, 0, 0, c.width, c.height); return c;
@@ -100,6 +270,8 @@ export function createStage(canvas, opt) {
   function makeBg0() {
     const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     const b = c.getContext('2d'); b.scale(dpr, dpr);
+    if (CY === 1) { neonCity(b); return c; }
+    if (CY) { cyberBg(b, CY); return c; }
     if (VOX) { arena = buildArena(opt.boss, b, W, H, { ground: ground(), coin: coinSpr() }); return c; }   // v16: арена по боссу (arenas.js), рисуется один раз
     if (!VOX && ringImg?.complete && ringImg.naturalWidth) {   // рисованный ринг на крыше (FLUX), по ширине сцены, пол ринга — у ног бойцов
       const iw = ringImg.naturalWidth, ih = ringImg.naturalHeight, rf = BRAND.art.ringFloor || .8, gy = ground();
@@ -161,7 +333,7 @@ export function createStage(canvas, opt) {
   // v20: в пиксельном режиме спрайт босса — сразу в размер буфера (чёткие пиксели)
   function makeBoss() {
     if (!bossImg.complete || !bossImg.naturalWidth) return null;
-    const S = Math.round(H * (BRAND.art?.cut ? .9 : 1.02) * (pb ? RS : dpr)); const c = document.createElement('canvas'); c.width = c.height = S; const b = c.getContext('2d', { willReadFrequently: true });
+    const S = Math.round(BSZ() * (pb ? RS : dpr)); const c = document.createElement('canvas'); c.width = c.height = S; const b = c.getContext('2d', { willReadFrequently: true });
     b.imageSmoothingQuality = 'high';
     if (FACE_R.has(opt.boss)) { b.translate(S, 0); b.scale(-1, 1); }   // v19: арт смотрит вправо — отражаем к KAI
     b.drawImage(bossImg, 0, 0, S, S); b.setTransform(1, 0, 0, 1, 0, 0);
@@ -375,9 +547,9 @@ export function createStage(canvas, opt) {
     }
   }
   // v15: на ударном ключе KAI встаёт так, чтобы кулак/стопа касались переднего края босса (любой экран и босс)
-  const bossFront = () => bossX() - BOSS.x * DB() - H * (BRAND.art?.cut ? .9 : 1.02) * .25;
+  const bossFront = () => bossX() - BOSS.x * DB() - BSZ() * .25;
   // v19: рисованный KAI — кулак/стопа спрайта (≈.42 ширины от центра) ровно у переднего края босса
-  const bossXMax = () => { const sb = H * (BRAND.art?.cut ? .9 : 1.02); return Math.max(.08, (bossX() - sb / 2 + bossLF * sb - heroX() - F() * .3) / DB()); };
+  const bossXMax = () => { const sb = BSZ(); return Math.max(.08, (bossX() - sb / 2 + bossLF * sb - heroX() - F() * .3) / DB()); };
   const reachS = () => Math.max(0, Math.min(.8, (bossFront() - F() * 1.12 * .4 - heroX()) / DK()));
   function reachX(pose, limb) {
     const tipPx = RIG.tip(pose, limb) * F() * 1.12, contact = bossFront() + F() * .03;
@@ -494,9 +666,9 @@ export function createStage(canvas, opt) {
     g.drawImage(img, 0, 0, S, S * (WAIST + ov), -s / 2, -s * WAIST, s, s * (WAIST + ov)); g.restore();      // корпус с нахлёстом на пояс
   }
   function drawBossA(ghost) {
-    if (!bossSprite) bossSprite = makeBoss();
+    if (!bossSprite) { bossSprite = makeBoss(); if (CY === 1 && bossSprite) bossSprite = rimBake(bossSprite); }
     if (bossSprite && bossFor !== bossSprite) { bossFor = bossSprite; bossW = silh(bossSprite, '#FFFFFF'); bossR = silh(bossSprite, '#FF2850'); }
-    const A = ghost || BOSS, s = H * (BRAND.art?.cut ? .9 : 1.02), cx = bossX() - A.x * DB(), cy = ground() - s * .46 - A.y * F();
+    const A = ghost || BOSS, s = BSZ(), cx = bossX() - A.x * DB(), cy = ground() - s * .46 - A.y * F();
     const idle = !A.track && !ghost && !BOSS.dead, low = BOSS.low && !BOSS.dead;
     // дыхание; при низком HP (v17) — чаще и глубже, раз в 2,4 с подкашивается (dip), корпус клонится
     const bf = low ? 5.5 : 3.2, br = idle ? Math.sin(clock * bf) * (low ? .034 : .022) : 0, sway = idle ? Math.sin(clock * 1.7) * (low ? .05 : .03) : 0;
@@ -677,6 +849,7 @@ export function createStage(canvas, opt) {
     if (darkT > 0) { darkT -= real; dark = Math.min(1, dark + real * 5); } else dark = Math.max(0, dark - real * 2.5);
     if (dark > .01) { g.save(); g.setTransform(RS, 0, 0, RS, 0, 0); g.fillStyle = `rgba(3,2,10,${dark * .62})`; g.fillRect(0, 0, W, H); g.restore(); }   // v18: свет только на бойцах
     for (const l of later) l.t -= real; for (const l of later.filter((x) => x.t <= 0)) { later.splice(later.indexOf(l), 1); l.f(); }
+    if (CY === 1) drawBacklight();
     for (const t of BOSS.trail) drawBossA(t);
     drawBossA();
     if (KAI.aura > 0) { const [cx, cy] = KAI.chest || [heroX(), ground() - F() * .6]; const r = F() * (.55 + (1 - KAI.aura) * .25); g.globalAlpha = KAI.aura * .5; g.drawImage(glowSpr(KAI.auraCol), cx - r, cy - r, r * 2, r * 2); g.globalAlpha = 1; }   // v16: готовый спрайт вместо градиента в кадре
@@ -728,9 +901,10 @@ export function createStage(canvas, opt) {
       } else if (f.k === 'beam') { g.globalAlpha = (1 - k); g.strokeStyle = f.col; g.lineWidth = 7 * (1 - k) + 2; g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(f.x2, f.y2); g.stroke(); }
       g.globalAlpha = 1;
     }
+    if (CY === 1) drawWeather(dt);
     parts = parts.filter((p) => (p.t += dt) < p.life);
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.grav ?? 520) * dt; g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.col;
-      if (p.w) { g.save(); g.translate(p.x, p.y); g.rotate(p.r = (p.r || 0) + (p.vr || 6) * dt); g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore(); } else g.fillRect(p.x, p.y, p.s, p.s); }
+      if (p.w) { g.save(); g.translate(p.x, p.y); g.rotate(p.r = (p.r || 0) + (p.vr || 6) * dt); g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore(); } else if (pb && PIX.px > 1) g.fillRect(p.x, p.y, p.s, p.s); else { g.beginPath(); g.arc(p.x, p.y, p.s * .42, 0, PI * 2); g.fill(); } }
     g.globalAlpha = 1;
     if (pb) { pixBlit(pb, g0); g = g0; }   // v20: буфер → палитра → экран целым масштабом; надписи и врезки дальше — чётко поверх
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -748,8 +922,8 @@ export function createStage(canvas, opt) {
     for (const t of texts) {
       const k = t.t / t.life;
       const sc = t.small ? 1 : (k < .1 ? 1.25 - k / .1 * .25 : 1 + Math.sin(k * 20) * .02);
-      const size = (t.small ? Math.max(14, H * .085) : Math.max(20, H * .12)) * t.s;   // v20: баннеры чуть меньше — бойцы видны
-      if (!t.small) { if (!hudB) measureHud(); t.y = Math.max(H * LANE.mid, hudB + 4 + Math.max(17, H * .115) * 1.35 + size * sc * .62); }   // баннер всегда ниже плашки приёма
+      const size = (CY ? (t.small ? Math.max(11, H * .062) : Math.max(15, H * .085)) : (t.small ? Math.max(14, H * .085) : Math.max(20, H * .12))) * t.s;   // v20: баннеры чуть меньше — бойцы видны
+      if (!t.small) { if (!hudB) measureHud(); t.y = CY ? hudB + 4 + size * sc * .62 : Math.max(H * LANE.mid, hudB + 4 + Math.max(17, H * .115) * 1.35 + size * sc * .62); }   // баннер всегда ниже плашки приёма
       g.globalAlpha = k > .75 ? (1 - k) / .25 : 1;
       const y = t.small ? t.y - k * 14 : t.y, sp = textSpr(t.txt, size, t.col, !t.small, t.sub);
       g.drawImage(sp.c, t.x - sp.cx * sc, y - sp.cy * sc, sp.w * sc, sp.h * sc);
@@ -761,7 +935,8 @@ export function createStage(canvas, opt) {
       const k = moveLbl.t / moveLbl.life, pop = k < .12 ? 1.12 - k / .12 * .12 : 1, sp = lblSpr(moveLbl);
       g.globalAlpha = k > .8 ? (1 - k) / .2 : 1;
       const y = hudB + 4 + sp.h / 2;
-      g.drawImage(sp.c, W / 2 - sp.w / 2 * pop, y - sp.h / 2 * pop, sp.w * pop, sp.h * pop);
+      const lx = CY ? 6 + sp.w / 2 : W / 2;   // v21: при cy — маленькая плашка слева сверху, не над бойцами
+      g.drawImage(sp.c, lx - sp.w / 2 * pop, y - sp.h / 2 * pop, sp.w * pop, sp.h * pop);
       g.globalAlpha = 1;
     }
   }
@@ -787,7 +962,7 @@ export function createStage(canvas, opt) {
   function lblSpr(L) {
     if (L.sp && L.sp.txt === L.txt && L.sp.dpr === dpr) return L.sp;
     const m = document.createElement('canvas').getContext('2d');
-    let z = Math.max(12, H * .072); m.font = `900 ${Math.round(z)}px Unbounded, system-ui`;
+    let z = CY ? Math.max(9, H * .05) : Math.max(12, H * .072); m.font = `900 ${Math.round(z)}px Unbounded, system-ui`;
     const tw0 = m.measureText(L.txt).width; if (tw0 > W * .8) z *= W * .8 / tw0;
     m.font = `900 ${Math.round(z)}px Unbounded, system-ui`; const tw = Math.min(W * .8, m.measureText(L.txt).width);
     const w = tw + z * .9, h = z * 1.35, sk = h * .18, [c, q] = spCanvas(w + sk * 2 + 2, h + 2), x = (w + sk * 2 + 2) / 2, y = h / 2 + 1;
@@ -925,6 +1100,7 @@ export function createStage(canvas, opt) {
       else if (kind === 'p') name = (punchN++) % 2 ? 'pcross' : 'pjab';   // v20: всегда понятный удар рукой
       else name = 'pkick';   // v20: всегда понятный удар ногой
       play(name, { dmg, parts: split(dmg, hitsOf(name)), col: kind === 'p' ? '#FF9A1F' : '#3CFF8A', quiet: !!combo });
+      if (combo && !fat) { cam.tz = 1.16; zoomT = .55; slow = .55; slowT = .35; freeze = Math.max(freeze, .07); }   // v22: комбо — наезд камеры, хит-стоп и замедление, как на приставке
       if (combo) { showMove(combo.name, '#00F0FF'); flash = .45; flashCol = '0,240,255'; VOX && coinRain(bossX() - F() * .1, ground() - F() * .6, 6); banner(`${tx.combo}!`, '#00F0FF', .7, .7); }
     },
     // v18: супер-удар босса — врезка босса, затемнение, кольцо силы, через 0,82 с атака (касание KAI в 1,3 с — battle.js ждёт 1300 мс)
@@ -983,7 +1159,7 @@ export function createStage(canvas, opt) {
       return new Promise((res) => { let done = false; const f = () => { if (!done) { done = true; res(); } }; waiters.push(f); setTimeout(f, capMs); });
     },
     stop() { if (cam.tz !== 1 || slowT > 0) sfx.zoom?.(false); cancelAnimationFrame(raf); removeEventListener('resize', resize); const w = waiters; waiters = []; for (const f of w) f(); },
-    get debug() { return { cut: cutin?.who || null, fat: !!fat, move: KAI.move, kai: { x: +KAI.x.toFixed(2), y: +KAI.y.toFixed(2), spr: KAI.spr }, boss: { x: +BOSS.x.toFixed(2), y: +BOSS.y.toFixed(2), rot: +BOSS.rot.toFixed(2) }, queue: KAI.queue.length, fx: fx.length, parts: parts.length, zoom: +cam.z.toFixed(2),
+    get debug() { return { cam: +cam.z.toFixed(3), cut: cutin?.who || null, fat: !!fat, move: KAI.move, kai: { x: +KAI.x.toFixed(2), y: +KAI.y.toFixed(2), spr: KAI.spr }, boss: { x: +BOSS.x.toFixed(2), y: +BOSS.y.toFixed(2), rot: +BOSS.rot.toFixed(2) }, queue: KAI.queue.length, fx: fx.length, parts: parts.length, zoom: +cam.z.toFixed(2),
       ms: (() => { const a = [...drawMs.slice(0, Math.min(drawI, 240))].sort((x, y) => x - y); return a.length ? { avg: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2), p95: +a[Math.floor(a.length * .95)].toFixed(2) } : null; })() }; },
     play: (name) => play(name, { dmg: 10, parts: split(10, hitsOf(name)) }),   // для видео и проверок
   };

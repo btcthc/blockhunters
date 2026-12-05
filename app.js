@@ -447,7 +447,8 @@ function renderBattle(S) {
   const sup = S.superP >= 100; $('bSuper').classList.toggle('ready', sup); $('kSupP').textContent = sup ? '' : Math.floor(S.superP) + '%';
   if (sup && !supWas && !S.over) { toastMsg(T3.superReady, true); haptic('medium'); } supWas = sup;
   // v16: подсказка под ареной — совет по ходу боя, иначе фишка босса
-  $('bTip').textContent = S.over ? bossTip : S.kaiHp <= S.kaiMax * 0.35 ? T3.adv.heal : S.toBoss <= 1 ? T3.adv.strike : sup ? T3.adv.sup : bossTip;
+  // v22: одна понятная подсказка «что нажать сейчас» (рецепты комбо скрыты — комбо выходят сами из РУКА/НОГА)
+  $('bTip').textContent = S.over ? bossTip : sup ? T3.adv.sup : (S.energy || 0) > 0 ? T3.adv.hit : S.kaiHp <= S.kaiMax * 0.35 ? T3.adv.heal : S.toBoss <= 1 ? T3.adv.strike : S.moves > 0 ? T3.adv.match : bossTip;
   $('bTurn').textContent = T.bossTurn(S.toBoss); $('bTurn').classList.toggle('warn', S.toBoss <= 1);
   live = S.loot || 0; renderPts();   // 03.12: добыча боя видна в плашке очков сразу
   void b;
@@ -896,7 +897,7 @@ const T3 = lang === 'ru' ? {
   superReady: '⚡ СУПЕР готов — жми!',
   padP: 'РУКА', padK: 'НОГА', noEnergy: '⚡ Нет заряда — собери шарики', padTut: '⚡ Заряд есть! Жми ✊ и 🦵 — собирай комбо ✊✊🦵',
   fatalH: 'ДОБЕЙ!', fatalWin: (n) => `ХАЛВИНГ! ${n} · +${BRAND.fatalBonus ?? 25} ₿P`, bossSup: '🔥 Ярость полна — СУПЕР-удар босса! Набери щит 🛡',
-  adv: { heal: '❤ Мало HP — собирай Trac (красные): лечит', strike: '⚠ Босс бьёт на этом ходу — TAP даст щит', sup: '⚡ СУПЕР готов — жми кнопку справа' },
+  adv: { heal: '❤ Мало HP — собирай Trac (красные): лечит', strike: '⚠ Босс бьёт на этом ходу — TAP даст щит', sup: '⚡ СУПЕР готов — жми кнопку справа', hit: '👊 Заряд есть — жми РУКА или НОГА', match: '🔁 Собери 3 шарика в ряд — заряди удар' },
   giveH: 'Сдаться?', giveP: 'Бой не засчитается, потраченные ₿-бомбы не вернутся.', giveNo: '⚔ Продолжить бой', giveYes: 'Сдаться',
   vIntro: 'Тапни, куда бежать', vIntroSub: 'хватай ₿-монеты · красные FUD — мимо',
   // v17: Мастерская, вход дня, звёзды, уровень 2, скины по победам, забег
@@ -934,7 +935,7 @@ const T3 = lang === 'ru' ? {
   superReady: '⚡ SUPER is ready — tap it!',
   padP: 'PUNCH', padK: 'KICK', noEnergy: '⚡ No charge — match some orbs', padTut: '⚡ Charged! Tap ✊ and 🦵 — chain combos ✊✊🦵',
   fatalH: 'FINISH IT!', fatalWin: (n) => `HALVING! ${n} · +${BRAND.fatalBonus ?? 25} ₿P`, bossSup: '🔥 Rage is full — boss SUPER incoming! Get a shield 🛡',
-  adv: { heal: '❤ Low HP — grab Trac (red): it heals', strike: '⚠ Boss strikes this turn — TAP gives a shield', sup: '⚡ SUPER is ready — tap the button on the right' },
+  adv: { heal: '❤ Low HP — grab Trac (red): it heals', strike: '⚠ Boss strikes this turn — TAP gives a shield', sup: '⚡ SUPER is ready — tap the button on the right', hit: '👊 Charged — tap PUNCH or KICK', match: '🔁 Match 3 orbs — charge a hit' },
   giveH: 'Give up?', giveP: 'The fight won’t count, spent ₿ bombs are gone.', giveNo: '⚔ Keep fighting', giveYes: 'Give up',
   vIntro: 'Tap where to run', vIntroSub: 'grab ₿ coins · skip red FUD',
   shop: '🔧 Workshop', shopH: '🔧 KAI Workshop', shopP: 'Upgrade KAI with ₿P and rare tokens — stronger in every fight.',

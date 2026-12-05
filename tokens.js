@@ -197,7 +197,7 @@ const PALS = {
 };
 const pxQ = QS.get('pix'), palQ = QS.get('pal');
 // q — сводить весь кадр к палитре каждый кадр (?pq=1; дорого: getImageData). По умолчанию палитра применяется один раз к фону, боссу и монетам
-export const PIX = { px: pxQ === '0' ? 0 : +(pxQ || 2) || 2, pal: PALS[palQ] ? palQ : 'ord', dith: +(QS.get('dith') ?? 4), q: QS.get('pq') === '1' };
+export const PIX = { px: +(pxQ || 1) || 0,   /* v22: пиксель HD — 1 пиксель арта = 1 css-пиксель, полные цвета «Неон-города»; ?pix=2 — крупный 8-bit с палитрой Ordinals, ?pix=0 — гладкий */ pal: PALS[palQ] ? palQ : pxQ ? 'ord' : 'full', dith: +(QS.get('dith') ?? 4), q: QS.get('pq') === '1' };
 const LUT = {};
 function lut(name) {
   if (LUT[name]) return LUT[name];
@@ -213,6 +213,7 @@ function lut(name) {
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - .5);
 // свести прямоугольник холста к палитре (непрозрачные пиксели; прозрачные не трогаем)
 export function quantize(q, w, h) {
+  if (PIX.pal === 'full') return;   // v22: «Неон-город» — без сведения к палитре
   const t = lut(PIX.pal), im = q.getImageData(0, 0, w, h), d = im.data, o = new Uint32Array(d.buffer), A = PIX.dith;
   for (let y = 0, i = 0; y < h; y++) {
     const by = (y & 3) << 2;
@@ -227,7 +228,8 @@ export function quantize(q, w, h) {
 }
 // буфер пиксельного режима для холста: k — целый масштаб (устройство-пикселей на пиксель арта), rs — масштаб css → буфер
 export function pixBuffer(canvas, dpr) {
-  const k = Math.max(2, Math.round(PIX.px * dpr)), w = Math.ceil(canvas.width / k), h = Math.ceil(canvas.height / k);
+  const px = PIX.px < 2 && dpr < 2.5 ? 2 : PIX.px;   // v22: слабый телефон (плотность снижена) — пиксель 2, как в v20: скорость не ниже
+  const k = Math.max(2, Math.round(px * dpr)), w = Math.ceil(canvas.width / k), h = Math.ceil(canvas.height / k);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const q = c.getContext('2d', { willReadFrequently: PIX.q });
   return { c, q, k, w, h, rs: dpr / k };
