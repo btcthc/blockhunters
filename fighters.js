@@ -30,12 +30,17 @@ export function createStage(canvas, opt) {
   const hero = BRAND.hero, skin = Object.assign({ body: '#4B2BD6', limb: '#2C1A78', limbF: '#3A25A0', ink: '#0B0620', visor: '#00F0FF', glove: '#FF9A1F', boot: '#00F0FF', scarf: '#FF2BD6', chest: '#FF9A1F' }, hero.skin || {});
   const g = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1, bg = null, bossSprite = null, heroImg = null;
-  const bossImg = new Image(); bossImg.onload = () => { bossSprite = null; }; bossImg.src = opt.bossImg;
+  // v19: боссы 768 px (-hd) — на плотности 3 384 px растягивались вдвое; нет файла — берём обычный
+  const bossImg = new Image(); bossImg.onload = () => { bossSprite = null; };
+  const hd = /\.webp$/.test(opt.bossImg || '') ? opt.bossImg.replace(/\.webp$/, '-hd.webp') : '';
+  bossImg.onerror = () => { if (hd && bossImg.src.includes('-hd.')) bossImg.src = opt.bossImg; };
+  bossImg.src = hd || opt.bossImg;
   if (hero.img) { heroImg = new Image(); heroImg.src = hero.img; }
   // 03.12: рисованный KAI — спрайт на каждую позу (media/toon/kai-<поза>.webp, смотрит вправо)
   // v16: картинки поз грузим только в режиме ?kai=sprite — по умолчанию KAI рисует кукла (kaiRig.js), 11 файлов ~115 КБ не нужны
+  // v19: рисованные позы — разные персонажи (серый idle, бело-оранжевые и чёрные удары), поэтому по умолчанию кукла; ?kai=sprite — старые картинки поз
   const SPRK = new URLSearchParams(location.search).get('kai') === 'sprite';
-  const spr = {}; if (SPRK && hero.sprites) for (const k of hero.sprites.list) { const im = new Image(); im.src = hero.sprites.base + k + '.webp'; spr[k] = im; }
+  const spr = {}; if (SPRK && hero.sprites) for (const k of hero.sprites.list) { const im = new Image(); im.decoding = 'async'; im.src = hero.sprites.base + k + '.webp'; spr[k] = im; }
   const ringImg = !VOX && BRAND.art?.ring ? Object.assign(new Image(), { src: BRAND.art.ring }) : null; if (ringImg) ringImg.onload = () => { bg = null; };
 
   // ---- состояние ----
@@ -44,7 +49,7 @@ export function createStage(canvas, opt) {
 
   function resize() {
     hudB = 0;
-    dpr = Math.min(devicePixelRatio || 1, window.__bhq?.cap || 2); qgen = window.__bhq?.gen || 0;
+    dpr = Math.min(devicePixelRatio || 1, window.__bhq?.cap || 3); qgen = window.__bhq?.gen || 0;
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W || !H) return;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     bg = null; bossSprite = null; bossW = bossR = null;
@@ -141,10 +146,19 @@ export function createStage(canvas, opt) {
     gr.addColorStop(1, `rgba(${rgb},0)`); q.fillStyle = gr; q.fillRect(0, 0, z, z); return (glowC[key] = c);
   }
   // босс: арт с мягкой круглой маской, чтобы фон арта растворился в сцене
+  let bossLF = .2;   // v19: доля ширины спрайта до переднего края босса
+  const FACE_R = new Set(['bear']);   // v19: эти боссы нарисованы лицом вправо (от KAI)
   function makeBoss() {
     if (!bossImg.complete || !bossImg.naturalWidth) return null;
     const S = Math.round(H * (BRAND.art?.cut ? .9 : 1.02) * dpr); const c = document.createElement('canvas'); c.width = c.height = S; const b = c.getContext('2d');
-    b.drawImage(bossImg, 0, 0, S, S);
+    b.imageSmoothingQuality = 'high';
+    if (FACE_R.has(opt.boss)) { b.translate(S, 0); b.scale(-1, 1); }   // v19: арт смотрит вправо — отражаем к KAI
+    b.drawImage(bossImg, 0, 0, S, S); b.setTransform(1, 0, 0, 1, 0, 0);
+    try {   // v19: где у этого босса передний (левый) край силуэта на уровне груди — до него и доходит атака
+      const y0 = Math.round(S * .3), d = b.getImageData(0, y0, S, Math.round(S * .4)).data, w = S, h = d.length / 4 / w; let mx = w;
+      for (let y = 0; y < h; y += 3) for (let x = 0; x < mx; x++) if (d[(y * w + x) * 4 + 3] > 60) { mx = x; break; }
+      bossLF = Math.min(.45, mx / S);
+    } catch { bossLF = .2; }
     if (BRAND.art?.cut) return c;   // 03.12: рисованные боссы уже вырезаны (прозрачный фон) — маска не нужна
     b.globalCompositeOperation = 'destination-in';
     const m = b.createRadialGradient(S * .5, S * .48, S * .28, S * .5, S * .5, S * .5); m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)');
@@ -220,12 +234,15 @@ export function createStage(canvas, opt) {
     hook:   [K(50, { x: -.14, rot: -.2, sx: .86, sy: 1.04, kx: .1 }), K(120, { x: -.18, rot: -.14, sx: .94, kx: .05 }), K(130, { x: .02, rot: .05, sx: 1.03, kx: -.03 }), K(150, { x: 0, rot: 0, sx: 1, sy: 1, kx: 0 })],
     body:   [K(50, { x: -.3, rot: .2, sx: .84, sy: .88, kx: -.06 }), K(130, { x: -.34, rot: .15, sx: .92, sy: .94, kx: -.03 }), K(140, { x: .02, rot: -.04, sx: 1.04, sy: 1.03, kx: 0 }), K(150, { x: 0, rot: 0, sx: 1, sy: 1 })],
     big:    [K(60, { x: -.45, rot: -.24, sx: .84, sy: 1.1, kx: .08 }), K(160, { x: -.5, rot: -.12, sx: .97, sy: 1.02, kx: .03 }), K(150, { x: .03, rot: .05, sx: 1.05, sy: .96, kx: -.02 }), K(160, { x: 0, rot: 0, sx: 1, sy: 1, kx: 0 })],
-    launch: [K(150, { x: -.14, y: .6, rot: -.7, kx: -.1 }), K(260, { x: -.16, y: .3, rot: -1.6, kx: 0 }), K(150, { y: 0, rot: -6.28, sx: 1.2, sy: .78 }), K(0, { rot: 0 }), K(240, { x: 0, sx: 1, sy: 1 })],
+    // v19: подброс без сальто (раньше переворачивался вверх ногами — «странно»): взлёт с откидыванием назад, приземление на ноги
+    launch: [K(150, { x: -.16, y: .55, rot: -.3, kx: -.06 }), K(220, { x: -.22, y: .62, rot: -.36, kx: 0 }), K(150, { x: -.24, y: 0, rot: -.06, sx: 1.14, sy: .84 }), K(240, { x: 0, rot: 0, sx: 1, sy: 1 })],
     down:   [K(110, { x: -.1, rot: -1.2, y: -.05, sy: .86, sx: 1.1 }), K(380, {}), K(140, { ...HOME, sy: 1.06 }), K(120, { sy: 1 })],
-    thrown: [K(140, { x: .4, y: .35, rot: .8 }), K(240, { x: 2.1, y: .7, rot: 3.14 }), K(140, { x: 2.25, y: 0, rot: 6.28, sx: 1.25, sy: .75, ev: 'quake' }), K(0, { rot: 0 }), K(220, { sx: 1, sy: 1 }), K(330, { x: 0 })],
+    // v19: бросок — KAI отправляет босса назад от себя (раньше перекидывал за спину, босс оказывался задом к KAI), удар спиной об пол, встаёт
+    thrown: [K(140, { x: .12, y: .3, rot: -.3 }), K(220, { x: -.5, y: .55, rot: -1.1 }), K(140, { x: -.6, y: -.1, rot: -1.45, sx: 1.1, sy: .85, ev: 'quake' }), K(260, {}), K(220, { x: -.3, y: 0, rot: -.1, sx: 1, sy: 1 }), K(240, { x: 0, rot: 0 })],
     // v16 K.O.: взлёт с вращением → удар о пол на бок (quake, монеты) → отскок → лежит → тает до 0 (без призрака)
-    ko:     [K(260, { x: -.3, y: 1.0, rot: -2.6 }), K(320, { x: -.5, y: -.27, rot: -4.71, sx: 1.12, sy: .8, ev: 'quake' }), K(120, { y: -.12, rot: -4.6, sx: 1, sy: 1 }),
-             K(120, { y: -.27, rot: -4.71, sx: 1.06, sy: .9 }), K(140, { sx: 1, sy: 1 }), K(500, {}), K(450, { a: 0 })],
+    // v19: K.O. — отлетает назад и падает на спину (без вращения в воздухе)
+    ko:     [K(220, { x: -.3, y: .55, rot: -.5 }), K(300, { x: -.55, y: -.2, rot: -1.5, sx: 1.1, sy: .85, ev: 'quake' }), K(120, { y: -.1, rot: -1.4, sx: 1, sy: 1 }),
+             K(120, { y: -.2, rot: -1.5, sx: 1.04, sy: .92 }), K(140, { sx: 1, sy: 1 }), K(500, {}), K(450, { a: 0 })],
     none:   [],
   };
   // ---- атаки боссов: у каждого свой характер (двигается всё тело + эффект приёма) ----
@@ -245,13 +262,15 @@ export function createStage(canvas, opt) {
     lunge:  [K(210, { x: -.1, sx: .9, sy: 1.08, rot: -.1, e: 'io' }), K(180, { x: .62, rot: .18, sx: 1.06, sy: .96, e: 'in' }), K(90, { x: .66, ev: 'swipe' })],
     jump:   [K(200, { sy: .8, sx: 1.12, e: 'io' }), K(190, { x: .4, y: .85, rot: .2, sy: 1.1, sx: .92 }), K(90, { x: .62, y: 0, sy: .78, sx: 1.22, rot: 0, ev: 'stomp', e: 'in' })],
     shoot:  [K(220, { x: -.07, rot: -.12, sy: 1.06, e: 'io' }), K(40, { x: .08, rot: .14, sy: .94, ev: 'proj' }), K(220, { x: .03, rot: 0, sy: 1 })],
-    spin:   [K(200, { sy: .86, sx: 1.08, rot: -.2, e: 'io' }), K(280, { x: .62, rot: 12.56, sy: 1, sx: 1, ev: 'swipe' })],
-    tele:   [K(220, { a: 0, sy: 1.3, sx: .6 }), K(0, { x: .68 }), K(260, { a: 1, sy: 1, sx: 1, ev: 'swipe' }), K(90, { rot: .25 })],
+    spin:   [K(200, { sy: .86, sx: 1.08, rot: -.2, e: 'io' }), K(200, { x: .5, rot: .14, kx: -.12, sy: 1, sx: 1, e: 'in' }), K(80, { x: .56, kx: .08, ev: 'swipe' }), K(120, { kx: 0 })],
+    tele:   [K(220, { a: 0, sy: 1.3, sx: .6 }), K(0, { x: .48 }), K(260, { a: 1, sy: 1, sx: 1, ev: 'swipe' }), K(90, { rot: .25 })],
     dash:   [K(200, { x: -.06, sy: .9, e: 'io' }), K(200, { x: .66, rot: .2, sy: 1, e: 'in' }), K(80, { ev: 'swipe' })],
     rug:    [K(220, { rot: -.15, x: -.05, e: 'io' }), K(120, { x: .14, rot: .2, ev: 'rug' }), K(160, {})],
     rocket: [K(200, { sy: .78, sx: 1.12, e: 'io' }), K(180, { y: 1.8, sx: .84, sy: 1.25 }), K(0, { x: .62 }), K(100, { y: 0, sy: .78, sx: 1.25, ev: 'stomp', e: 'in' })],
     chop:   [K(240, { rot: -.35, x: .2, sy: 1.08, e: 'io' }), K(240, { x: .6, rot: .4, ev: 'slash', e: 'in' }), K(120, { rot: .3 })],
   };
+  // v19: босс доходит передним краем до KAI, а не въезжает в него корпусом (было до .66 дистанции — «бьёт задом»)
+  for (const keys of Object.values(BA)) for (const k of keys) if (k.x > .3) k.x = Math.min(k.x, .48);
   // v17: корпус отдельно от ног — на удар верх откидывается (хлыст), на удар в корпус складывается к KAI; в атаке — замах назад, удар вперёд
   { const TW = { push: [-.22, -.12, .06, 0], hook: [-.3, -.16, .07, 0], body: [.24, .14, -.05, 0], big: [-.32, -.16, .08, 0] };
     for (const [n, v] of Object.entries(TW)) RE[n].forEach((k, i) => { if (v[i] != null) k.tw = v[i]; });
@@ -322,7 +341,7 @@ export function createStage(canvas, opt) {
         if (A === KAI && A.queue.length && !over && A.ti === A.track.length - 1 && key.p === 'idle' && !key.ev) { const t = A.track; A.track = null; onDone?.(t, 1); return; }   // отмена возврата в следующий приём
         A.from = {}; for (const f of FIELDS) A.from[f] = A[f]; if (key.spr) A.spr = key.spr;
         if (A.pose) { A.pTo = key.p ? POSES[key.p] : null; A.pFrom = A.pTo ? copyPose(A.pose) : null; if (key.p) A.spr = POSE_SPR[key.p] || A.spr; A.sm = key.sm || null; if (key.sm) A.smT = .16;
-          A.xT = key.sm && RIG ? reachX(A.pTo || A.pose, key.sm) : null; }
+          A.xT = key.sm ? (RIG ? reachX(A.pTo || A.pose, key.sm) : reachS()) : null; }
         if (A === KAI && key.ev === 'hit' && key.sm && (BIGRE.has(key.re) || key.re === 'hook')) sfx.whoosh?.(key.re !== 'hook');   // свист замаха: мощные и хук
       }
       const sp = A.hitDone && !key.ev ? qs : 1;
@@ -332,12 +351,16 @@ export function createStage(canvas, opt) {
       const k = key.d ? Math.min(1, A.tt / key.d) : 1;
       const e = key.e === 'in' || (A === KAI && key.ev === 'hit') ? easeIn(k) : key.e === 'io' ? easeIO(k) : ease(k);
       for (const f of FIELDS) if (key[f] !== undefined || (f === 'x' && A.xT != null)) A[f] = lerp(A.from[f], f === 'x' && A.xT != null ? A.xT : key[f], e);
+      if (A === BOSS && A.x > .05) A.x = Math.min(A.x, bossXMax());   // v19: босс не въезжает в KAI корпусом — передний край останавливается у груди KAI
       if (A.pTo) lerpPose(A.pose, A.pFrom, A.pTo, e, A.sm);   // v17: бьющая конечность впереди, голова и вторая рука догоняют
       if (k >= 1) { if (key.ev === 'hit') A.hitDone = true; if (key.ev) onEv(key.ev, key); if (!A.track) return; A.ti++; A.tt = 0; A.from = null; if (A.ti >= A.track.length) { const t = A.track; A.track = null; onDone?.(t); return; } }
     }
   }
   // v15: на ударном ключе KAI встаёт так, чтобы кулак/стопа касались переднего края босса (любой экран и босс)
   const bossFront = () => bossX() - BOSS.x * DB() - H * (BRAND.art?.cut ? .9 : 1.02) * .25;
+  // v19: рисованный KAI — кулак/стопа спрайта (≈.42 ширины от центра) ровно у переднего края босса
+  const bossXMax = () => { const sb = H * (BRAND.art?.cut ? .9 : 1.02); return Math.max(.08, (bossX() - sb / 2 + bossLF * sb - heroX() - F() * .26) / DB()); };
+  const reachS = () => Math.max(0, Math.min(.8, (bossFront() - F() * 1.12 * .4 - heroX()) / DK()));
   function reachX(pose, limb) {
     const tipPx = RIG.tip(pose, limb) * F() * 1.12, contact = bossFront() + F() * .03;
     return Math.max(-.1, Math.min(1.3, (contact - tipPx - heroX()) / DK()));
@@ -462,7 +485,7 @@ export function createStage(canvas, opt) {
     const ph = clock % 2.4, dip = idle && low && ph < .35 ? Math.sin(ph / .35 * PI) : 0;
     const wob = ghost ? 0 : BOSS.wob * Math.sin(rclock * 90) * F() * .025;
     const pc = Math.min(1, Math.max(0, (Math.abs(A.rot) - .5) / .6)), pv = s * .5 * (1 - pc);   // pv: смещение опоры от центра к ногам
-    const tw = ghost || Math.abs(A.rot) > .8 ? 0 : (A.tw || 0) + (idle ? Math.sin(clock * bf - .6) * (low ? .05 : .025) + dip * .14 : 0);
+    const tw = ghost || Math.abs(A.rot) > .8 ? 0 : ((A.tw || 0) * .45 + (idle ? Math.sin(clock * bf - .6) * (low ? .05 : .025) + dip * .14 : 0));   // v19: наклон корпуса вдвое мягче
     g.save(); g.globalAlpha = (ghost ? ghost.al : 1) * A.a;
     if (!ghost) {
       g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(cx, ground() + 2, s * .28 / (1 + Math.max(0, A.y)), s * .05 / (1 + Math.max(0, A.y)), 0, 0, PI * 2); g.fill();

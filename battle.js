@@ -13,7 +13,8 @@ const rnd = (n) => (Math.random() * n) | 0;
 const ease = (x) => 1 - (1 - x) * (1 - x);
 // 03.12: качество под телефон — если 1,5 с подряд кадры дольше 21 мс (<48 к/с), чёткость холстов боя снижается 2 → 1,5 → 1,2
 // (fighters.js берёт тот же QL.cap). ?q=low — сразу низкое.
-export const QL = window.__bhq ||= { cap: new URLSearchParams(location.search).get('q') === 'low' ? 1.2 : 2, slow: 0, gen: 0 };
+// v19 (05.12): холсты в полную плотность экрана, до 3 (было не выше 2 и падало до 1,2 — «мыло»); только если кадры правда тормозят — по шагу 0,5 вниз, не ниже 1,5
+export const QL = window.__bhq ||= { cap: new URLSearchParams(location.search).get('q') === 'low' ? 1.5 : 3, slow: 0, gen: 0 };
 
 export function createBattle(canvas, opt) {
   const boss = BRAND.bosses[opt.boss];
@@ -427,7 +428,7 @@ export function createBattle(canvas, opt) {
   let skip = 0;
   function frame(now) {
     const real = (now - last) / 1000, dt = Math.min(0.05, real); last = now;
-    if (real < 0.2) { QL.slow = real > 0.021 ? QL.slow + real : Math.max(0, QL.slow - real * 0.5); if (QL.slow > 1.5 && QL.cap > 1.2) { QL.cap = QL.cap > 1.5 ? 1.5 : 1.2; QL.slow = 0; QL.gen++; resize(); boardBg = null; } }
+    if (real < 0.2) { QL.slow = real > 0.021 ? QL.slow + real : Math.max(0, QL.slow - real * 0.5); if (QL.slow > 1.5 && QL.cap > 1.5 && Math.min(devicePixelRatio, QL.cap) > 1.5) { QL.cap = Math.max(1.5, Math.min(devicePixelRatio, QL.cap) - .5); QL.slow = 0; QL.gen++; resize(); boardBg = null; } }
     // поле стоит (ход игрока думает): перерисовка через кадр — экономия батареи и видеокарты
     const live = busy || bp.length || beams.length || fx.length || marks.length || sel || shake > 0.3 || flash > 0.02 || down;
     if (!live && (skip ^= 1)) { raf = requestAnimationFrame(frame); return; }
