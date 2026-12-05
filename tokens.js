@@ -176,6 +176,99 @@ function comicBall(g, tok, size, opt, cx, cy, R, col) {
     g.fillStyle = '#FFD34D'; g.strokeStyle = '#0B0620'; g.lineWidth = k * 0.6; g.beginPath(); g.arc(cx + R * 0.72, cy - R * 0.72, size * 0.08, 0, Math.PI * 2); g.fill(); g.stroke();
   }
 }
+// ===================== v20 (05.12, владелец: «в стиле 8-битки, Ordinals, Bitcoiners») =====================
+// Пиксельный режим боя: сцена и поле рисуются в маленький буфер (1 пиксель арта = PIX.px css-пикселя), цвета сводятся к палитре
+// (таблица 32×32×32 → цвет палитры, лёгкий Bayer-дизеринг), буфер растягивается на экран целым масштабом без сглаживания.
+// ?pix=0 — обычный (гладкий) режим, ?pix=2|3 — размер пикселя, ?pal=ord|nes|p8 — палитра.
+const QS = new URLSearchParams(location.search);
+const PALS = {
+  // «Ordinals / Bitcoiners»: чернила и серые с фиолетовым отливом, биткоин-оранжевый, циан, кислотный зелёный, красный, кожа панков
+  ord: ['000000', '0b0620', '1a1530', '2b2440', '3d3a55', '5a5a72', '8a8aa0', 'c2c2d0', 'ffffff', 'f7931a', 'ffb347', 'ffd34d', 'fff1a8', 'ff5a14',
+    'a34a00', '5c2a00', '00f0ff', '0aa8c8', '0a5a78', '06283a', 'ff2850', 'a01438', '4a0a1e', '3cff8a', '1fa850', '0c4a26', 'b16cff', '6a34b8', '2e1660',
+    '3a6bff', '1a2f8a', 'ffd2b0', 'c8865a', '7a4a2e', 'ff8fd0', '9ed8ff',
+    'a8c84a', '6e8a2e', '3e5218', '7fb8a0', '3a6e5a', 'd8c8a0', '8a7a5a'],   // оливковые (Станок, купюры), серо-зелёные, бумага
+  // NES (54 цвета)
+  nes: ['7c7c7c', '0000fc', '0000bc', '4428bc', '940084', 'a80020', 'a81000', '881400', '503000', '007800', '006800', '005800', '004058', '000000',
+    'bcbcbc', '0078f8', '0058f8', '6844fc', 'd800cc', 'e40058', 'f83800', 'e45c10', 'ac7c00', '00b800', '00a800', '00a844', '008888', 'f8f8f8',
+    '3cbcfc', '6888fc', '9878f8', 'f878f8', 'f85898', 'f87858', 'fca044', 'f8b800', 'b8f818', '58d854', '58f898', '00e8d8', '787878', 'fcfcfc',
+    'a4e4fc', 'b8b8f8', 'd8b8f8', 'f8b8f8', 'f8a4c0', 'f0d0b0', 'fce0a8', 'f8d878', 'd8f878', 'b8f8b8', 'b8f8d8', '00fcfc', 'f8d8f8'],
+  // PICO-8 (16 цветов)
+  p8: ['000000', '1d2b53', '7e2553', '008751', 'ab5236', '5f574f', 'c2c3c7', 'fff1e8', 'ff004d', 'ffa300', 'ffec27', '00e436', '29adff', '83769c', 'ff77a8', 'ffccaa'],
+};
+const pxQ = QS.get('pix'), palQ = QS.get('pal');
+// q — сводить весь кадр к палитре каждый кадр (?pq=1; дорого: getImageData). По умолчанию палитра применяется один раз к фону, боссу и монетам
+export const PIX = { px: pxQ === '0' ? 0 : +(pxQ || 2) || 2, pal: PALS[palQ] ? palQ : 'ord', dith: +(QS.get('dith') ?? 4), q: QS.get('pq') === '1' };
+const LUT = {};
+function lut(name) {
+  if (LUT[name]) return LUT[name];
+  const pal = PALS[name].map((h) => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]);
+  const t = new Uint32Array(32768), le = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+  for (let r = 0; r < 32; r++) for (let g = 0; g < 32; g++) for (let b = 0; b < 32; b++) {
+    const R = r * 8 + 4, G = g * 8 + 4, B = b * 8 + 4; let best = 0, bd = 1e9;
+    for (let i = 0; i < pal.length; i++) { const p = pal[i], dr = R - p[0], dg = G - p[1], db = B - p[2], d = dr * dr * 3 + dg * dg * 4 + db * db * 2; if (d < bd) { bd = d; best = i; } }
+    const p = pal[best]; t[(r << 10) | (g << 5) | b] = le ? (255 << 24) | (p[2] << 16) | (p[1] << 8) | p[0] : (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | 255;
+  }
+  return (LUT[name] = t);
+}
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - .5);
+// свести прямоугольник холста к палитре (непрозрачные пиксели; прозрачные не трогаем)
+export function quantize(q, w, h) {
+  const t = lut(PIX.pal), im = q.getImageData(0, 0, w, h), d = im.data, o = new Uint32Array(d.buffer), A = PIX.dith;
+  for (let y = 0, i = 0; y < h; y++) {
+    const by = (y & 3) << 2;
+    for (let x = 0; x < w; x++, i++) {
+      const j = i << 2; if (d[j + 3] < 8) continue;
+      const k = BAYER[by | (x & 3)] * A;
+      let r = d[j] + k, g = d[j + 1] + k, b = d[j + 2] + k; r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+      o[i] = t[((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)];
+    }
+  }
+  q.putImageData(im, 0, 0);
+}
+// буфер пиксельного режима для холста: k — целый масштаб (устройство-пикселей на пиксель арта), rs — масштаб css → буфер
+export function pixBuffer(canvas, dpr) {
+  const k = Math.max(2, Math.round(PIX.px * dpr)), w = Math.ceil(canvas.width / k), h = Math.ceil(canvas.height / k);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const q = c.getContext('2d', { willReadFrequently: PIX.q });
+  return { c, q, k, w, h, rs: dpr / k };
+}
+// вывести буфер на экран: палитра + увеличение без сглаживания
+export function pixBlit(pb, g0) {
+  if (PIX.q) quantize(pb.q, pb.w, pb.h);
+  g0.setTransform(1, 0, 0, 1, 0, 0); g0.imageSmoothingEnabled = false;
+  g0.clearRect(0, 0, g0.canvas.width, g0.canvas.height); g0.drawImage(pb.c, 0, 0, pb.w * pb.k, pb.h * pb.k); g0.imageSmoothingEnabled = true;
+}
+// уменьшить картинку до размера буфера (w×h) и свести к палитре — один раз при подготовке
+export function pixDown(src, w, h, smooth = true) {
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  const q = c.getContext('2d', { willReadFrequently: true }); q.imageSmoothingEnabled = smooth; q.imageSmoothingQuality = 'high'; q.drawImage(src, 0, 0, c.width, c.height); quantize(q, c.width, c.height); return c;
+}
+// пиксельная монета n×n: чёрный контур, кромка цвета токена со светлой и тёмной стороной, логотип внутри с жёсткими краями, блик 2×2
+function pixCoin(g, tok, n, opt) {
+  const c = n / 2 - .5, R = n / 2 - .6, col = tok.color, im = LOGO[tok.id];
+  const rim = Math.max(1, Math.round(n * .09));
+  g.fillStyle = '#0b0620';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x - c, y - c); if (d <= R) g.fillRect(x, y, 1, 1); }
+  const R1 = R - 1, R2 = R1 - rim;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const d = Math.hypot(x - c, y - c); if (d > R1 || d <= R2) continue;
+    const lit = (x - c) + (y - c) < -R1 * .5, dark = (x - c) + (y - c) > R1 * .6;
+    g.fillStyle = lit ? shade(col, .45) : dark ? shade(col, -.4) : col; g.fillRect(x, y, 1, 1);
+  }
+  // логотип в круге
+  const t = document.createElement('canvas'); t.width = t.height = n; const q = t.getContext('2d', { willReadFrequently: true });
+  const r = R2 + .5; q.fillStyle = '#140A2E'; q.beginPath(); q.arc(c + .5, c + .5, r, 0, Math.PI * 2); q.fill();
+  if (im) { q.save(); q.beginPath(); q.arc(c + .5, c + .5, r, 0, Math.PI * 2); q.clip(); q.drawImage(im, c + .5 - r, c + .5 - r, r * 2, r * 2); q.restore(); }
+  else { q.fillStyle = col; q.font = `900 ${Math.round(r * 1.1)}px system-ui`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(TICK[tok.id][0], c + .5, c + 1); }
+  const d = q.getImageData(0, 0, n, n); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 110 ? 255 : 0; q.putImageData(d, 0, 0);
+  g.drawImage(t, 0, 0);
+  // блик: ступенька 2 пикселя у верхнего левого края + точка
+  const s = Math.max(1, Math.round(n / 14)); g.fillStyle = '#ffffff';
+  g.fillRect(Math.round(c - R1 * .55), Math.round(c - R1 * .62), s * 2, s); g.fillRect(Math.round(c - R1 * .7), Math.round(c - R1 * .42), s, s * 2);
+  if (opt.bomb) { g.fillStyle = '#ff2bd6'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dd = Math.hypot(x - c, y - c); if (dd > R - 1.6 && dd <= R) g.fillRect(x, y, 1, 1); } g.fillStyle = '#ffd34d'; g.fillRect(n - 3 * s - 1, s, s * 2, s * 2); }
+  if (!opt.white) quantize(g, n, n);
+  if (opt.white) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'source-over'; }
+}
 const HERO_COL = { ape: '#C07A3A', cat: '#FFB43C', puppet: '#E8D7FF' };
 
 function shade(hex, k) {
@@ -188,8 +281,8 @@ function draw(id, size, opt = {}) {
   const tok = BRAND.tokens.find((t) => t.id === id);
   const hero = !tok;
   const col = tok ? tok.color : HERO_COL[id] || '#ffffff';
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
-  if (tok) { ball(g, tok, size, opt); return c; }
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', { willReadFrequently: !!opt.pix });
+  if (tok) { if (PIX.px && opt.pix) pixCoin(g, tok, size, opt); else ball(g, tok, size, opt); if (opt.white && !opt.pix) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.globalCompositeOperation = 'source-over'; } return c; }
   const r = size * 0.18, p = size * 0.05;
   // плитка: тёмная грань + верхний свет + кромка цвета
   const rr = (x, y, w, h, rad) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, rad) : g.rect(x, y, w, h); };
@@ -216,7 +309,7 @@ function draw(id, size, opt = {}) {
   return c;
 }
 export function tile(id, size, opt = {}) {
-  const k = id + '|' + size + '|' + (opt.bomb ? 1 : 0);
+  const k = id + '|' + size + '|' + (opt.bomb ? 1 : 0) + (opt.pix ? 'p' : '') + (opt.white ? 'w' : '');
   if (!cache.has(k)) cache.set(k, draw(id, size, opt));   // загрузился логотип — кэш очищается (logosReady)
   return cache.get(k);
 }

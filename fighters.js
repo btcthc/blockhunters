@@ -6,7 +6,7 @@
 // Как поменять бойцов: герой — BRAND.hero (sprites — рисованный KAI по позам, 03.12; skin — цвета; img — одна картинка, смотрит вправо),
 // босс — картинка media/art/boss-<id>.webp (смотрит влево). Приёмы KAI — HM, реакции босса — RE, атаки боссов — BST/BA (v14).
 import { BRAND } from './brand.js';
-import { tile } from './tokens.js';
+import { tile, PIX, pixBuffer, pixBlit, pixDown, quantize } from './tokens.js';
 import { createRig, POSES, POSE_SPR, copyPose, lerpPose } from './kaiRig.js';
 import { sfx } from './sfx.js';
 import { buildArena } from './arenas.js';   // v16: своя арена у каждого босса (отдел арта)   // v16: звуки приёмов в момент попадания (sfx.move/whoosh/bossAtk/bossImpact/ko — если уже есть)
@@ -28,7 +28,8 @@ const TX = {
 export function createStage(canvas, opt) {
   const tx = TX[opt.lang === 'ru' ? 'ru' : 'en'];
   const hero = BRAND.hero, skin = Object.assign({ body: '#4B2BD6', limb: '#2C1A78', limbF: '#3A25A0', ink: '#0B0620', visor: '#00F0FF', glove: '#FF9A1F', boot: '#00F0FF', scarf: '#FF2BD6', chest: '#FF9A1F' }, hero.skin || {});
-  const g = canvas.getContext('2d');
+  // v20: пиксельный режим (8-bit) — сцена рисуется в маленький буфер pb (масштаб RS css → буфер), потом палитра и увеличение без сглаживания
+  const g0 = canvas.getContext('2d'); let g = g0, pb = null, RS = 1;
   let W = 0, H = 0, dpr = 1, bg = null, bossSprite = null, heroImg = null;
   // v19: боссы 768 px (-hd) — на плотности 3 384 px растягивались вдвое; нет файла — берём обычный
   const bossImg = new Image(); bossImg.onload = () => { bossSprite = null; };
@@ -52,6 +53,7 @@ export function createStage(canvas, opt) {
     dpr = Math.min(devicePixelRatio || 1, window.__bhq?.cap || 3); qgen = window.__bhq?.gen || 0;
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W || !H) return;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    if (PIX.px) { pb = pixBuffer(canvas, dpr); RS = pb.rs; } else { pb = null; RS = dpr; }
     bg = null; bossSprite = null; bossW = bossR = null;
   }
   const F = () => H * 0.66;                 // рост бойца
@@ -148,9 +150,18 @@ export function createStage(canvas, opt) {
   // босс: арт с мягкой круглой маской, чтобы фон арта растворился в сцене
   let bossLF = .2;   // v19: доля ширины спрайта до переднего края босса
   const FACE_R = new Set(['bear']);   // v19: эти боссы нарисованы лицом вправо (от KAI)
+  function pixSprite(c) {
+    const S = c.width, q = c.getContext('2d'), d = q.getImageData(0, 0, S, S);
+    for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 120 ? 255 : 0;
+    q.putImageData(d, 0, 0);
+    const o = document.createElement('canvas'); o.width = o.height = S; const b = o.getContext('2d', { willReadFrequently: true }), k = silh(c, '#0b0620');
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) b.drawImage(k, dx, dy);
+    b.drawImage(c, 0, 0); quantize(b, S, S); return o;
+  }
+  // v20: в пиксельном режиме спрайт босса — сразу в размер буфера (чёткие пиксели)
   function makeBoss() {
     if (!bossImg.complete || !bossImg.naturalWidth) return null;
-    const S = Math.round(H * (BRAND.art?.cut ? .9 : 1.02) * dpr); const c = document.createElement('canvas'); c.width = c.height = S; const b = c.getContext('2d');
+    const S = Math.round(H * (BRAND.art?.cut ? .9 : 1.02) * (pb ? RS : dpr)); const c = document.createElement('canvas'); c.width = c.height = S; const b = c.getContext('2d', { willReadFrequently: true });
     b.imageSmoothingQuality = 'high';
     if (FACE_R.has(opt.boss)) { b.translate(S, 0); b.scale(-1, 1); }   // v19: арт смотрит вправо — отражаем к KAI
     b.drawImage(bossImg, 0, 0, S, S); b.setTransform(1, 0, 0, 1, 0, 0);
@@ -159,6 +170,7 @@ export function createStage(canvas, opt) {
       for (let y = 0; y < h; y += 3) for (let x = 0; x < mx; x++) if (d[(y * w + x) * 4 + 3] > 60) { mx = x; break; }
       bossLF = Math.min(.45, mx / S);
     } catch { bossLF = .2; }
+    if (pb) return pixSprite(c);   // v20: 8-bit — жёсткие края и тёмный контур в 1 пиксель (как у пиксельных Ordinals)
     if (BRAND.art?.cut) return c;   // 03.12: рисованные боссы уже вырезаны (прозрачный фон) — маска не нужна
     b.globalCompositeOperation = 'destination-in';
     const m = b.createRadialGradient(S * .5, S * .48, S * .28, S * .5, S * .5, S * .5); m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)');
@@ -188,6 +200,11 @@ export function createStage(canvas, opt) {
   // ---- приёмы KAI (спрайты: idle guard punch kick hit win run upper sweep special ko) ----
   // v15: p — поза куклы (kaiRig.js POSES), sm — какой конечностью бьёт (след удара и точка искры), tn — разворот (вертушка)
   const HM = {
+    // v20 (владелец: «сделай удар рукой, удар ногой»): приёмы кнопок РУКА/НОГА — читаемые на маленьком экране: заметный замах, удар,
+    // задержка на попадании, спокойный возврат. Рука — по очереди левой и правой, нога — всегда высокий удар.
+    pjab:  [K(120, { x: .08, p: 'jabW' }), K(70, { x: .36, p: 'jab', ev: 'hit', re: 'push', sm: 'aF' }), K(160, {}), K(170, { ...HOME, p: 'idle' })],
+    pcross:[K(130, { x: .1, p: 'crossW' }), K(70, { x: .4, p: 'cross', ev: 'hit', re: 'push', sm: 'aB' }), K(160, {}), K(180, { ...HOME, p: 'idle' })],
+    pkick: [K(160, { x: .1, p: 'kickW' }), K(85, { x: .3, p: 'kick', ev: 'hit', re: 'body', sm: 'lF' }), K(180, {}), K(200, { ...HOME, p: 'idle' })],
     jab:   [K(70, { x: .12, p: 'jabW' }), K(55, { x: .34, p: 'jab', ev: 'hit', re: 'push', sm: 'aF' }), K(110, {}), K(170, { ...HOME, p: 'idle' })],
     cross: [K(90, { x: .2, p: 'crossW' }), K(60, { x: .4, p: 'cross', ev: 'hit', re: 'push', sm: 'aB' }), K(110, {}), K(190, { ...HOME, p: 'idle' })],
     hook:  [K(100, { x: .24, p: 'hookW' }), K(70, { x: .38, p: 'hook', ev: 'hit', re: 'hook', sm: 'aF' }), K(120, { p: 'hookE' }), K(190, { ...HOME, p: 'idle' })],
@@ -226,6 +243,7 @@ export function createStage(canvas, opt) {
   HM.super2 = [K(620, { x: -.05, p: 'chargeW', ev: 'charge' }), ...HM.super.slice(1).map((k) => (k.ev === 'blast' ? { ...k, ev: 'beam' } : k))];
   const MOVE_NAME = { ru: { jab: 'ДЖЕБ', cross: 'КРОСС', hook: 'ХУК', kick: 'УДАР НОГОЙ', knee: 'КОЛЕНО', low: 'ПОДСЕЧКА', spin: 'ВЕРТУШКА', upper: 'АППЕРКОТ', throw: 'БРОСОК', fly: 'УДАР В ПРЫЖКЕ', slam: 'УДАР С НЕБА', rush: 'ШКВАЛ KAI', charge: 'ЗАРЯД ORDINALS', block: 'БЛОК + КОНТРА', heal: 'ЛЕЧЕНИЕ TRAC' },
     en: { jab: 'JAB', cross: 'CROSS', hook: 'HOOK', kick: 'FRONT KICK', knee: 'KNEE STRIKE', low: 'LEG SWEEP', spin: 'SPIN KICK', upper: 'UPPERCUT', throw: 'THROW', fly: 'FLYING KICK', slam: 'SKY SLAM', rush: 'KAI RUSH', charge: 'ORDINALS BLAST', block: 'BLOCK + COUNTER', heal: 'TRAC HEAL' } }[opt.lang === 'ru' ? 'ru' : 'en'];
+  MOVE_NAME.pjab = MOVE_NAME.jab; MOVE_NAME.pcross = MOVE_NAME.cross; MOVE_NAME.pkick = MOVE_NAME.kick;   // v20: приёмы кнопок РУКА/НОГА
   // ---- реакции босса на удар ----
   // v15: отдача босса — резкий отлёт, сплющивание/перекос (kx) в сторону удара, упругий возврат с перелётом
   // v16: опора отдачи — у ног босса (drawBossA), поэтому kx+ откидывает верх ОТ KAI, rot+ (body) складывает к KAI. Ноги стоят на полу.
@@ -359,7 +377,7 @@ export function createStage(canvas, opt) {
   // v15: на ударном ключе KAI встаёт так, чтобы кулак/стопа касались переднего края босса (любой экран и босс)
   const bossFront = () => bossX() - BOSS.x * DB() - H * (BRAND.art?.cut ? .9 : 1.02) * .25;
   // v19: рисованный KAI — кулак/стопа спрайта (≈.42 ширины от центра) ровно у переднего края босса
-  const bossXMax = () => { const sb = H * (BRAND.art?.cut ? .9 : 1.02); return Math.max(.08, (bossX() - sb / 2 + bossLF * sb - heroX() - F() * .26) / DB()); };
+  const bossXMax = () => { const sb = H * (BRAND.art?.cut ? .9 : 1.02); return Math.max(.08, (bossX() - sb / 2 + bossLF * sb - heroX() - F() * .3) / DB()); };
   const reachS = () => Math.max(0, Math.min(.8, (bossFront() - F() * 1.12 * .4 - heroX()) / DK()));
   function reachX(pose, limb) {
     const tipPx = RIG.tip(pose, limb) * F() * 1.12, contact = bossFront() + F() * .03;
@@ -641,22 +659,23 @@ export function createStage(canvas, opt) {
     KAI.aura = Math.max(0, KAI.aura - dt * 1.4); BOSS.rt = Math.max(0, (BOSS.rt || 0) - real); BOSS.warn = Math.max(0, (BOSS.warn || 0) - real); BOSS.wob = Math.max(0, BOSS.wob - real * 4); BOSS.glow = Math.max(0, BOSS.glow - dt * 1.5);
     if (zoomT > 0 && (zoomT -= real) <= 0) { if (cam.tz !== 1) sfx.zoom?.(false); cam.tz = 1; }   // звук тоже выходит из замедления
     cam.z = lerp(cam.z, cam.tz, Math.min(1, real * 7)); if (Math.abs(cam.z - cam.tz) < .002) cam.z = cam.tz;   // v17: без «вечного» 1.0001 — фон рисуется 1:1
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!bg) bg = makeBg();
+    g = pb ? pb.q : g0;
+    g.setTransform(RS, 0, 0, RS, 0, 0);
+    if (!bg) { bg = makeBg(); if (pb) bg = pixDown(bg, (W + 12) * RS, (H + 8) * RS); }   // v20: фон арены — сразу в пикселях и палитре
     shake *= Math.pow(.004, real);
-    const ox = Math.round(Math.sin(rclock * 57) * shake * .5 * shakeDir * dpr) / dpr, oy = Math.round(Math.cos(rclock * 43) * shake * .22 * dpr) / dpr;   // v16 колебания; v17 — по целым пикселям   // v16: затухающие колебания, не случайный дребезг
+    const ox = Math.round(Math.sin(rclock * 57) * shake * .5 * shakeDir * RS) / RS, oy = Math.round(Math.cos(rclock * 43) * shake * .22 * RS) / RS;   // v16 колебания; v17 — по целым пикселям   // v16: затухающие колебания, не случайный дребезг
     // камера: приближение к середине между бойцами
     // v16: пол остаётся на месте (якорь — линия пола), камера поднимается за прыжком, край фона никогда не виден
     const mx = (heroX() + KAI.x * DK() + bossX() - BOSS.x * DB()) / 2, zk = Math.min(1, Math.max(0, (cam.z - 1) / (ZOOM - 1)));
     const hw = W / 2 / cam.z, hh = H / 2 / cam.z, lift = Math.max(0, Math.min(1, KAI.y), BOSS.dead ? 0 : Math.min(1, BOSS.y)) * F() * .8;
     const fxc = Math.max(hw - 4, Math.min(W + 4 - hw, lerp(W / 2, mx, zk))), fyc = Math.max(hh - 3, Math.min(H + 3 - hh, ground() - (ground() - H / 2) / cam.z - lift));
-    if (cam.z === 1) g.translate(Math.round((W / 2 + ox - fxc) * dpr) / dpr, Math.round((H / 2 + oy - fyc) * dpr) / dpr);
+    if (cam.z === 1) g.translate(Math.round((W / 2 + ox - fxc) * RS) / RS, Math.round((H / 2 + oy - fyc) * RS) / RS);
     else { g.translate(W / 2 + ox, H / 2 + oy); g.scale(cam.z, cam.z); g.translate(-fxc, -fyc); }
     g.drawImage(bg, -6, -4, W + 12, H + 8);
     drawCoins(dt);
     arena?.anim(g, dt, clock);   // v16: живой слой арены (≤ 14 мелких фигур)
     if (darkT > 0) { darkT -= real; dark = Math.min(1, dark + real * 5); } else dark = Math.max(0, dark - real * 2.5);
-    if (dark > .01) { g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = `rgba(3,2,10,${dark * .62})`; g.fillRect(0, 0, W, H); g.restore(); }   // v18: свет только на бойцах
+    if (dark > .01) { g.save(); g.setTransform(RS, 0, 0, RS, 0, 0); g.fillStyle = `rgba(3,2,10,${dark * .62})`; g.fillRect(0, 0, W, H); g.restore(); }   // v18: свет только на бойцах
     for (const l of later) l.t -= real; for (const l of later.filter((x) => x.t <= 0)) { later.splice(later.indexOf(l), 1); l.f(); }
     for (const t of BOSS.trail) drawBossA(t);
     drawBossA();
@@ -671,7 +690,12 @@ export function createStage(canvas, opt) {
     for (const o of orbs) {
       const k = ease(o.t / o.life), tx_ = KAI.chest?.[0] ?? heroX(), ty = KAI.chest?.[1] ?? ground() - F() * .6;
       const x = lerp(o.x, tx_, k), y = lerp(H + 10, ty, k) - Math.sin(k * PI) * H * .25, s = lerp(H * .14, H * .06, k);
-      g.globalAlpha = 1 - k * .3; g.drawImage(tile(o.tk, 48), x - s / 2, y - s / 2, s, s); g.globalAlpha = 1;
+      const im = pb ? tile(o.tk, Math.max(8, Math.round(s * RS)), { pix: 1 }) : tile(o.tk, 48);
+      for (let j = 3; j >= 1; j--) {   // v20: пиксельный шлейф монеты (3 следа), как у снарядов в ретро-играх
+        const kj = ease(Math.max(0, o.t / o.life - j * .06)), xj = lerp(o.x, tx_, kj), yj = lerp(H + 10, ty, kj) - Math.sin(kj * PI) * H * .25, sj = s * (1 - j * .18);
+        g.globalAlpha = .22 * (4 - j); g.drawImage(im, xj - sj / 2, yj - sj / 2, sj, sj);
+      }
+      g.globalAlpha = 1; g.drawImage(im, x - s / 2, y - s / 2, s, s);
     }
     drawProj(dt);
     for (const f of fx) f.t += dt;
@@ -708,6 +732,7 @@ export function createStage(canvas, opt) {
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.grav ?? 520) * dt; g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.col;
       if (p.w) { g.save(); g.translate(p.x, p.y); g.rotate(p.r = (p.r || 0) + (p.vr || 6) * dt); g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore(); } else g.fillRect(p.x, p.y, p.s, p.s); }
     g.globalAlpha = 1;
+    if (pb) { pixBlit(pb, g0); g = g0; }   // v20: буфер → палитра → экран целым масштабом; надписи и врезки дальше — чётко поверх
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     // линии скорости на спецприёме (как в комиксе), поверх всего, в экранных координатах
     if (speedT > 0) { speedT -= real; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.globalAlpha = Math.min(1, speedT * 2.5); g.beginPath();
@@ -723,7 +748,7 @@ export function createStage(canvas, opt) {
     for (const t of texts) {
       const k = t.t / t.life;
       const sc = t.small ? 1 : (k < .1 ? 1.25 - k / .1 * .25 : 1 + Math.sin(k * 20) * .02);
-      const size = (t.small ? Math.max(14, H * .085) : Math.max(22, H * .15)) * t.s;
+      const size = (t.small ? Math.max(14, H * .085) : Math.max(20, H * .12)) * t.s;   // v20: баннеры чуть меньше — бойцы видны
       if (!t.small) { if (!hudB) measureHud(); t.y = Math.max(H * LANE.mid, hudB + 4 + Math.max(17, H * .115) * 1.35 + size * sc * .62); }   // баннер всегда ниже плашки приёма
       g.globalAlpha = k > .75 ? (1 - k) / .25 : 1;
       const y = t.small ? t.y - k * 14 : t.y, sp = textSpr(t.txt, size, t.col, !t.small, t.sub);
@@ -762,7 +787,7 @@ export function createStage(canvas, opt) {
   function lblSpr(L) {
     if (L.sp && L.sp.txt === L.txt && L.sp.dpr === dpr) return L.sp;
     const m = document.createElement('canvas').getContext('2d');
-    let z = Math.max(17, H * .115); m.font = `900 ${Math.round(z)}px Unbounded, system-ui`;
+    let z = Math.max(12, H * .072); m.font = `900 ${Math.round(z)}px Unbounded, system-ui`;
     const tw0 = m.measureText(L.txt).width; if (tw0 > W * .8) z *= W * .8 / tw0;
     m.font = `900 ${Math.round(z)}px Unbounded, system-ui`; const tw = Math.min(W * .8, m.measureText(L.txt).width);
     const w = tw + z * .9, h = z * 1.35, sk = h * .18, [c, q] = spCanvas(w + sk * 2 + 2, h + 2), x = (w + sk * 2 + 2) / 2, y = h / 2 + 1;
@@ -897,8 +922,8 @@ export function createStage(canvas, opt) {
       if (over) return;
       let name;
       if (combo) name = combo.move;
-      else if (kind === 'p') name = ['jab', 'cross', 'hook'][(punchN++) % 3];
-      else name = ['kick', 'low', 'knee'][(lowFlip++) % 3];
+      else if (kind === 'p') name = (punchN++) % 2 ? 'pcross' : 'pjab';   // v20: всегда понятный удар рукой
+      else name = 'pkick';   // v20: всегда понятный удар ногой
       play(name, { dmg, parts: split(dmg, hitsOf(name)), col: kind === 'p' ? '#FF9A1F' : '#3CFF8A', quiet: !!combo });
       if (combo) { showMove(combo.name, '#00F0FF'); flash = .45; flashCol = '0,240,255'; VOX && coinRain(bossX() - F() * .1, ground() - F() * .6, 6); banner(`${tx.combo}!`, '#00F0FF', .7, .7); }
     },

@@ -4,7 +4,7 @@
 // 4 в ряд → Мартышка-майнер (чистит ряд), 5 → Сат-кот (чистит цвет), угол L/T → Глитч-кукла (взрыв 3×3).
 // ₿-бомбы — заряды из забегов (каждые 5 блоков). Босс ходит раз в N ходов и включает свою фишку.
 import { BRAND } from './brand.js';
-import { tile, TOKEN_IDS } from './tokens.js';
+import { tile, TOKEN_IDS, PIX, pixBuffer, pixBlit, pixDown } from './tokens.js';
 
 const N = 7;
 const VOX = BRAND.art?.arena === 'vox' && new URLSearchParams(location.search).get('arena') !== 'ring';
@@ -37,7 +37,8 @@ export function createBattle(canvas, opt) {
     energy: Math.min(EMAX, 2), bossSup: 0, padHits: 0, combos: 0,
   };
   const LOOT = BRAND.loot || { gold: 15, combo: 3, goldChance: 0.035, goldMax: 2, crit: 0.1, critMul: 1.5 };
-  const g = canvas.getContext('2d');
+  // v20: пиксельный режим (8-bit) — поле рисуется в буфер pb, потом палитра и увеличение целым масштабом
+  const g0 = canvas.getContext('2d'); let g = g0, pb = null, RS = 1;
   let W = 0, cell = 0, dpr = 1, boardBg = null;
   // фон поля в стиле комикса: тёмно-синяя страница с точечным растром, клетки — скруглённые плашки с контуром
   function comicBoard() {
@@ -86,6 +87,7 @@ export function createBattle(canvas, opt) {
     dpr = Math.min(devicePixelRatio || 1, QL.cap);
     W = canvas.clientWidth; cell = W / N;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(W * dpr);
+    if (PIX.px) { pb = pixBuffer(canvas, dpr); pb.q.imageSmoothingEnabled = false; RS = pb.rs; } else { pb = null; RS = dpr; }
   }
   // начальное поле без готовых троек
   function fill() {
@@ -173,7 +175,7 @@ export function createBattle(canvas, opt) {
     S.energy = Math.min(EMAX, S.energy + 1);   // v18: каждый сбор (и каждая ступень каскада) — +1 заряд пульта
     opt.onStrike?.({ dmg, heal, sh, sup, cascade, tokens, special, cols, crit, gold, loot });
     if (cascade >= 1) { let cx = 0, cy = 0, n = 0; for (const [r, c] of set.values()) { cx += c; cy += r; n++; } if (n) fx.push({ txt: `×${cascade + 1}`, x: (cx / n + 0.5) * cell, y: (cy / n + 0.5) * cell, t: 0, col: cascade >= 3 ? '#FF2BD6' : '#00F0FF', big: 1 }); }
-    if (dmg) { shake = Math.min(14, 4 + dmg / 6); opt.onHit?.(dmg, cascade); }
+    if (dmg) { shake = Math.min(17, 4 + dmg / 6 + cascade * 2.5); opt.onHit?.(dmg, cascade); }   // v20: каждый каскад трясёт поле сильнее
     // 01.12: числа урона, щита и лечения теперь на сцене файтинга (fighters.js), не на поле
   }
   // действие спецфигуры: добавляет клетки в set
@@ -434,28 +436,31 @@ export function createBattle(canvas, opt) {
     if (!live && (skip ^= 1)) { raf = requestAnimationFrame(frame); return; }
     idle += dt; if (!busy && !S.over && idle > 6 && !hint) hint = findMove();
     shake *= 0.86; flash *= 0.9;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, W);
+    g = pb ? pb.q : g0;
+    g.setTransform(RS, 0, 0, RS, 0, 0); g.clearRect(0, 0, W, W);
     // подложка поля: сетка с неоновой кромкой (рисованный стиль — клетки-«плашки» комикса с точечным растром, рисуются один раз)
-    if (BRAND.art) { if (!boardBg || boardBg.width !== Math.round(W * dpr)) boardBg = comicBoard(); g.drawImage(boardBg, 0, 0, W, W); }
+    if (BRAND.art) { if (!boardBg || boardBg.width !== Math.round(W * dpr)) { boardBg = comicBoard(); if (pb) boardBg.small = pixDown(boardBg, W * RS, W * RS); } g.drawImage(boardBg.small || boardBg, 0, 0, W, W); }
     else {
     g.fillStyle = 'rgba(11,6,32,.78)'; g.fillRect(0, 0, W, W);
     g.strokeStyle = 'rgba(0,240,255,.09)'; g.lineWidth = 1;
     for (let i = 1; i < N; i++) { g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, W); g.moveTo(0, i * cell); g.lineTo(W, i * cell); g.stroke(); }
     }
     const ox = (Math.random() - 0.5) * shake * 0.5, oy = (Math.random() - 0.5) * shake * 0.5;
-    const ts = Math.round(cell * dpr);
+    const ts = Math.round(cell * RS), PO = pb ? { pix: 1 } : {};
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       const x = grid[r][c]; if (!x) continue;
       let px = (c + x.sx) * cell + ox, py = (r + x.sy - x.y) * cell + oy;
       if (py < -cell) continue;
       let s = 1;
-      if (x.pop) s = 1 + x.pop * 0.35;
+      // v20: лопание как в лучших match-3 — сначала белая вспышка и «вдох» (35%), потом резко сжимается в точку и разлетается осколками
+      const popW = x.pop && x.pop < 0.35;
+      if (x.pop) s = popW ? 1 + x.pop / 0.35 * 0.2 : 1.2 * (1 - (x.pop - 0.35) / 0.65);
       const isSel = sel && sel[0] === r && sel[1] === c;
       const isHint = hint && hint.some(([a, b]) => a === r && b === c);
       if (isSel) s *= 1.08;
       if (isHint) s *= 1 + Math.sin(now / 160) * 0.05;
-      g.globalAlpha = x.pop ? 1 - x.pop : 1;
-      const img = x.t === 'bomb' ? tile('btc', ts, { bomb: true }) : tile(x.t, ts);
+      g.globalAlpha = 1;
+      const img = x.t === 'bomb' ? tile('btc', ts, { bomb: true, ...PO, white: popW }) : tile(x.t, ts, { ...PO, white: popW });
       // спецфигура: вращающийся ореол; сокровище: золотое кольцо с бликом
       if (SPECIAL[x.t] && !x.pop) {
         const cx = px + cell / 2, cy = py + cell / 2, R = cell * (0.47 + Math.sin(now / 180 + x.id) * 0.03);
@@ -500,6 +505,7 @@ export function createBattle(canvas, opt) {
     for (const p of bp) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 900 * dt * (cell / 50); g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.col; const z = p.s * (1 - p.t / p.life * 0.5); g.fillRect(p.x - z / 2, p.y - z / 2, z, z); }
     g.globalAlpha = 1;
     if (flash > 0.02) { g.fillStyle = `rgba(255,40,80,${flash * 0.35})`; g.fillRect(0, 0, W, W); }
+    if (pb) { pixBlit(pb, g0); g = g0; g.setTransform(dpr, 0, 0, dpr, 0, 0); }   // v20: числа и «×2» — чётко поверх пикселей
     // всплывающие числа
     fx = fx.filter((f) => (f.t += dt) < 1.1);
     for (const f of fx) {
