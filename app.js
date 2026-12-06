@@ -205,6 +205,58 @@ setInterval(async () => {
   if (r && (r.upd || 0) > (me.upd || 0) && (screen === 'menu' || screen === 'bosses')) { me = fixSave({ ...blank(), ...r }); inv(); renderPts(); if (screen === 'menu') renderMenu(); lsSet(JSON.stringify(me)); }
   else save();
 }, 10000);
+// ---------- 06.12 веб-версия вне Telegram (PlayBay, каталоги): гостевой режим, прогресс в этом браузере ----------
+// Кнопка «Сохранить прогресс в Telegram» — код прогресса уходит в бота игры: t.me/<бот>?startapp=sv_<код> (до 512 знаков,
+// deflate + base64url). В Telegram игра читает start_param sv_… и сливает «лучшее из двух» (числа — максимум, списки — объединение):
+// повторный перенос того же кода ничего не удваивает. Сервера нет — доверие как к localStorage/CloudStorage.
+const WEB = !initData && !Q.get('stream') && !Q.get('dev') && !window.__autoFatal;
+const XDROP = ['runs', 'snd', 'upd', 'q', 'coll', 'daily', 'dayBoss', 'st', 'starGoals', 'ch', 'up', 'lvl', 'stars'];   // по порядку: что выбрасываем, если код длинный
+const b64u = (u8) => { let t = ''; for (const c of u8) t += String.fromCharCode(c); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const ub64 = (x) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function deflate(str, on) {
+  const st = new Blob([on ? new TextEncoder().encode(str) : str]).stream().pipeThrough(on ? new CompressionStream('deflate-raw') : new DecompressionStream('deflate-raw'));
+  return on ? new Uint8Array(await new Response(st).arrayBuffer()) : new Response(st).text();
+}
+async function progressCode() {
+  const o = JSON.parse(JSON.stringify(me));
+  for (let i = 0; ; i++) {
+    const code = 'sv_' + b64u(await deflate(JSON.stringify(o), true));
+    if (code.length <= 500 || i >= XDROP.length) return code.length <= 512 ? code : null;
+    delete o[XDROP[i]];
+  }
+}
+function mergeBest(a, b) {
+  if (isNum(a) && isNum(b)) return Math.max(a, b);
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length === b.length && a.every(isNum) && b.every(isNum)) return a.map((x, i) => Math.max(x, b[i]));
+    return [...new Set([...a, ...b].filter((x) => typeof x !== 'object'))];
+  }
+  if (isObj(a) && isObj(b)) { const o = { ...a }; for (const k of Object.keys(b)) o[k] = k in a ? mergeBest(a[k], b[k]) : b[k]; return o; }
+  return a === undefined || a === null || a === '' ? b : a;
+}
+async function importCode(sp) {
+  try {
+    const o = parse(await deflate(ub64(sp.slice(3)), false)); if (!o) return false;
+    for (const k of ['runs', 'snd', 'upd']) delete o[k];
+    me = fixSave({ ...blank(), ...mergeBest(me, o) }); save(); inv(); renderPts(); renderMenu();
+    toastMsg(lang === 'ru' ? '💾 Прогресс из браузера перенесён в Telegram' : '💾 Browser progress moved to Telegram', true); return true;
+  } catch (e) { console.warn('import', e); return false; }
+}
+window.__xfer = { progressCode, importCode, mergeBest };   // проверки (dev/web_test.mjs)
+function webBar() {
+  if (!WEB || $('bWeb')) return;
+  document.body.classList.add('web');
+  const b = document.createElement('button'); b.id = 'bWeb'; b.className = 'subcta webcta';
+  b.innerHTML = lang === 'ru' ? '👤 Гостевой режим: прогресс в этом браузере<br><b>💾 Сохранить прогресс в Telegram</b>' : '👤 Guest mode: progress lives in this browser<br><b>💾 Save progress to Telegram</b>';
+  b.onclick = async () => {
+    const code = await progressCode();
+    const url = `https://t.me/${BOT}?startapp=${code || 'play'}`;
+    if (!code) toastMsg(lang === 'ru' ? 'Прогресс слишком большой — откроем игру в Telegram' : 'Progress too big — opening the game in Telegram', true);
+    window.open(url, '_blank', 'noopener');
+  };
+  $('bSub').after(b);
+}
+
 function award(n, why) {
   if (!n) return; me.pts += n; me.earned += n; save();
   const p = $('ptsPlus'); p.textContent = '+' + fmt(n); p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
@@ -1217,6 +1269,8 @@ $('bBonus').onclick = startBonus;
   if (qv) { await applyQuestCode(Q.get('qv')); openQuests(); }
   // приглашение по ссылке ?startapp=play / map — сразу на карту
   const sp = tg?.initDataUnsafe?.start_param || Q.get('start') || '';
+  if (initData && sp.startsWith('sv_')) await importCode(sp);   // 06.12: перенос из веб-версии
+  webBar();
   if (sp === 'map' || sp === 'play') openMap();
   // v16: один шаг → сразу бой. Не поверх Заданий после ?qv= и не поверх уже начатого боя (лист затемнял арену)
   // 05.12: игру открыл — начинается сюжет (заставка один раз, и старым игрокам тоже); новичку после неё — шаг обучения и первый бой

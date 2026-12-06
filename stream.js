@@ -27,6 +27,7 @@ const pick = (a) => a[(Math.random() * a.length) | 0];
 const fmt$ = (p) => '$' + Math.round(p).toLocaleString('en-US');
 const TX = ru ? {
   play: 'ИГРАЙ САМ', bot: BRAND.name + ' AI', gamel: '▶ t.me/blockhuntersgame_bot', tgl: 'Telegram KAI:<br>t.me/kai_chain_ru',
+  tgS: 'НОВОСТИ KAI · TELEGRAM', tgB: 't.me/kai_chain_ru', ctaH: 'ПОДПИШИСЬ НА KAI В TELEGRAM', ctaS: 'наведи камеру на QR · находки, Босс дня и розыгрыш каждую неделю', ctaP: '🎮 Играй сам: t.me/blockhuntersgame_bot', ctaSay: 'Подписывайся на мой Telegram — QR на экране!',
   score: 'СЧЁТ ЭФИРА', pts: 'очки KAI', wins: 'победы', losses: 'поражения', round: 'раунд',
   cmds: 'ЧАТ УПРАВЛЯЕТ', c: ['<b>!влево !вправо !вверх !вниз</b> — куда бежит KAI', '<b>!босс 1·2·3</b> — выбрать босса', '<b>!победа / !проигрыш</b> — прогноз на бой', '<b>!ход 1·2·3</b> — ход в бою · <b>!помощь</b> — щит'],
   ctrl: 'РУЛЬ ЧАТА', auto: 'KAI бежит сам — пиши !влево / !вправо', by: 'ведёт', votes: 'голосов', left: 'с',
@@ -39,6 +40,7 @@ const TX = ru ? {
   chat: (t, k) => `чат: Twitch ${t} · Kick ${k}`,
 } : {
   play: 'PLAY IT YOURSELF', bot: BRAND.name + ' AI', gamel: '▶ t.me/blockhuntersgame_bot', tgl: 'Telegram KAI:<br>t.me/kai_blockchain',
+  tgS: 'KAI ON TELEGRAM', tgB: 't.me/kai_blockchain', ctaH: 'FOLLOW KAI ON TELEGRAM', ctaS: 'scan the QR · finds first, Boss of the day, weekly giveaway', ctaP: '🎮 Play it yourself: t.me/blockhuntersgame_bot', ctaSay: 'Follow my Telegram — the QR is on screen!',
   score: 'STREAM SCORE', pts: 'KAI points', wins: 'wins', losses: 'losses', round: 'round',
   cmds: 'CHAT CONTROLS KAI', c: ['<b>!left !right !up !down</b> — steer KAI', '<b>!boss 1·2·3</b> — pick the boss', '<b>!win / !lose</b> — predict the fight', '<b>!move 1·2·3</b> — fight move · <b>!help</b> — shield'],
   ctrl: 'CHAT STEERING', auto: 'KAI runs solo — type !left / !right', by: 'by', votes: 'votes', left: 's',
@@ -77,8 +79,9 @@ export function startStream(app, game) {
   document.body.classList.add('stream');
   const BN = (id) => { const b = app.bosses?.[id]; return b ? (ru ? b.ru : b.en) : id; };
   const L = document.createElement('aside'); L.className = 'spanel left';
-  L.innerHTML = `<div class="sticker">${TX.play}</div><img class="qr" src="media/qr-play.png" alt=""><b class="bot">${TX.bot}</b><p class="tgl game">${TX.gamel}</p>
-    <div class="tgrow"><img class="qrtg" src="media/qr-tg-${ru ? 'ru' : 'en'}.png" alt=""><p class="tgl">${TX.tgl}</p></div>
+  // 06.12 (владелец: трафик из эфира в Telegram KAI): крупный QR — Telegram KAI первым, «Играй сам» с ботом игры — вторым
+  L.innerHTML = `<div class="sticker">${TX.tgS}</div><img class="qr" src="media/qr-tg-${ru ? 'ru' : 'en'}.png" alt=""><b class="bot tgb">${TX.tgB}</b>
+    <div class="tgrow"><img class="qrtg" src="media/qr-play.png" alt=""><p class="tgl game">${TX.play}<br>${TX.gamel}</p></div>
     <div class="ksay"><i>KAI</i><p id="sSay">…</p></div>
     <div class="sh">${TX.cmds}</div><div class="cmds">${TX.c.map((c) => `<p>${c}</p>`).join('')}</div><p class="dim" id="sChat"></p>`;
   const R = document.createElement('aside'); R.className = 'spanel right';
@@ -109,6 +112,15 @@ export function startStream(app, game) {
     sayBusy = false;
   }
   setInterval(() => { if (Date.now() - lastSay > 150e3) say(SAY.idle()); }, 20e3);
+
+  // 06.12: крупная плашка-призыв раз в ?cta=12 мин на ?ctas=18 с (первая — через 3 мин после старта): QR Telegram KAI + бот игры
+  const CTA_MIN = +(Q.get('cta') || 12), CTA_S = +(Q.get('ctas') || 18);
+  const cta = document.createElement('div'); cta.className = 'scta';
+  cta.innerHTML = `<img src="media/qr-tg-${ru ? 'ru' : 'en'}.png" alt=""><div><b>${TX.ctaH}</b><p class="u">${TX.tgB}</p><p>${TX.ctaS}</p><p class="g">${TX.ctaP}</p></div>`;
+  document.body.append(cta);
+  const showCta = () => { cta.classList.add('on'); say(TX.ctaSay, true); setTimeout(() => cta.classList.remove('on'), CTA_S * 1000); };
+  window.__cta = showCta;
+  if (CTA_MIN > 0) { setTimeout(showCta, Math.min(180e3, CTA_MIN * 60e3)); setInterval(showCta, CTA_MIN * 60e3); }
 
   // ---------- день (МСК) и прогнозисты ----------
   const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
