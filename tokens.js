@@ -124,7 +124,7 @@ const cache = new Map();
 const LOGO = {};
 export const logosReady = Promise.all(BRAND.tokens.map((t) => new Promise((res) => {
   const im = new Image(); im.decoding = 'async';
-  im.onload = () => { LOGO[t.id] = im; cache.clear(); res(); }; im.onerror = () => res();
+  im.onload = () => { LOGO[t.id] = im; cache.clear(); iconCache?.clear?.(); res(); }; im.onerror = () => res();
   im.src = `media/logos/${t.id}-512.webp?v=5`;   // v19 (05.12): снова круглые монеты v15 (ромбы и фигуры v16 убраны), логотипы 512 px — чётко при плотности 3
 })));
 const TICK = { btc: '₿', nat: 'NAT', tap: 'TAP', trac: 'T', ord: 'ORD' };
@@ -182,6 +182,9 @@ function comicBall(g, tok, size, opt, cx, cy, R, col) {
 // ?pix=0 — обычный (гладкий) режим, ?pix=2|3 — размер пикселя, ?pal=ord|nes|p8 — палитра.
 const QS = new URLSearchParams(location.search);
 const PALS = {
+  // v25 (06.12) ORD32 — одна палитра на всю игру (стиль пиксельных Ordinals-инскрипций, неон «Неон-города» внутри); та же в media/px/palette.json
+  ord32: ['0d0a14', '1b1530', '2e2650', '4a3f78', '7a6fb8', '33364a', '5d6178', '9095aa', 'c8ccda', 'f4f5ff', '6a2808', 'b8520e', 'f7931a', 'ffb547', 'ffe39a',
+    '7a0e2a', 'd8203c', 'ff5a7a', 'ff2bd6', '4e6a2a', '0e4628', '1f8a3c', '3cff8a', '8eae4a', '0e2458', '1f58d6', '2aa8ff', '00f0ff', 'baf8ff', '5a3418', '9a6232', 'e2a676'],
   // «Ordinals / Bitcoiners»: чернила и серые с фиолетовым отливом, биткоин-оранжевый, циан, кислотный зелёный, красный, кожа панков
   ord: ['000000', '0b0620', '1a1530', '2b2440', '3d3a55', '5a5a72', '8a8aa0', 'c2c2d0', 'ffffff', 'f7931a', 'ffb347', 'ffd34d', 'fff1a8', 'ff5a14',
     'a34a00', '5c2a00', '00f0ff', '0aa8c8', '0a5a78', '06283a', 'ff2850', 'a01438', '4a0a1e', '3cff8a', '1fa850', '0c4a26', 'b16cff', '6a34b8', '2e1660',
@@ -197,7 +200,7 @@ const PALS = {
 };
 const pxQ = QS.get('pix'), palQ = QS.get('pal');
 // q — сводить весь кадр к палитре каждый кадр (?pq=1; дорого: getImageData). По умолчанию палитра применяется один раз к фону, боссу и монетам
-export const PIX = { px: +(pxQ || 1) || 0,   /* v22: пиксель HD — 1 пиксель арта = 1 css-пиксель, полные цвета «Неон-города»; ?pix=2 — крупный 8-bit с палитрой Ordinals, ?pix=0 — гладкий */ pal: PALS[palQ] ? palQ : pxQ ? 'ord' : 'full', dith: +(QS.get('dith') ?? 4), q: QS.get('pq') === '1' };
+export const PIX = { px: +(pxQ || 2) || 0,   /* v25: единый 8-bit «Ordinals» — 1 пиксель арта = 2 css-пикселя, палитра ORD32; ?pix=0 — гладкий */ pal: PALS[palQ] ? palQ : 'ord32', dith: +(QS.get('dith') ?? 0), q: QS.get('pq') === '1' };
 const LUT = {};
 function lut(name) {
   if (LUT[name]) return LUT[name];
@@ -227,12 +230,24 @@ export function quantize(q, w, h) {
   q.putImageData(im, 0, 0);
 }
 // буфер пиксельного режима для холста: k — целый масштаб (устройство-пикселей на пиксель арта), rs — масштаб css → буфер
-export function pixBuffer(canvas, dpr) {
-  const px = PIX.px < 2 && dpr < 2.5 ? 2 : PIX.px;   // v22: слабый телефон (плотность снижена) — пиксель 2, как в v20: скорость не ниже
+export function pixBuffer(canvas, dpr, pxo) {
+  const px = pxo || PIX.px;   // v25: pxo — размер пикселя для этого холста (сцена ниже 260 css — пиксель 1, иначе боссы 112 px не влезут)
   const k = Math.max(2, Math.round(px * dpr)), w = Math.ceil(canvas.width / k), h = Math.ceil(canvas.height / k);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const q = c.getContext('2d', { willReadFrequently: PIX.q });
   return { c, q, k, w, h, rs: dpr / k };
+}
+// v25: спрайт в стиле инскрипций — альфа без полутонов, цвета палитры ORD32, тёмный контур 1 px снаружи силуэта (один проход)
+export const INK = [0x0d, 0x0a, 0x14];
+export function pixArt(q, w, h, outline = true) {
+  const t = lut(PIX.pal === 'full' ? 'ord32' : PIX.pal), im = q.getImageData(0, 0, w, h), d = im.data, o = new Uint32Array(d.buffer), n = w * h;
+  const A = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const j = i << 2; if (d[j + 3] < 110) { o[i] = 0; continue; } A[i] = 1; o[i] = t[((d[j] >> 3) << 10) | ((d[j + 1] >> 3) << 5) | (d[j + 2] >> 3)]; }
+  if (outline) {
+    const ink = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1 ? (255 << 24) | (INK[2] << 16) | (INK[1] << 8) | INK[0] : (INK[0] << 24) | (INK[1] << 16) | (INK[2] << 8) | 255;
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (!A[i] && ((x > 0 && A[i - 1]) || (x < w - 1 && A[i + 1]) || (y > 0 && A[i - w]) || (y < h - 1 && A[i + w]))) o[i] = ink;
+  }
+  q.putImageData(im, 0, 0);
 }
 // вывести буфер на экран: палитра + увеличение без сглаживания
 export function pixBlit(pb, g0) {
@@ -316,6 +331,13 @@ export function tile(id, size, opt = {}) {
   return cache.get(k);
 }
 // значок картинкой (для DOM: коллекция, подсказки)
-export function icon(id, size = 64, opt) { return tile(id, size, opt).toDataURL(); }
+const iconCache = new Map();
+export function icon(id, size = 64, opt) {
+  if (!PIX.px) return tile(id, size, opt).toDataURL();
+  // v25: значок — та же пиксельная монета, что на поле (ORD32, контур), в 1/4 размера и увеличена без сглаживания
+  const n = Math.max(12, Math.round(size / 4)), k = id + '|' + n + JSON.stringify(opt || {});
+  if (!iconCache.has(k)) { const t = tile(id, n, { ...(opt || {}), pix: 1 }), c = document.createElement('canvas'); c.width = c.height = n * 4; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(t, 0, 0, n * 4, n * 4); iconCache.set(k, c.toDataURL()); }
+  return iconCache.get(k);
+}
 export const TOKEN_IDS = BRAND.tokens.map((t) => t.id);
 export const HERO_IDS = BRAND.heroes.map((h) => h.id);

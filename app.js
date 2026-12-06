@@ -6,7 +6,7 @@ import { STARS } from './stars.js';   // платежи Stars выключены
 import { BRAND, bossArt } from './brand.js';
 import { kaiURL } from './kaiPortrait.js';
 import { createBattle } from './battle.js';
-import { icon, TOKEN_IDS, HERO_IDS, logosReady } from './tokens.js';
+import { icon, TOKEN_IDS, HERO_IDS, logosReady, PIX, pixArt } from './tokens.js';
 import { createStage } from './fighters.js';
 import { createPad, RECIPES, BASE, ICON, FATAL_SEQ, FATAL_MS } from './combo.js';
 import { createBg } from './bg.js';
@@ -17,6 +17,40 @@ import { createArsenal } from './arsenal.js';   // 06.12: Витрина за �
 import { createMarket, loadShop } from './market.js';   // 06.12: Ядра, магазин за Stars, пропуск сезона, рефералы
 
 const tg = window.Telegram?.WebApp;
+// v25 (06.12, владелец: «один стиль — 8-bit Ordinals»): эмодзи в интерфейсе → пиксельные иконки ORD32 (media/px/e/<код>.png, 16×16, контур),
+// карта островов — пиксельный проход (пиксель 2 css). ?pix=0 — прежний вид.
+const EMOSRC = '[\\u{1F000}-\\u{1FAFF}\\u2600-\\u27BF\\u2B50\\u2B06\\u2194-\\u21FF\\u231A-\\u23FF\\u2934\\u2935\\u25B6\\u25C0]';
+const PXE = new Set(), EMO1 = new RegExp(EMOSRC, 'u'), EMOG = new RegExp('(' + EMOSRC + ')\\uFE0F?', 'gu');
+function pxText(n) {
+  const t = n.data; if (!EMO1.test(t)) return;
+  const f = document.createDocumentFragment(); let last = 0, hit = false;
+  t.replace(EMOG, (m, ch, i) => { const cp = ch.codePointAt(0).toString(16); if (!PXE.has(cp)) return m; hit = true;
+    if (i > last) f.appendChild(document.createTextNode(t.slice(last, i)));
+    const im = document.createElement('img'); im.className = 'pe'; im.alt = ch; im.src = `media/px/e/${cp}.png`; f.appendChild(im); last = i + m.length; return m; });
+  if (!hit) return; if (last < t.length) f.appendChild(document.createTextNode(t.slice(last))); n.parentNode?.replaceChild(f, n);
+}
+function pxEmoji(root) {
+  if (!PXE.size || !root) return;
+  if (root.nodeType === 3) { if (!root.parentElement?.closest('script,style,textarea,input')) pxText(root); return; }
+  if (root.nodeType !== 1 || root.closest?.('script,style,textarea,input')) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = []; let n; while ((n = w.nextNode())) if (EMO1.test(n.data)) list.push(n);
+  list.forEach(pxText);
+}
+if (PIX.px) {
+  fetch('media/px/e/list.json').then((r) => r.json()).then((l) => { l.forEach((x) => PXE.add(x)); pxEmoji(document.body);
+    let q = new Set(), on = false;
+    new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') q.add(m.target); else m.addedNodes.forEach((x) => q.add(x)); }
+      if (!on) { on = true; queueMicrotask(() => { on = false; const a = [...q]; q = new Set(); a.forEach((x) => x.isConnected && pxEmoji(x)); }); } })
+      .observe(document.body, { childList: true, subtree: true, characterData: true });
+  }).catch(() => {});
+}
+function pxCanvas(cv) {   // холст из чужого кода (карта сюжета) → пиксель 2 css, палитра ORD32, без сглаживания
+  if (!PIX.px || !cv?.width) return;
+  const cssW = cv.clientWidth || cv.width, f = Math.max(1, Math.round(cv.width / cssW * 2)), w = Math.ceil(cv.width / f), h = Math.ceil(cv.height / f);
+  const t = document.createElement('canvas'); t.width = w; t.height = h; const q = t.getContext('2d', { willReadFrequently: true });
+  q.imageSmoothingQuality = 'high'; q.drawImage(cv, 0, 0, w, h); pixArt(q, w, h, false);
+  const g = cv.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; g.drawImage(t, 0, 0, w * f, h * f); g.restore();
+}
 let market = null, arsenal = null;   // 06.12: arsenal — Витрина за ₿P и токены (arsenal.js)
 let _mk0 = null;   // 06.12: магазин (market.js), создаётся после загрузки сохранения
 const Q = new URLSearchParams(location.search);
@@ -1094,6 +1128,7 @@ function openBosses() {
   }).join('');
   $('bossGrid').querySelectorAll('.bcard2').forEach((el) => { el.onclick = (e) => bossTap(el.dataset.b, !!e.target.closest('[data-l2]')); });
   // 05.12: карта Империи Станка — острова генералов серые, освобождённые неоновые; тап по острову = выбор босса
+  for (let i = 1; i <= 10; i++) setTimeout(() => { if (screen === 'bosses') pxCanvas($('wmap')); }, i * 250);   // v25: карта в пикселях (сюжет дорисовывает её ~1,4 с)
   requestAnimationFrame(() => { const r = story.drawMap($('wmap'), beat(), (id) => bossTap(id)); $('wmapS').textContent = story.T.mapS(r.found); $('bossesT').textContent = story.T.mapT(r.freed, r.total); });
 }
 function bossTap(id, lvl2 = false) {

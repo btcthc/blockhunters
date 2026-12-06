@@ -228,5 +228,7 @@ export const BRAND = {
   },
 };
 // v17 (отдел арта): путь к картинке босса — одно место для игры и эфира. Поле art у босса (имя файла без .webp) переопределяет boss-<id>.
-export const bossArt = (id) => `media/art/${BRAND.bosses[id]?.art || 'boss-' + id}.webp`;
+// v25: пиксельные спрайты боссов (media/px, 112×112, палитра ORD32) — бой, карта, сюжет и меню в одном стиле; ?pix=0 — прежние картинки
+const PIXQ = new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('pix');
+export const bossArt = (id) => (PIXQ === '0' ? `media/art/${BRAND.bosses[id]?.art || 'boss-' + id}.webp` : `media/px/boss-${id}.png`);
 export default BRAND;

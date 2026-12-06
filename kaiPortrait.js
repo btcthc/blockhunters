@@ -10,6 +10,7 @@
 //   kaiSprites(256, skin) → { idle, run, hit }                     // забег (THREE.TextureLoader понимает dataURL)
 // Позы: любые ключи POSES из kaiRig.js + синонимы guard→block, hit→hurt, punch→jab, kick→kick.
 import { createRig, POSES } from './kaiRig.js';
+import { PIX, pixArt } from './tokens.js';   // v25: KAI вне боя — тоже пиксель-арт ORD32 с контуром
 
 const ALIAS = { guard: 'block', hit: 'hurt', punch: 'jab', special: 'charge' };
 const rigs = new Map(), cache = new Map();
@@ -32,9 +33,13 @@ export function kaiCanvas({ size = 256, w, h, pose = 'idle', skin = null, face =
   x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(S, x1 + 3); y1 = Math.min(S, y1 + 3);
   const bw = x1 - x0, bh = y1 - y0, k = Math.min(w * (1 - pad * 2) / bw, h * (1 - pad * 2) / bh);
   const dw = bw * k, dh = bh * k, g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-  g.save(); if (face < 0) { g.translate(w, 0); g.scale(-1, 1); }
-  g.drawImage(d, x0, y0, bw, bh, (w - dw) / 2, h - dh - h * pad * 0.5, dw, dh);
-  g.restore();
+  // v25: пиксель-арт — рисуем в 1/4 размера (пиксель картинки = 4 точки холста ≈ 2 css-пикселя на экране), палитра и контур, увеличение без сглаживания
+  const P = PIX.px ? 4 : 1, t = P > 1 ? document.createElement('canvas') : c; if (P > 1) { t.width = Math.ceil(w / P); t.height = Math.ceil(h / P); }
+  const tg = t.getContext('2d', { willReadFrequently: P > 1 }); tg.imageSmoothingQuality = 'high';
+  tg.save(); if (face < 0) { tg.translate(t.width, 0); tg.scale(-1, 1); }
+  tg.drawImage(d, x0, y0, bw, bh, ((w - dw) / 2) / P, (h - dh - h * pad * 0.5) / P, dw / P, dh / P);
+  tg.restore();
+  if (P > 1) { pixArt(tg, t.width, t.height); g.imageSmoothingEnabled = false; g.drawImage(t, 0, 0, t.width * P, t.height * P); }
   cache.set(key, c); return c;
 }
 

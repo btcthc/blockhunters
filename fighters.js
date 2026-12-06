@@ -6,7 +6,7 @@
 // Как поменять бойцов: герой — BRAND.hero (sprites — рисованный KAI по позам, 03.12; skin — цвета; img — одна картинка, смотрит вправо),
 // босс — картинка media/art/boss-<id>.webp (смотрит влево). Приёмы KAI — HM, реакции босса — RE, атаки боссов — BST/BA (v14).
 import { BRAND } from './brand.js';
-import { tile, PIX, pixBuffer, pixBlit, pixDown, quantize } from './tokens.js';
+import { tile, PIX, pixBuffer, pixBlit, pixDown, quantize, pixArt } from './tokens.js';
 import { createRig, POSES, POSE_SPR, copyPose, lerpPose } from './kaiRig.js';
 import { sfx } from './sfx.js';
 import { buildArena } from './arenas.js';   // v16: своя арена у каждого босса (отдел арта)   // v16: звуки приёмов в момент попадания (sfx.move/whoosh/bossAtk/bossImpact/ko — если уже есть)
@@ -55,13 +55,15 @@ export function createStage(canvas, opt) {
     dpr = Math.min(devicePixelRatio || 1, window.__bhq?.cap || 3); qgen = window.__bhq?.gen || 0;
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W || !H) return;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    if (PIX.px) { pb = pixBuffer(canvas, dpr); RS = pb.rs; } else { pb = null; RS = dpr; }
+    if (PIX.px) { pb = pixBuffer(canvas, dpr, PIX.px >= 2 && H < 260 ? 1 : PIX.px); RS = pb.rs; } else { pb = null; RS = dpr; }   // v25: низкая сцена — пиксель 1, чтобы босс 112 px влез
     bg = null; bossSprite = null; bossW = bossR = null;
   }
   const F = () => H * 0.66 * FS;                 // рост бойца
   const ground = () => H * (CY ? .9 : 0.93);
   const heroX = () => W * (CY ? .3 : .25), bossX = () => W * (CY ? .7 : .74);
-  const BSZ = () => H * (BRAND.art?.cut ? .9 : 1.02) * FS;   // v21: размер спрайта босса
+  // v25: пиксельные спрайты боссов (media/px/boss-*.png, 112×112, палитра ORD32, контур) рисуются 1:1 — размер в буфере ровно 112 px
+  const PXART = /media\/px\//.test(opt.bossImg || ''), PXB = 112;
+  const BSZ = () => (pb && PXART ? PXB / RS : H * (BRAND.art?.cut ? .9 : 1.02) * FS);   // v21: размер спрайта босса
 
   // ---- 03.12 арена «вокс» (референс владельца): чёрная ночь, тёмные кубы с неоновой кромкой циан, оранжевый «Станок» сыплет ₿-монеты.
   // Рисуется один раз в холст; в кадре — только монеты (готовый спрайт, до 18 штук).
@@ -405,14 +407,15 @@ export function createStage(canvas, opt) {
   function makeBoss() {
     if (!bossImg.complete || !bossImg.naturalWidth) return null;
     const S = Math.round(BSZ() * (pb ? RS : dpr)); const c = document.createElement('canvas'); c.width = c.height = S; const b = c.getContext('2d', { willReadFrequently: true });
-    b.imageSmoothingQuality = 'high';
-    if (FACE_R.has(opt.boss)) { b.translate(S, 0); b.scale(-1, 1); }   // v19: арт смотрит вправо — отражаем к KAI
+    b.imageSmoothingQuality = 'high'; if (PXART) b.imageSmoothingEnabled = false;
+    if (FACE_R.has(opt.boss) && !PXART) { b.translate(S, 0); b.scale(-1, 1); }   // v19: арт смотрит вправо — отражаем к KAI
     b.drawImage(bossImg, 0, 0, S, S); b.setTransform(1, 0, 0, 1, 0, 0);
     try {   // v19: где у этого босса передний (левый) край силуэта на уровне груди — до него и доходит атака
       const y0 = Math.round(S * .3), d = b.getImageData(0, y0, S, Math.round(S * .4)).data, w = S, h = d.length / 4 / w; let mx = w;
       for (let y = 0; y < h; y += 3) for (let x = 0; x < mx; x++) if (d[(y * w + x) * 4 + 3] > 60) { mx = x; break; }
       bossLF = Math.min(.45, mx / S);
     } catch { bossLF = .2; }
+    if (pb && PXART) return c;   // v25: спрайт уже в палитре и с контуром
     if (pb) return pixSprite(c);   // v20: 8-bit — жёсткие края и тёмный контур в 1 пиксель (как у пиксельных Ordinals)
     if (BRAND.art?.cut) return c;   // 03.12: рисованные боссы уже вырезаны (прозрачный фон) — маска не нужна
     b.globalCompositeOperation = 'destination-in';
@@ -684,6 +687,19 @@ export function createStage(canvas, opt) {
     q.drawImage(im, 0, 0); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = .38; q.fillStyle = opt.skin; q.fillRect(0, 0, c.width, c.height);
     return (tinted[key] = c);
   };
+  // v25: KAI — тот же скелет с позами (удары рукой и ногой), но каждый кадр рисуется в свой маленький буфер в пикселях сцены,
+  // сводится к палитре ORD32 и получает контур 1 px — как спрайт инскрипции. Холст на CPU (willReadFrequently) — чтение дешёвое.
+  let kb = null, kq = null;
+  function kaiPx(pose, cx, by, s, ro) {
+    const R = s * 1.1, x0 = Math.floor((cx - R) * RS) / RS, y0 = Math.floor((by - R * 1.6) * RS) / RS;
+    const bw = Math.ceil(R * 2 * RS) + 2, bh = Math.ceil(R * 1.85 * RS) + 2;
+    if (!kb || kb.width !== bw || kb.height !== bh) { kb = document.createElement('canvas'); kb.width = bw; kb.height = bh; kq = kb.getContext('2d', { willReadFrequently: true }); }
+    kq.setTransform(1, 0, 0, 1, 0, 0); kq.clearRect(0, 0, bw, bh); kq.setTransform(RS, 0, 0, RS, -x0 * RS, -y0 * RS);
+    const al = ro.alpha; ro.alpha = 1; const o = RIG.draw(kq, pose, cx, by, s, ro); ro.alpha = al;
+    pixArt(kq, bw, bh);
+    const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.globalAlpha = al; g.drawImage(kb, x0, y0, bw / RS, bh / RS); g.globalAlpha = 1; g.imageSmoothingEnabled = sm;
+    return o;
+  }
   function drawKai(ghost) {
     if (!RIG) return drawKaiSpr(ghost);
     const A = ghost || KAI, s = F() * 1.12, by = ground() - A.y * F();
@@ -695,7 +711,8 @@ export function createStage(canvas, opt) {
       q.aF[0] += b * .06; q.aB[0] -= b * .05; q.lean += b * .025; q.lF[1] -= (b + 1) * .06; q.lB[1] -= (b + 1) * .05; pose = q;
     }
     const face = Math.abs(Math.cos(A.tn)) < .12 ? (Math.cos(A.tn) < 0 ? -.12 : .12) : Math.cos(A.tn);
-    const o = RIG.draw(g, pose, cx, by, s, { rot: A.rot, face, sx: A.sx, sy: A.sy, alpha: ghost ? ghost.al * A.a : A.a });
+    const ro = { rot: A.rot, face, sx: A.sx, sy: A.sy, alpha: ghost ? ghost.al * A.a : A.a };
+    const o = pb && !ghost ? kaiPx(pose, cx, by, s, ro) : RIG.draw(g, pose, cx, by, s, ro);
     if (!ghost) {
       KAI.chest = [o.chest[0], o.chest[1]];
       const tip = { aF: o.fF, aB: o.fB, lF: o.kF, lB: o.kB }[KAI.sm] || o.fF; KAI.fist = [tip[0], tip[1]];

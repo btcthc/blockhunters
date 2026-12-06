@@ -804,3 +804,31 @@ body{font-synthesis:none}
 .arCost em,.arCost s{line-height:1.25}.arIt.big .arCost{gap:3px}.arIt.big u{display:none}
 .arIt,.arIt *,.arDay *,.stTabs button{text-shadow:none!important}
 .arIt.big .arCost{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px 5px}.arIt.big .arCost s,.arIt.big .arCost em:not(.tk){width:100%;justify-content:center;text-align:center}
+
+/* ===== v25 (06.12) единый 8-bit «Ordinals»: палитра ORD32 (media/px/palette.json), пиксель 2 css, контур 1 px, один пиксельный шрифт,
+   все картинки без сглаживания (nearest), эмодзи → пиксельные иконки 16×16. ===== */
+*{font-family:Unbounded,system-ui!important;font-synthesis:none}
+img,canvas,.bcard2 i,.bface,#menuBg,#bosses{image-rendering:pixelated;image-rendering:crisp-edges}
+img.pe{width:1em;height:1em;display:inline-block;vertical-align:-.14em;image-rendering:pixelated;margin:0 .06em}
+body{background:#0d0a14;-webkit-font-smoothing:none;font-smooth:never}
+p,.sub,.tag,.btip,.arD,small,li,span{letter-spacing:.02em}
+#menuBg{background:#0d0a14 url(media/px/neon-menu.png) center top/cover no-repeat;filter:none}
+#bosses{background:#0d0a14 url(media/px/neon-menu.png) center top/cover no-repeat}
+/* палитра ORD32 в интерфейсе: неон циан/маджента, биткоин-оранжевый, чернила */
+:root{--night:#0d0a14;--ink:#1b1530;--deep:#0d0a14;--vi:#4a3f78;--mg:#ff2bd6;--cy:#00f0ff;--sun:#f7931a;--live:#d8203c;--green:#3cff8a;--text:#f4f5ff;--dim:#9095aa;--panel:rgba(27,21,48,.96)}
+.card{background:#1b1530;border-color:#00f0ff;box-shadow:4px 4px 0 #ff2bd6}
+.btn.main{background:#f7931a;color:#0d0a14;box-shadow:4px 4px 0 #0d0a14,0 0 0 2px #0d0a14;text-shadow:none}
+.btn.alt{background:#1b1530;text-shadow:none}
+.logo{text-shadow:4px 4px 0 #ff2bd6;letter-spacing:.04em}
+.logo .cube::before{background:#1b1530 url(media/px/kai-icon.png) center/100% no-repeat;image-rendering:pixelated}
+#menu::after,.sheet .card::after,#bosses::after,#bover::after{background:none}
+.bcard2 i{filter:drop-shadow(2px 2px 0 #0d0a14)}
+.menuHero{filter:drop-shadow(3px 3px 0 #0d0a14)}
+.arIco{font-size:32px}.arPic img{filter:none}
+.arIt{box-shadow:3px 3px 0 #0d0a14;background:#1b1530}
+.arDay{background:#2e2650;box-shadow:4px 4px 0 #ff2bd6}
+.sticker{box-shadow:3px 3px 0 #0d0a14}
+.pts{box-shadow:3px 3px 0 #ff2bd6}
+.padb{background:#1b1530;box-shadow:3px 3px 0 #0d0a14}
+.fbar .hp{box-shadow:none}
+*,*::before,*::after{image-rendering:pixelated}
