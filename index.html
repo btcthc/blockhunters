@@ -11,7 +11,7 @@
 <link rel="preload" href="fonts/tiny5-cyr.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css?v=23">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=22","./brand.js":"./brand.js?v=22","./tokens.js":"./tokens.js?v=22","./fighters.js":"./fighters.js?v=22","./kaiRig.js":"./kaiRig.js?v=19","./sfx.js":"./sfx.js?v=19","./music.js":"./music.js?v=19","./arenas.js":"./arenas.js?v=19","./kaiPortrait.js":"./kaiPortrait.js?v=19","./stream.js":"./stream.js?v=23","./world.js":"./world.js?v=19","./city.js":"./city.js?v=19","./vault.js":"./vault.js?v=19","./combo.js":"./combo.js?v=19","./story.js":"./story.js?v=19"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=22","./brand.js":"./brand.js?v=23","./market.js":"./market.js?v=23","./tokens.js":"./tokens.js?v=22","./fighters.js":"./fighters.js?v=22","./kaiRig.js":"./kaiRig.js?v=19","./sfx.js":"./sfx.js?v=19","./music.js":"./music.js?v=19","./arenas.js":"./arenas.js?v=19","./kaiPortrait.js":"./kaiPortrait.js?v=19","./stream.js":"./stream.js?v=23","./world.js":"./world.js?v=19","./city.js":"./city.js?v=19","./vault.js":"./vault.js?v=19","./combo.js":"./combo.js?v=19","./story.js":"./story.js?v=19"}}</script>
 </head>
 <body>
 <div id="world"></div>
@@ -49,6 +49,7 @@
       <button class="btn alt" id="bShop"><span id="shopT"></span><i class="dot hidden" id="shopDot"></i></button>
       <button class="btn alt" id="bInvite" data-t="invite"></button>
     </div>
+    <button class="btn alt storeb" id="bStore"><span id="storeT"></span><small id="storeSub"></small><i class="dot hidden" id="storeDot"></i></button>
   </div>
   <button class="help" id="bHelp" aria-label="help">?</button>
 </section>
@@ -205,6 +206,22 @@
   </div>
 </section>
 
+<!-- 06.12: магазин — Ядра, Telegram Stars, пропуск сезона (market.js, shop.json) -->
+<section id="store" class="sheet hidden">
+  <div class="card">
+    <div class="sheethead"><h2 id="mkH"></h2><div class="mkBal" id="mkBal"></div><button class="x" data-close>✕</button></div>
+    <div id="mkBody"></div>
+  </div>
+</section>
+<!-- 06.12: пришёл по ссылке друга (startapp=ref_<id>) -->
+<section id="mkFriend" class="sheet hidden">
+  <div class="card">
+    <div class="sheethead"><h2 id="mkFrH"></h2><button class="x" data-close>✕</button></div>
+    <p id="mkFrT"></p>
+    <button class="btn main" id="mkFrB"></button>
+  </div>
+</section>
+
 <!-- 05.12: сюжет — «Смотреть снова» (story.js menuList) -->
 <section id="storyS" class="sheet hidden">
   <div class="card">
@@ -241,6 +258,7 @@
     <button class="btn main" id="bShare" data-t="share"></button>
     <button class="btn alt" id="bCopy" data-t="copy"></button>
     <p class="sub" id="refCount"></p>
+    <button class="btn ghost" id="bRefCheck"></button>
   </div>
 </section>
 

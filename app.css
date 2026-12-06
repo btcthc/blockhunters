@@ -731,3 +731,30 @@ body{font-synthesis:none}
 /* 06.12 веб-версия вне Telegram: гостевой режим и перенос прогресса */
 .webcta{font-size:12px;line-height:1.35;opacity:.95}.webcta b{color:var(--sun)}
 .spanel .tgrow .tgl{font-size:15px;word-break:break-all;min-width:0}
+/* 06.12 магазин: Ядра, Stars, пропуск сезона (market.js) */
+.storeb{display:flex;align-items:center;justify-content:center;gap:10px;position:relative;font-size:13px;padding:11px 8px;margin-top:10px;width:100%;border-color:var(--sun);color:#fff;box-shadow:3px 3px 0 var(--cy)}
+.storeb small{font:600 12px JBM,monospace;color:var(--sun)}
+.mkBal{margin-left:auto;margin-right:6px;display:flex;align-items:baseline;gap:6px}.mkBal b{font:900 16px Unbounded;color:var(--cy)}.mkBal span{font-size:11px;color:var(--dim)}
+.mkSeason{border:2px solid var(--sun);border-radius:12px;padding:10px;background:#ff9a1f12;display:flex;flex-direction:column;gap:7px;margin:6px 0}
+.mkSH{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.mkSH b{font:900 13px Unbounded;color:var(--sun)}.mkSH span{font-size:11px;color:var(--dim)}
+.mkBar{height:10px;border:2px solid var(--deep);background:#0007;border-radius:3px;overflow:hidden}.mkBar i{display:block;height:100%;background:linear-gradient(90deg,var(--sun),var(--cy))}
+.mkLv{margin:0;font:600 12px JBM,monospace;color:#fff}
+.mkTrack{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;touch-action:pan-x}
+.mkCell{flex:none;width:64px;display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:center;opacity:.55}
+.mkCell.open{opacity:1}.mkCell em{font:900 12px Unbounded;font-style:normal;color:var(--dim)}.mkCell.open em{color:var(--cy)}
+.mkCell span{font:600 11px/1.2 JBM,monospace;min-height:34px;display:grid;place-items:center;border:2px solid #3a2f5a;border-radius:8px;background:#140a2e;padding:3px 2px;color:#fff}
+.mkCell span.pr{border-color:var(--sun);background:#2a1400}.mkCell span.pr.lock{filter:grayscale(.7);opacity:.7}
+.mkCell span.got{border-color:var(--green);color:var(--green)}
+.mkRow2{display:flex;gap:8px}.mkTag{font:600 10px JBM,monospace;color:var(--dim)}.mkTag.pr{color:var(--sun)}
+.mkOn{margin:0;text-align:center;font:900 13px Unbounded;color:var(--green)}
+.mkPass{border-color:var(--sun);color:#fff}
+.mkIt{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #ffffff14}
+.mkIt.dis .mkT{opacity:.7}
+.mkI{flex:none;width:44px;height:44px;display:grid;place-items:center;font-size:26px;font-style:normal;border:2px solid #3a2f5a;border-radius:10px;background:#140a2e}
+.mkI img{width:40px;height:40px;object-fit:contain}
+.mkT{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mkT b{font:900 12px Unbounded;color:#fff}.mkT span{font-size:11.5px;color:var(--dim)}
+.mkIt .btn.mini{min-width:76px}
+.mkHow{margin:0;padding-left:18px;font-size:12px;color:#d9d3f2;display:flex;flex-direction:column;gap:3px}
+.mkFoot{font-size:11px;margin-top:6px}
+#mkFriend .card p{margin:0;color:#e8e4ff;font-size:14px;line-height:1.4}
+.mkIt .btn.mini{font-size:15px;padding:10px 8px}.mkIt .btn.mini.alt{opacity:.6}

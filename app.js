@@ -13,8 +13,10 @@ import { createBg } from './bg.js';
 import { sfx, audioPrefs } from './sfx.js';
 import { music } from './music.js';
 import { createStory } from './story.js';   // 05.12: сюжет «Империя Печатного Станка» (заставка, вставки, финал, карта островов)
+import { createMarket, loadShop } from './market.js';   // 06.12: Ядра, магазин за Stars, пропуск сезона, рефералы
 
 const tg = window.Telegram?.WebApp;
+let market = null;   // 06.12: магазин (market.js), создаётся после загрузки сохранения
 const Q = new URLSearchParams(location.search);
 // 03.12: название игры — только BRAND.name (04.12 владелец выбрал BITCOIN HUNTERS, было BLOCK HUNTERS); логотип и заголовок ставятся отсюда
 const GN = BRAND.name;
@@ -258,7 +260,7 @@ function webBar() {
 }
 
 function award(n, why) {
-  if (!n) return; me.pts += n; me.earned += n; save();
+  if (!n) return; me.pts += n; me.earned += n; market?.onEarn(n, why); save();   // 06.12: ₿P идут и в XP сезона
   const p = $('ptsPlus'); p.textContent = '+' + fmt(n); p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
   renderPts(); console.debug('award', n, why);
 }
@@ -711,8 +713,8 @@ async function bossOfDay() {
 }
 async function openDay() {
   if (me.day?.date !== today()) me.day = { date: today(), fights: 0, won: 0 };
-  const left = BRAND.daily.fights - me.day.fights;
-  if (left <= 0) { go('menu'); return toastMsg(T.dayNone); }
+  const left = BRAND.daily.fights + (me.day.extra || 0) - me.day.fights;   // 06.12: extra — бои из магазина (Ядра/Stars)
+  if (left <= 0) { go('menu'); toastMsg(T.dayNone + (lang === 'ru' ? ' · ещё бои — в 🛒 Магазине' : ' · more fights in the 🛒 Shop'), true); return market?.openStore(); }
   const info = await bossOfDay();
   me.day.fights++; save();
   startBattle({ id: 'day', boss: info.boss, daily: true });
@@ -837,12 +839,17 @@ function openTop() {
   $('topList').innerHTML = runs.length ? runs.map((r, i) => `<li><span class="r">${i + 1}</span><span class="n">${T.recRow(r.n, r.g || 0)}</span><span class="s">${r.s}</span></li>`).join('') : `<li>${T.empty}</li>`;
   $('topMe').textContent = T.soon;
 }
-function refLink() { const id = tgUser?.id || devUser?.id || 0; return `https://t.me/${BOT}?start=r${id}`; }
+// 06.12: ссылка друга сразу открывает игру (Main Mini App): startapp=ref_<id>; подарок другу и счёт — через бота (market.js)
+function refLink() { const id = tgUser?.id || devUser?.id || 0; return `https://t.me/${BOT}?startapp=ref_${id}`; }
 function shareLink(text) {
   const url = `https://t.me/share/url?url=${encodeURIComponent(refLink())}&text=${encodeURIComponent(text)}`;
   if (tg?.openTelegramLink) tg.openTelegramLink(url); else open(url, '_blank');
 }
-function openInvite() { sheet('invite'); $('refLink').textContent = refLink(); $('refCount').textContent = ''; }
+function openInvite() {
+  sheet('invite'); $('refLink').textContent = refLink(); $('refCount').textContent = market?.ok ? market.invite(me.friends || 0) : '';
+  $('bRefCheck').textContent = market?.T.check || ''; show('bRefCheck', !!market?.ok); $('bRefCheck').onclick = () => market?.checkFriends();
+}
+$('bStore').onclick = () => market?.openStore();
 $('bShop').onclick = () => openShop(); $('bInvite').onclick = openInvite;   // v17: «Рекорды» переехали в «Награды», на их месте — Мастерская
 $('bShare').onclick = () => shareLink(T.shareText);
 $('bCopy').onclick = async () => { try { await navigator.clipboard.writeText(refLink()); $('bCopy').textContent = T.copied; } catch {} };
@@ -898,14 +905,26 @@ window.__app = { screen: () => screen, chapters: BRAND.chapters, streamFight: (i
 void HERO_IDS; void ONLINE; void API; void initData;
 
 // код задания от бота: ?qv=<base64 JSON>.<подпись r||s> — проверяем подпись открытым ключом и что код наш и свежий
+// 06.12: проверка подписи вынесена — тем же ключом бот подписывает покупки (?pv=) и подарок друга (rf)
+async function verifyCode(code, maxAge) {
+  const [body, sig] = code.split('.'); const un = (x) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('jwk', { ...BRAND.questKey, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, un(sig), new TextEncoder().encode(body));
+  const d = JSON.parse(new TextDecoder().decode(un(body)));
+  return ok && String(d.u) === String(tgUser?.id) && Date.now() / 1000 - d.t <= maxAge ? d : null;
+}
+async function applyBuyCode(code) {   // покупки Stars от бота: bl = [[товар, id платежа], …], срок кода 30 дней
+  try { const d = await verifyCode(code, 30 * 864e2); if (!d || !Array.isArray(d.bl)) throw new Error('bad'); market?.applyBuys(d.bl); market?.openStore(); return true; }
+  catch (e) { console.warn('pv', e); toastMsg(lang === 'ru' ? 'Код покупки не подошёл — нажми «Восстановить покупки» в Магазине' : 'The purchase code did not fit — tap “Restore purchases” in the Shop', true); return false; }
+}
 async function applyQuestCode(code) {
   try {
-    const [body, sig] = code.split('.'); const un = (x) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
-    const key = await crypto.subtle.importKey('jwk', { ...BRAND.questKey, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, un(sig), new TextEncoder().encode(body));
-    const d = JSON.parse(new TextDecoder().decode(un(body)));
-    if (!ok || String(d.u) !== String(tgUser?.id) || Date.now() / 1000 - d.t > 3600) { qvBad(); return false; }   // v16 (QA): не молчим
+    const d = await verifyCode(code, 3600);
+    if (!d) { qvBad(); return false; }   // v16 (QA): не молчим
+    const extra = market?.onCode(d) || [];   // 06.12: Ядра за подписку, подарок другу (rf), награда за друзей (f)
+    if (!('tg' in d)) { if (extra.length) toastMsg(extra.join(' · '), true); save(); return 'rf'; }   // код подарка друга — без проверки подписки
     me.friends = Math.max(me.friends || 0, d.f || 0); me.friendsAt = Date.now();
+    if (extra.length) setTimeout(() => toastMsg(extra.join(' · '), true), 2600);
     if (d.tg) {
       const was = me.q.tg;
       me.q.tg = { at: Date.now(), verified: true };
@@ -1024,6 +1043,7 @@ function renderMenu() {
   $('bonusT').textContent = T3.bonus; $('bonusSub').textContent = b.ready ? T3.bonusReady(b.tickets + (b.free ? 1 : 0)) : T3.bonusWait(hm(b.wait));
   $('bBonus').classList.toggle('ready', b.ready);
   $('rewT').textContent = T3.rew; show('rewDot', me.chests > 0);
+  show('bStore', !!market?.ok); if (market?.ok) { $('storeT').textContent = market.T.store; $('storeSub').textContent = market.T.storeSub(market.gems()); show('storeDot', market.seasonReady()); }   // 06.12
   // v17: Мастерская и полоска «День N из 7» (вместо строки-описания, когда игрок уже играл)
   $('shopT').textContent = T3.shop; show('shopDot', canUpgrade());
   const d = dailyInfo(), played = !!me.daily.last || (me.wins || 0) > 0;
@@ -1131,6 +1151,8 @@ $('bColl').onclick = openRew;
 function skinCond(s) {
   if (s.how === 'chest' || (s.chest && !s.how)) return T3.skinChest;
   if (s.how === 'brrr2') return T3.skinBrrr2;
+  if (s.how === 'shop') return market?.T.skinShop || 'shop';   // 06.12: магазин и пропуск сезона
+  if (s.how === 'pass') return market?.T.skinPass || 'pass';
   if (s.how === 'stars') return `${T3.skinStars(s.v)} (${Math.min(starSum(), s.v)}/${s.v})`;
   if (s.how === 'day7') return T3.skinDay7;
   if (s.how === 'rareSet') return T3.skinRare(s.v);
@@ -1193,9 +1215,10 @@ function giveRew(r) {
   if (r.chests) { me.chests += r.chests; out.push(`📦×${r.chests}`); }
   if (r.rare) { const g = giveRare(r.rare); out.push(rareTxt(g)); }
   if (r.skin) { const sk = giveSkin(r.skin); if (sk) out.push(T3.skinGot(L(sk))); }
+  if (r.gems && market?.ok) { market.give({ gems: r.gems }); out.push(`🔷+${r.gems}`); }   // 06.12: Ядра
   return out;
 }
-const rewTxt = (r) => [r.pts && `+${r.pts} ₿P`, r.chests && `📦${r.chests > 1 ? '×' + r.chests : ''}`, r.rare && T3.rareN(r.rare), r.skin && !me.skins?.includes(r.skin) && `👕 ${L(SKINS.find((x) => x.id === r.skin))}`].filter(Boolean).join(' · ');
+const rewTxt = (r) => [r.pts && `+${r.pts} ₿P`, r.chests && `📦${r.chests > 1 ? '×' + r.chests : ''}`, r.gems && `🔷${r.gems}`, r.rare && T3.rareN(r.rare), r.skin && !me.skins?.includes(r.skin) && `👕 ${L(SKINS.find((x) => x.id === r.skin))}`].filter(Boolean).join(' · ');
 // Босс дня: первая победа дня — сундук, ★★★ этому боссу, серия дней подряд (награды на 3-й и 7-й день)
 function dayBossWin(boss) {
   const D = BRAND.dailyBoss || {}, y = new Date(Date.now() - 864e5).toISOString().slice(0, 10), db = me.dayBoss;
@@ -1223,6 +1246,7 @@ function afterFight(win, first, fx = {}) {
     if (first || Math.random() < pCh) { me.chests++; chips.push(`<span class="hot">${T3.chestGot}</span>`); }
     if (fx.lvl2) { const l = L2(); award(l.pts, 'lvl2'); const g = giveRare(l.rare); chips.push(`<span class="hot">${T3.lv2} · +${l.pts} ₿P · ${rareTxt(g)}</span>`); }
     if (fx.daily) { fx.daily.chips.forEach((c) => chips.push(`<span class="hot">${c}</span>`)); if (fx.daily.streak > 1) chips.push(`<span class="fire">${T3.dayStreak(fx.daily.streak)}</span>`); }
+    const gm = market?.fightGems(fightCh?.boss, first, fx.lvl2 && !fightCh?.test); if (gm) chips.push(`<span class="hot">🔷 +${gm}</span>`);   // 06.12: Ядра за нового босса и ур. 2
     // v17: билет в забег — за первую победу над боссом и первую победу дня, больше ticketsMax не копится
     const tMax = BRAND.bonus.ticketsMax ?? 99;
     if ((first || me.firstWinDay !== today()) && me.tickets < tMax) { me.firstWinDay = today(); me.tickets = Math.min(tMax, me.tickets + 1); chips.push(`<span>${T3.ticket}</span>`); }
@@ -1265,10 +1289,19 @@ $('bBonus').onclick = startBonus;
   // v16 (QA): старт — через go('menu'): мир и шейдер спят под картинкой меню (кроме эфира — там мир виден по бокам)
   if (!Q.get('stream') && screen === 'menu') go('menu');
   if (Q.get('stream') === '1') import('./stream.js').then((m) => m.startStream(window.__app, game));
-  const qv = !!Q.get('qv');
-  if (qv) { await applyQuestCode(Q.get('qv')); openQuests(); }
-  // приглашение по ссылке ?startapp=play / map — сразу на карту
+  // 06.12: магазин и Ядра (market.js; shop.json — список и цены, общий с ботом). В эфире не нужен
+  if (!Q.get('stream')) {
+    const shop = await loadShop();
+    market = createMarket({ lang, tg, uid: tgUser?.id || devUser?.id || 0, bot: BOT, me: () => me, save, award, toast: toastMsg, sheet, $, show, haptic, sfx, skins: SKINS, kaiURL,
+      rerender: () => { renderPts(); if (screen === 'menu') renderMenu(); } }, shop);
+    renderMenu(); window.__market = market;
+  }
   const sp = tg?.initDataUnsafe?.start_param || Q.get('start') || '';
+  const qv = !!Q.get('qv') || !!Q.get('pv') || sp.startsWith('ref_');
+  if (Q.get('qv') && (await applyQuestCode(Q.get('qv'))) !== 'rf') openQuests();
+  if (Q.get('pv')) await applyBuyCode(Q.get('pv'));   // 06.12: покупка Stars — кнопка «Забрать» от бота
+  if (sp.startsWith('ref_')) market?.refArrive(sp.slice(4).replace(/\D/g, ''));   // 06.12: пришёл по ссылке друга
+  // приглашение по ссылке ?startapp=play / map — сразу на карту
   if (initData && sp.startsWith('sv_')) await importCode(sp);   // 06.12: перенос из веб-версии
   webBar();
   if (sp === 'map' || sp === 'play') openMap();

@@ -180,6 +180,10 @@ export const BRAND = {
     { id: 'satoshi',  col: '#FF9A1F', how: 'day7',    ru: 'Сатоши',   en: 'Satoshi',  hint: { ru: '7-й день входа подряд', en: '7th check-in day in a row' } },
     { id: 'halving',  col: '#FF2BD6', how: 'stars', v: 30, ru: 'Халвинг', en: 'Halving', hint: { ru: 'собери 30 звёзд боссов', en: 'collect 30 boss stars' } },
     { id: 'ordinata', col: '#B16CFF', how: 'rareSet', v: 10, ru: 'Ордината', en: 'Ordinata', hint: { ru: 'по 10 каждого редкого токена', en: '10 of each rare token' } },
+    // 06.12 магазин (market.js, shop.json): shop — за Ядра или Stars, pass — награда пропуска сезона
+    { id: 'cobalt',   col: '#2F6BFF', how: 'shop', ru: 'Кобальт',    en: 'Cobalt' },
+    { id: 'chrome',   col: '#D9E6F2', how: 'shop', ru: 'Хром',       en: 'Chrome' },
+    { id: 'city',     col: '#00FFC6', how: 'pass', ru: 'Неон-город', en: 'Neon City' },
   ],
 
   // сундук: что внутри (w — вес)
@@ -201,7 +205,7 @@ export const BRAND = {
                goals: [ { n: 10, chests: 1 }, { n: 20, chests: 2, pts: 500 }, { n: 30, skin: 'halving' } ],
                lvl2: { hp: 1.2, hit: 1.1, pts: 60, rare: 1 } },
   // v16: награды входа дня (7 дней по кругу; skin — только в 1-м цикле). Заменяет reward.daily (числа оставлены для app.js v15)
-  daily7: [ { pts: 20 }, { pts: 30 }, { chests: 1 }, { pts: 50 }, { rare: 2 }, { pts: 80 }, { chests: 2, pts: 100, skin: 'satoshi' } ],
+  daily7: [ { pts: 20 }, { pts: 30 }, { chests: 1, gems: 1 }, { pts: 50 }, { rare: 2 }, { pts: 80 }, { chests: 2, pts: 100, gems: 5, skin: 'satoshi' } ],   // 06.12: + Ядра (market.js)
   // v16: Босс дня — первая победа дня: сундук + ₿P (daily.win) и сразу ★★★ этому боссу; streakAt — награда за N дней Босса дня подряд
   dailyBoss: { chests: 1, stars: 3, streakAt: { 3: { chests: 1 }, 7: { chests: 2, rare: 3 } } },
   // v16: шанс сундука за повторную победу (было 0,25 в app.js afterFight)

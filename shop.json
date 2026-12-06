@@ -1,0 +1,257 @@
+{
+ "_": "BITCOIN HUNTERS: магазин (06.12). Читают игра (market.js) и бот (kai/gamebot.py). stars — цена в Telegram Stars (XTR), gems — цена в Ядрах. invoice — ссылки createInvoiceLink (python -m kai.gamebot --shop-links). give — что выдаёт игра.",
+ "currency": {
+  "id": "gems",
+  "icon": "🔷",
+  "ru": "Ядра",
+  "en": "Cores"
+ },
+ "items": [
+  {
+   "id": "gem3",
+   "stars": 1,
+   "icon": "🔷",
+   "ru": "Горсть Ядер",
+   "en": "Handful of Cores",
+   "dru": "3 Ядра — на сундук или лишний бой",
+   "den": "3 Cores — for a chest or an extra fight",
+   "give": {
+    "gems": 3
+   }
+  },
+  {
+   "id": "tries",
+   "stars": 2,
+   "icon": "⚔",
+   "ru": "+3 боя с Боссом дня",
+   "en": "+3 Boss-of-the-day fights",
+   "dru": "сверх 5 бесплатных, сегодня",
+   "den": "on top of 5 free ones, today",
+   "give": {
+    "tries": 3
+   }
+  },
+  {
+   "id": "boost",
+   "stars": 3,
+   "icon": "⚡",
+   "ru": "Набор усилителей",
+   "en": "Booster pack",
+   "dru": "щит +15, супер +40, 2 ₿-бомбы",
+   "den": "shield +15, super +40, 2 ₿ bombs",
+   "give": {
+    "boost": 1
+   }
+  },
+  {
+   "id": "gem15",
+   "stars": 5,
+   "icon": "🔷",
+   "ru": "Пачка Ядер",
+   "en": "Pack of Cores",
+   "dru": "15 Ядер",
+   "den": "15 Cores",
+   "give": {
+    "gems": 15
+   }
+  },
+  {
+   "id": "chest3",
+   "stars": 8,
+   "icon": "📦",
+   "ru": "3 сундука",
+   "en": "3 chests",
+   "dru": "₿P, редкие токены, усилители, скин",
+   "den": "₿P, rare tokens, boosters, a skin",
+   "give": {
+    "chests": 3
+   }
+  },
+  {
+   "id": "skin_cobalt",
+   "stars": 15,
+   "gems": 40,
+   "icon": "👕",
+   "ru": "Скин «Кобальт»",
+   "en": "“Cobalt” skin",
+   "dru": "синий корпус KAI",
+   "den": "blue KAI armor",
+   "give": {
+    "skin": "cobalt"
+   }
+  },
+  {
+   "id": "skin_chrome",
+   "stars": 25,
+   "gems": 70,
+   "icon": "👕",
+   "ru": "Скин «Хром»",
+   "en": "“Chrome” skin",
+   "dru": "зеркальный корпус KAI",
+   "den": "mirror KAI armor",
+   "give": {
+    "skin": "chrome"
+   }
+  },
+  {
+   "id": "gem80",
+   "stars": 25,
+   "icon": "🔷",
+   "ru": "Сундук Ядер",
+   "en": "Core vault",
+   "dru": "80 Ядер (выгоднее на треть)",
+   "den": "80 Cores (a third cheaper)",
+   "give": {
+    "gems": 80
+   }
+  },
+  {
+   "id": "pass",
+   "stars": 50,
+   "icon": "🎟",
+   "ru": "Пропуск сезона",
+   "en": "Season pass",
+   "dru": "вторая дорожка наград сезона: Ядра, сундуки, скин «Неон-город»",
+   "den": "the second season reward track: Cores, chests, the “Neon City” skin",
+   "give": {
+    "pass": 1
+   }
+  }
+ ],
+ "spend": [
+  {
+   "id": "g_try",
+   "gems": 2,
+   "icon": "⚔",
+   "ru": "+1 бой с Боссом дня",
+   "en": "+1 Boss-of-the-day fight",
+   "give": {
+    "tries": 1
+   }
+  },
+  {
+   "id": "g_ticket",
+   "gems": 3,
+   "icon": "🏃",
+   "ru": "Билет в бонус-забег",
+   "en": "Bonus-run ticket",
+   "give": {
+    "tickets": 1
+   }
+  },
+  {
+   "id": "g_chest",
+   "gems": 5,
+   "icon": "📦",
+   "ru": "Сундук",
+   "en": "Chest",
+   "give": {
+    "chests": 1
+   }
+  },
+  {
+   "id": "g_boost",
+   "gems": 6,
+   "icon": "⚡",
+   "ru": "Набор усилителей",
+   "en": "Booster pack",
+   "give": {
+    "boost": 1
+   }
+  }
+ ],
+ "earn": {
+  "bossFirst": 2,
+  "brrrFirst": 10,
+  "lvl2": 2,
+  "tg": 5,
+  "refInviter": 5,
+  "refInviterPts": 100,
+  "refFriend": 3,
+  "refFriendPts": 100,
+  "refMax": 50
+ },
+ "season": {
+  "id": "s1",
+  "ru": "Сезон 1 · Неон-город",
+  "en": "Season 1 · Neon City",
+  "from": "2026-12-06",
+  "to": "2027-01-05",
+  "xp": 200,
+  "free": [
+   {
+    "pts": 50
+   },
+   {
+    "chests": 1
+   },
+   {
+    "gems": 1
+   },
+   {
+    "pts": 100
+   },
+   {
+    "chests": 1
+   },
+   {
+    "gems": 2
+   },
+   {
+    "pts": 150
+   },
+   {
+    "chests": 1
+   },
+   {
+    "gems": 3
+   },
+   {
+    "chests": 2
+   }
+  ],
+  "prem": [
+   {
+    "gems": 3
+   },
+   {
+    "boost": 1
+   },
+   {
+    "chests": 1
+   },
+   {
+    "gems": 5
+   },
+   {
+    "skin": "city"
+   },
+   {
+    "chests": 2
+   },
+   {
+    "gems": 8
+   },
+   {
+    "boost": 1
+   },
+   {
+    "chests": 2
+   },
+   {
+    "gems": 15
+   }
+  ]
+ },
+ "invoice": {
+  "gem3": "https://t.me/$1BkQ9KU8qFR2AwAA7iX-zlN35qk",
+  "tries": "https://t.me/$MtAdI6U8qFR3AwAAo9V_9RkWRG4",
+  "boost": "https://t.me/$nzeX5qU8qFR4AwAAXuFSX7xQmvE",
+  "gem15": "https://t.me/$KrZtm6U8qFR5AwAAqQ2gVe_Kw2k",
+  "chest3": "https://t.me/$9sZ-7qU8qFR6AwAAFWVkmsPCiLs",
+  "skin_cobalt": "https://t.me/$c7RKUKU8qFR7AwAAuIZ8x6hDKSQ",
+  "skin_chrome": "https://t.me/$slDxC6U8qFR8AwAAhtJUf0spqqM",
+  "gem80": "https://t.me/$R5nc4KU8qFR9AwAA2xE3-Y7IgeY",
+  "pass": "https://t.me/$ye5RqqU8qFR-AwAApEg4LYWM5GU"
+ }
+}
