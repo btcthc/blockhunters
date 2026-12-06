@@ -13,10 +13,12 @@ import { createBg } from './bg.js';
 import { sfx, audioPrefs } from './sfx.js';
 import { music } from './music.js';
 import { createStory } from './story.js';   // 05.12: сюжет «Империя Печатного Станка» (заставка, вставки, финал, карта островов)
+import { createArsenal } from './arsenal.js';   // 06.12: Витрина за ₿P и редкие токены (скины, удары, дроны, супер, арены, усилители)
 import { createMarket, loadShop } from './market.js';   // 06.12: Ядра, магазин за Stars, пропуск сезона, рефералы
 
 const tg = window.Telegram?.WebApp;
-let market = null;   // 06.12: магазин (market.js), создаётся после загрузки сохранения
+let market = null, arsenal = null;   // 06.12: arsenal — Витрина за ₿P и токены (arsenal.js)
+let _mk0 = null;   // 06.12: магазин (market.js), создаётся после загрузки сохранения
 const Q = new URLSearchParams(location.search);
 // 03.12: название игры — только BRAND.name (04.12 владелец выбрал BITCOIN HUNTERS, было BLOCK HUNTERS); логотип и заголовок ставятся отсюда
 const GN = BRAND.name;
@@ -448,14 +450,14 @@ function startBattle(ch, pre = {}) {
   $('kHpT').style.width = $('bHpT').style.width = '100%';
   const cv = $('board');
   battle?.stop(); stage?.stop();
-  stage = createStage($('stage'), { boss: ch.boss, bossImg: `${bossArt(ch.boss)}`, lang, skin: skinCol(), onImpact: (big, crit) => { if (crit) sfx.critLayer?.(); if (big || crit) bigShake(); } });   // v16: удар звучит из fighters (sfx.move), тряска — в момент удара
+  stage = createStage($('stage'), { boss: ch.boss, bossImg: `${bossArt(ch.boss)}`, lang, skin: skinCol(), cos: ch.id === 'live' ? {} : arsenal?.cos() || {}, onImpact: (big, crit) => { if (crit) sfx.critLayer?.(); if (big || crit) bigShake(); } });   // v16: удар звучит из fighters (sfx.move), тряска — в момент удара
   sfx.setBoss?.(ch.boss); music.start?.('fight', ch.boss);
   const boost = me.boost || {};
   taunt(b, 0);
   const sk = me.streak || 0; $('kStreak').textContent = T2.chip(streakMul(sk + 1)); show('kStreak', sk > 0);
   battle = createBattle(cv, {
     boss: ch.boss, bombs, shield: Math.min(40, (pre.shield || 0) + (boost.sh || 0)), superStart: Math.max(me.superNext ? BRAND.chest.superStart : 0, boost.sup || 0),
-    ...(ch.id === 'live' ? {} : upOpt()), ...(ch.lvl2 ? { bossHpK: L2().hp, bossHitK: L2().hit } : {}),   // v17: Мастерская KAI и уровень 2 босса
+    ...(ch.id === 'live' ? {} : { ...upOpt(), ...(arsenal?.battleOpt() || {}) }), ...(ch.lvl2 ? { bossHpK: L2().hp, bossHitK: L2().hit } : {}),   // v17: Мастерская KAI и уровень 2 босса
     onState: renderBattle,
     waitStage: (cap) => (stage ? stage.idle(cap) : Promise.resolve()),   // v16: поле ждёт, пока сцена доиграет серию
     onStrike: (info) => { stage?.strike(info); sfx.pop(info.cascade); tension(); if (info.cascade) sfx.combo(info.cascade + 1); if (info.gold) { sfx.coin(); haptic('ok'); } renderBattle(battle?.S || null); },
@@ -714,7 +716,7 @@ async function bossOfDay() {
 async function openDay() {
   if (me.day?.date !== today()) me.day = { date: today(), fights: 0, won: 0 };
   const left = BRAND.daily.fights + (me.day.extra || 0) - me.day.fights;   // 06.12: extra — бои из магазина (Ядра/Stars)
-  if (left <= 0) { go('menu'); toastMsg(T.dayNone + (lang === 'ru' ? ' · ещё бои — в 🛒 Магазине' : ' · more fights in the 🛒 Shop'), true); return market?.openStore(); }
+  if (left <= 0) { go('menu'); toastMsg(T.dayNone + (lang === 'ru' ? ' · ещё бои — в 🛒 Магазине' : ' · more fights in the 🛒 Shop'), true); return arsenal ? arsenal.open('mk') : market?.openStore(); }
   const info = await bossOfDay();
   me.day.fights++; save();
   startBattle({ id: 'day', boss: info.boss, daily: true });
@@ -849,7 +851,7 @@ function openInvite() {
   sheet('invite'); $('refLink').textContent = refLink(); $('refCount').textContent = market?.ok ? market.invite(me.friends || 0) : '';
   $('bRefCheck').textContent = market?.T.check || ''; show('bRefCheck', !!market?.ok); $('bRefCheck').onclick = () => market?.checkFriends();
 }
-$('bStore').onclick = () => market?.openStore();
+$('bStore').onclick = () => arsenal?.open();
 $('bShop').onclick = () => openShop(); $('bInvite').onclick = openInvite;   // v17: «Рекорды» переехали в «Награды», на их месте — Мастерская
 $('bShare').onclick = () => shareLink(T.shareText);
 $('bCopy').onclick = async () => { try { await navigator.clipboard.writeText(refLink()); $('bCopy').textContent = T.copied; } catch {} };
@@ -914,7 +916,7 @@ async function verifyCode(code, maxAge) {
   return ok && String(d.u) === String(tgUser?.id) && Date.now() / 1000 - d.t <= maxAge ? d : null;
 }
 async function applyBuyCode(code) {   // покупки Stars от бота: bl = [[товар, id платежа], …], срок кода 30 дней
-  try { const d = await verifyCode(code, 30 * 864e2); if (!d || !Array.isArray(d.bl)) throw new Error('bad'); market?.applyBuys(d.bl); market?.openStore(); return true; }
+  try { const d = await verifyCode(code, 30 * 864e2); if (!d || !Array.isArray(d.bl)) throw new Error('bad'); market?.applyBuys(d.bl); arsenal ? arsenal.open('mk') : market?.openStore(); return true; }
   catch (e) { console.warn('pv', e); toastMsg(lang === 'ru' ? 'Код покупки не подошёл — нажми «Восстановить покупки» в Магазине' : 'The purchase code did not fit — tap “Restore purchases” in the Shop', true); return false; }
 }
 async function applyQuestCode(code) {
@@ -1043,7 +1045,10 @@ function renderMenu() {
   $('bonusT').textContent = T3.bonus; $('bonusSub').textContent = b.ready ? T3.bonusReady(b.tickets + (b.free ? 1 : 0)) : T3.bonusWait(hm(b.wait));
   $('bBonus').classList.toggle('ready', b.ready);
   $('rewT').textContent = T3.rew; show('rewDot', me.chests > 0);
-  show('bStore', !!market?.ok); if (market?.ok) { $('storeT').textContent = market.T.store; $('storeSub').textContent = market.T.storeSub(market.gems()); show('storeDot', market.seasonReady()); }   // 06.12
+  show('bStore', !!arsenal); if (arsenal) { $('storeT').textContent = arsenal.T.h; $('storeSub').textContent = `${fmt(me.pts || 0)} ₿P` + (market?.ok ? ' · ' + market.T.storeSub(market.gems()) : ''); show('storeDot', arsenal.affordable() || !!market?.seasonReady?.()); }   // 06.12
+  { const st = document.querySelector('#menu .top .sticker'); if (st) st.textContent = arsenal?.title() || T.sticker;   // 06.12 витрина: титул, рамка и дрон в меню
+    const h = document.querySelector('.menuHero'); if (h) h.className = 'menuHero' + (arsenal?.frame() ? ' fr-' + arsenal.frame() : '');
+    const dr = arsenal?.drone(); show('menuDrone', !!dr); if (dr) $('menuDrone').className = 'menuDrone ' + dr; }
   // v17: Мастерская и полоска «День N из 7» (вместо строки-описания, когда игрок уже играл)
   $('shopT').textContent = T3.shop; show('shopDot', canUpgrade());
   const d = dailyInfo(), played = !!me.daily.last || (me.wins || 0) > 0;
@@ -1291,6 +1296,8 @@ $('bBonus').onclick = startBonus;
   if (Q.get('stream') === '1') import('./stream.js').then((m) => m.startStream(window.__app, game));
   // 06.12: магазин и Ядра (market.js; shop.json — список и цены, общий с ботом). В эфире не нужен
   if (!Q.get('stream')) {
+    arsenal = createArsenal({ lang, me: () => me, save, toast: toastMsg, sheet, $, show, haptic, sfx, rare: RARE, rareIcon, kaiURL, skins: SKINS, fmt, market: () => market,
+      rerender: () => { renderPts(); if (screen === 'menu') renderMenu(); } }); window.__arsenal = arsenal;
     const shop = await loadShop();
     market = createMarket({ lang, tg, uid: tgUser?.id || devUser?.id || 0, bot: BOT, me: () => me, save, award, toast: toastMsg, sheet, $, show, haptic, sfx, skins: SKINS, kaiURL,
       rerender: () => { renderPts(); if (screen === 'menu') renderMenu(); } }, shop);

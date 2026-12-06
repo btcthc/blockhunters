@@ -758,3 +758,49 @@ body{font-synthesis:none}
 .mkFoot{font-size:11px;margin-top:6px}
 #mkFriend .card p{margin:0;color:#e8e4ff;font-size:14px;line-height:1.4}
 .mkIt .btn.mini{font-size:15px;padding:10px 8px}.mkIt .btn.mini.alt{opacity:.6}
+
+/* ===== v24 (06.12) Витрина «Неон-города» (arsenal.js) + бой крупнее ===== */
+.stTabs{display:flex;gap:8px;margin:4px 0 10px}
+.stTabs button{flex:1;appearance:none;border:2px solid var(--cy);background:#0b0620;color:var(--cy);font:700 13px/1 Unbounded,system-ui;padding:10px 6px;box-shadow:3px 3px 0 #000;text-transform:uppercase}
+.stTabs button.on{background:var(--cy);color:#05040c;box-shadow:3px 3px 0 var(--mg)}
+.mkBal{flex-wrap:wrap;justify-content:flex-end}.mkBal b{font-size:15px;color:var(--sun)}
+.arToks{display:flex;gap:6px}.arToks em{display:inline-flex;align-items:center;gap:2px;font:700 12px/1 Unbounded,system-ui;font-style:normal;color:#fff}
+.arToks img,.arToks .rsign{width:16px;height:16px;font-size:13px}
+.arDay{border:2px solid var(--sun);background:linear-gradient(#2a1405e6,#0b0620e6);box-shadow:4px 4px 0 var(--mg),0 0 24px #ff9a1f44;padding:10px;margin:2px 0 10px;position:relative}
+.arDayH{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.arDayH b{font:700 14px Unbounded,system-ui;color:var(--sun);text-transform:uppercase}.arDayH span{font-size:11px;color:var(--dim)}
+.arRow{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.arGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.arIt{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:8px 6px 8px;border:2px solid var(--rc);background:linear-gradient(#120a2cf0,#07050ff0);box-shadow:3px 3px 0 #000,inset 0 0 18px color-mix(in srgb,var(--rc) 18%,transparent)}
+.arIt.on{box-shadow:3px 3px 0 var(--rc),0 0 16px var(--rc)}
+.arIt u{position:absolute;top:4px;left:4px;text-decoration:none;font:700 9px/1 Unbounded,system-ui;color:var(--rc);text-transform:uppercase;letter-spacing:.04em}
+.arPic{display:flex;align-items:center;justify-content:center;height:58px;margin-top:8px;font-style:normal}
+.arPic img{height:58px;width:auto;image-rendering:auto;filter:drop-shadow(0 0 8px var(--rc))}
+.arIco{font-size:34px;line-height:1;filter:drop-shadow(0 0 10px var(--rc));font-family:system-ui}
+.arN{font:700 13px/1.15 Unbounded,system-ui;color:#fff}
+.arD{font-size:10.5px;line-height:1.25;color:#bcd0e6;min-height:26px}
+.arIt.big .arPic,.arIt.big .arPic img{height:48px}.arIt.big .arIco{font-size:28px}.arIt.big .arD{display:none}.arIt.big .arN{font-size:11px}
+.arCost{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin:2px 0}
+.arCost em{display:inline-flex;align-items:center;gap:2px;font:700 12px/1 Unbounded,system-ui;font-style:normal;color:var(--sun)}
+.arCost em.tk{color:#fff}.arCost em.no{color:#ff5a7a}.arCost img,.arCost .rsign{width:15px;height:15px;font-size:12px}
+.arCost s{font-size:11px;color:var(--dim)}
+.arIt .btn.mini{width:100%;margin-top:auto;padding:8px 4px;font-size:12px}
+.arNext{font-size:12px;color:var(--green);margin:-4px 0 8px}
+/* меню: рамка вокруг KAI и дрон рядом */
+.menuHero.fr-neon{border:3px solid #00f0ff;padding:6px 14px;background:radial-gradient(#00f0ff22,#0000 70%);box-shadow:0 0 0 3px #ff2bd6,0 0 26px #00f0ff88}
+.menuHero.fr-gold{border:3px solid #ffd34d;padding:6px 14px 2px;background:radial-gradient(ellipse at 50% 100%,#ffd34d55,#0000 65%);box-shadow:0 8px 0 #b97d10,0 0 30px #ffd34d88}
+.menuHero.fr-glitch{border:3px solid #ff2bd6;padding:6px 14px;animation:hfloat 2.4s ease-in-out infinite,frg 1.2s steps(4) infinite}
+@keyframes frg{0%{filter:drop-shadow(3px 0 0 #00f0ff) drop-shadow(-3px 0 0 #ff2bd6)}50%{filter:drop-shadow(-4px 1px 0 #00f0ff) drop-shadow(4px -1px 0 #ff2bd6)}100%{filter:drop-shadow(2px 0 0 #3cff8a) drop-shadow(-2px 0 0 #ff2bd6)}}
+.menuDrone{align-self:center;position:relative;width:0;height:0;font-style:normal;pointer-events:none}
+.menuDrone::before{content:"🛸";position:absolute;left:62px;top:calc(-1 * clamp(84px,18vh,200px));font-size:30px;animation:hfloat 1.6s ease-in-out infinite;filter:drop-shadow(0 0 10px #00f0ff)}
+.menuDrone.dr_medic::before{filter:drop-shadow(0 0 10px #3cff8a) hue-rotate(80deg)}
+/* бой крупнее: сцена выше, поле чуть уже, легенда значков убрана (подсказка одна) */
+#battle{--bw:min(calc(100vw - 24px),calc(100vh - 515px),560px)}
+.arena{height:clamp(170px,calc(100vh - var(--bw) - 192px),380px)}
+#board{width:var(--bw);align-self:center}
+.legend{display:none}
+.arIt{min-width:0}.arN{overflow-wrap:anywhere}
+.arIt.big .arCost{flex-direction:column;align-items:center;gap:2px}.arIt.big .arCost em{font-size:11px}
+.arIt.big u{font-size:8px}
+.arCost em,.arCost s{line-height:1.25}.arIt.big .arCost{gap:3px}.arIt.big u{display:none}
+.arIt,.arIt *,.arDay *,.stTabs button{text-shadow:none!important}
+.arIt.big .arCost{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px 5px}.arIt.big .arCost s,.arIt.big .arCost em:not(.tk){width:100%;justify-content:center;text-align:center}

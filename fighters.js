@@ -161,7 +161,13 @@ export function createStage(canvas, opt) {
   }
   // v22 «Неон-город» (выбор владельца 05.12): у каждого босса свой оттенок города, вывеска и погода; финальный Станок BRRR — зелёный
   // денежный город с огромным табло BRRR и дождём из купюр. a — главный неон, b — второй, haze — свечение горизонта, wx — погода.
-  const THEME = {
+  const COS = opt.cos || {};   // 06.12 Витрина: скин, эффект удара, дрон, супер, арена
+  const ARENA_SK = {
+    ar_gold:   { a: '#FFD34D', b: '#FF9A1F', haze: '255,190,60', sign: '₿ HODL', wx: 'rain' },
+    ar_sakura: { a: '#FF7AD9', b: '#7AF0FF', haze: '255,110,200', sign: 'SAKURA', wx: 'petals' },
+    ar_matrix: { a: '#3CFF8A', b: '#00FF9C', haze: '40,255,120', sign: 'MATRIX', wx: 'code' },
+  };
+  const THEME = (opt.boss !== 'brrr' && ARENA_SK[COS.arena]) || {
     bear:   { a: '#7fd8ff', b: '#3a6bff', haze: '90,170,255', sign: 'BEAR', wx: 'snow' },
     whale:  { a: '#2a9dff', b: '#00f0ff', haze: '40,140,255', sign: 'WHALE', wx: 'rain' },
     rug:    { a: '#ff2bd6', b: '#ffb02e', haze: '255,43,214', sign: 'RUG', wx: 'rain' },
@@ -247,6 +253,8 @@ export function createStage(canvas, opt) {
     g.lineWidth = 1; const rain = T.wx === 'rain'; if (rain) { g.strokeStyle = 'rgba(170,210,255,.26)'; g.beginPath(); }   // дождь — один штрих на все капли
     for (const p of wxP) {
       if (T.wx === 'snow') { p.y += dt * 30 * p.v; p.x += Math.sin(clock * 2 + p.v * 9) * dt * 12; g.fillStyle = 'rgba(220,240,255,.7)'; g.fillRect(p.x, p.y, 1.6, 1.6); }
+      else if (T.wx === 'petals') { p.y += dt * 35 * p.v; p.x += Math.sin(clock * 2 + p.v * 9) * dt * 25; g.fillStyle = 'rgba(255,150,215,.85)'; g.fillRect(p.x, p.y, 3, 2); }
+      else if (T.wx === 'code') { p.y += dt * 160 * p.v; g.fillStyle = 'rgba(60,255,138,.55)'; g.fillRect(p.x | 0, p.y, 2, 5); g.fillRect(p.x | 0, p.y - 8, 2, 3); }
       else if (T.wx === 'bills') { p.y += dt * 45 * p.v; p.x += Math.sin(clock * 3 + p.v * 7) * dt * 20; g.save(); g.translate(p.x, p.y); g.rotate(Math.sin(clock * 4 + p.v * 5)); g.fillStyle = 'rgba(140,220,110,.8)'; g.fillRect(-3, -1.5, 6, 3); g.restore(); }
       else { p.y += dt * 420 * p.v; p.x -= dt * 60 * p.v; g.moveTo(p.x, p.y); g.lineTo(p.x + 2.5, p.y - 9); }
       if (p.y > H) { p.y = -10; p.x = Math.random() * (W + 40); }
@@ -262,6 +270,69 @@ export function createStage(canvas, opt) {
   function rimBake(src) {   // кайма цвета города по краю босса (свет от неона) — один раз в спрайт
     const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const q = c.getContext('2d'), d = Math.max(2, src.width * .012);
     q.globalAlpha = .6; q.drawImage(silh(src, THEME.a), -d, 0); q.globalAlpha = 1; q.drawImage(src, 0, 0); return c;
+  }
+  // ===== 06.12 Витрина (arsenal.js): что надето — opt.cos { skin, fx, drone, sup, arena }. Всё видно в бою =====
+  function cosHit(hx, hy, bx, by, big) {
+    const f = COS.fx, sk = COS.skin;
+    if (f === 'fx_bolt') fx.push({ k: 'bolt', x: bx, y: by, s: big ? 1.3 : 1, t: 0, life: .26 });
+    else if (f === 'fx_fire') { fx.push({ k: 'fireb', x: hx, y: hy, s: big ? 1.3 : 1, t: 0, life: .5 }); burst(hx, hy, '#FF5A1A', big ? 10 : 6, -1); }
+    else if (f === 'fx_glitch') fx.push({ k: 'glitch', x: bx, y: by, s: big ? 1.3 : 1, t: 0, life: .24 });
+    if (sk === 'ninja') fx.push({ k: 'slash', x: hx - F() * .2, y: hy, col: '#FF2850', s: big ? 1.2 : .9, t: 0, life: .22 });
+    else if (sk === 'whaler') { burst(hx, hy, '#7FD8FF', big ? 12 : 7, -1); fx.push({ k: 'ring', x: hx, y: hy, col: '#1FA8FF', s: 1.2, t: 0, life: .35 }); }
+    else if (sk === 'miner') burst(hx, hy, '#FFD34D', big ? 10 : 6);
+  }
+  const droneXY = () => [heroX() + KAI.x * DK() - F() * .34, ground() - F() * 1.1 + Math.sin(rclock * 3) * 4 - Math.max(0, KAI.y) * F() * .3];
+  function drawCos() {
+    if (COS.skin === 'miner' && KAI.chest && !over) {   // налобный фонарь майнера: конус света вперёд
+      const x = KAI.chest[0] + F() * .05, y = KAI.chest[1] - F() * .3, L = F() * 1.15, gr = g.createLinearGradient(x, y, x + L, y);
+      gr.addColorStop(0, 'rgba(255,230,140,.42)'); gr.addColorStop(1, 'rgba(255,230,140,0)'); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(x, y - 3); g.lineTo(x + L, y - F() * .3); g.lineTo(x + L, y + F() * .3); g.lineTo(x, y + 3); g.closePath(); g.fill();
+      g.fillStyle = '#FFF3C4'; g.fillRect(x - 3, y - 3, 6, 6);
+    }
+    if (COS.drone) {   // дрон-помощник парит за плечом KAI
+      const [x, y] = droneXY(), z = Math.max(7, F() * .09), med = COS.drone === 'dr_medic', c = med ? '#3CFF8A' : '#00F0FF';
+      g.globalAlpha = .5; g.drawImage(glowSpr(med ? '60,255,138' : '0,240,255'), x - z * 2.2, y - z * 2.2, z * 4.4, z * 4.4); g.globalAlpha = 1;
+      g.fillStyle = '#0B0620'; g.fillRect(x - z, y - z * .45, z * 2, z * .9); g.fillStyle = '#26314a'; g.fillRect(x - z + 2, y - z * .45 + 2, z * 2 - 4, z * .9 - 4);
+      g.fillStyle = c; g.fillRect(x - z, y + z * .45 - 2, z * 2, 2);
+      g.fillStyle = (rclock * 4 | 0) % 2 ? c : '#fff'; g.fillRect(x + z * .25, y - z * .2, z * .45, z * .4);
+      const rw = z * (.6 + Math.abs(Math.sin(rclock * 40)) * .5); g.fillStyle = '#cfe8ff'; g.fillRect(x - z * .8 - rw / 2, y - z * .75, rw, 2); g.fillRect(x + z * .8 - rw / 2, y - z * .75, rw, 2);
+      g.fillStyle = '#0B0620'; g.fillRect(x - z * .8, y - z * .75, 2, z * .3); g.fillRect(x + z * .8, y - z * .75, 2, z * .3);
+      if (med) { g.fillStyle = '#3CFF8A'; g.fillRect(x - z * .55, y - z * .12, z * .5, z * .16); g.fillRect(x - z * .38, y - z * .3, z * .16, z * .5); }
+    }
+  }
+  function drawCosFx(f, k) {
+    if (f.k === 'bolt') {   // молния с неба в босса: 3 ломаных, мерцают
+      for (let j = 0; j < 3; j++) {
+        g.beginPath(); let x = f.x + rnd(-20, 20), y = 0; g.moveTo(x, y);
+        while (y < f.y) { y += rnd(10, 22); x += rnd(-12, 12); g.lineTo(x, Math.min(y, f.y)); }
+        g.globalAlpha = (1 - k) * .45; g.strokeStyle = '#00F0FF'; g.lineWidth = 6 * f.s; g.stroke();
+        g.globalAlpha = 1 - k; g.strokeStyle = '#FFFFFF'; g.lineWidth = 2; g.stroke();
+      }
+    } else if (f.k === 'fireb') {   // горящий ₿ раздувается и гаснет
+      const z = F() * .42 * f.s * (1 + k * .6); g.globalAlpha = 1 - k; g.font = `900 ${Math.round(z)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 4; g.strokeStyle = '#7a1a00'; g.strokeText('₿', f.x, f.y - k * 20); g.fillStyle = k < .3 ? '#FFF3C4' : '#FF9A1F'; g.fillText('₿', f.x, f.y - k * 20);
+    } else if (f.k === 'glitch') {   // цветные полосы-сдвиги поперёк босса
+      const s = BSZ() * .55 * f.s;
+      for (let j = 0; j < 7; j++) { g.globalAlpha = (1 - k) * .6; g.fillStyle = j % 2 ? '#FF2BD6' : '#00F0FF'; g.fillRect(f.x - s * .5 + rnd(-s * .25, s * .25), f.y - s * .6 + j * s * .17 + rnd(-3, 3), s * rnd(.5, 1), rnd(3, 7)); }
+    } else if (f.k === 'laser') {
+      g.globalAlpha = (1 - k) * .5; g.strokeStyle = '#00F0FF'; g.lineWidth = 6; g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(f.x2, f.y2); g.stroke();
+      g.globalAlpha = 1 - k; g.strokeStyle = '#FFFFFF'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#BFF8FF'; g.fillRect(f.x2 - 4, f.y2 - 4, 8, 8);
+    } else if (f.k === 'mend') {   // дрон-медик: зелёный плюс над KAI
+      const [x, y] = KAI.chest || [heroX(), ground() - F() * .6]; g.globalAlpha = 1 - k; g.fillStyle = '#3CFF8A'; const z = F() * .12, yy = y - F() * .3 - k * 30;
+      g.fillRect(x - z, yy - z * .3, z * 2, z * .6); g.fillRect(x - z * .3, yy - z, z * .6, z * 2);
+      g.font = `900 ${Math.round(Math.max(10, H * .05))}px Unbounded, system-ui`; g.textAlign = 'center'; g.fillText('+' + (f.n || 3) + ' HP', x, yy - z * 1.6);
+    } else if (f.k === 'orbit') {   // орбитальный ₿-луч: столб света сверху в босса
+      const x = bossX() - BOSS.x * DB(), w = BSZ() * .42 * Math.sin(Math.min(1, k * 1.3) * PI), gy = ground();
+      g.globalAlpha = .85 * (1 - k * .5); const gr = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0); gr.addColorStop(0, 'rgba(255,154,31,0)'); gr.addColorStop(.5, '#FFF3C4'); gr.addColorStop(1, 'rgba(255,154,31,0)');
+      g.fillStyle = gr; g.fillRect(x - w / 2, 0, w, gy); g.fillStyle = '#FF9A1F'; g.globalAlpha = 1 - k; g.fillRect(x - w, gy - 3, w * 2, 6);
+      if (k < .1) { flash = Math.max(flash, .5); flashCol = '255,200,120'; shake = Math.max(shake, 14); }
+    } else if (f.k === 'storm') {   // шторм блоков: оранжевые кубы падают на босса
+      const x0 = bossX() - BOSS.x * DB(), s = BSZ(), z = s * .13;
+      for (let j = 0; j < 9; j++) { const q = Math.min(1, Math.max(0, k * 1.7 - j * .07)); if (!q) continue; const x = x0 + (j - 4) * s * .1, y = -z + (ground() - s * .35 + (j % 3) * 8) * q;
+        g.globalAlpha = q < 1 ? 1 : Math.max(0, 1 - (k - .8) * 5); g.fillStyle = '#0B0620'; g.fillRect(x - z / 2 - 2, y - z / 2 - 2, z + 4, z + 4); g.fillStyle = j % 2 ? '#FF9A1F' : '#FFD34D'; g.fillRect(x - z / 2, y - z / 2, z, z);
+        g.fillStyle = '#fff6'; g.fillRect(x - z / 2, y - z / 2, z, 3); }
+    } else return false;
+    return true;
   }
   function makeBg() {
     const c0 = makeBg0(), c = document.createElement('canvas'); c.width = Math.round((W + 12) * dpr); c.height = Math.round((H + 8) * dpr);
@@ -766,6 +837,7 @@ export function createStage(canvas, opt) {
       const hx = RIG && KAI.fist ? KAI.fist[0] + F() * .04 : lerp(KAI.fist?.[0] ?? bx, bx, .6), hy = RIG && KAI.fist ? KAI.fist[1] : by + rnd(-10, 10);
       spark(hx, hy, ev.col || '#FFFFFF', big ? 1.6 : 1); fx.push({ k: 'pow', x: hx, y: hy, s: big ? 1.4 : 1, t: 0, life: .16, a: rnd(0, PI) });
       burst(bx - F() * .12, by, ev.col || '#FF9A1F', big ? 16 : 9);
+      cosHit(hx, hy, bx, by, big);   // 06.12 Витрина: эффект удара и скина
       if (ev.quake) { shake = 16; ring(bx, ground() - 4, '#FFD34D', 2); }
       if (ev.re === 'ko') {   // v16: K.O. по самому удару — стоп 250 мс, вспышка, камера ближе, замедленный полёт босса; «ПОБЕДА» через 1,1 с
         BOSS.dead = 1; setTrack(BOSS, RE.ko); flash = 1; flashCol = '255,255,255'; shake = 18; cam.tz = ZOOM; zoomT = 1.1; sfx.zoom?.(true); slow = .35; slowT = .8; speedT = .7;
@@ -876,6 +948,7 @@ export function createStage(canvas, opt) {
     for (const f of fx) {
       if (f.t < 0) continue;
       const k = f.t / f.life;
+      if (drawCosFx(f, k)) { g.globalAlpha = 1; continue; }
       if (f.k === 'spark') {
         g.strokeStyle = f.col; g.lineWidth = 3 * f.s; g.globalAlpha = 1 - k; g.beginPath();
         for (let i = 0; i < 8; i++) { const a = f.a + i * PI / 4, r1 = 6 * f.s + k * 10, r2 = (18 + k * 30) * f.s * (i % 2 ? .6 : 1); g.moveTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1); g.lineTo(f.x + Math.cos(a) * r2, f.y + Math.sin(a) * r2); }
@@ -901,6 +974,7 @@ export function createStage(canvas, opt) {
       } else if (f.k === 'beam') { g.globalAlpha = (1 - k); g.strokeStyle = f.col; g.lineWidth = 7 * (1 - k) + 2; g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(f.x2, f.y2); g.stroke(); }
       g.globalAlpha = 1;
     }
+    drawCos();
     if (CY === 1) drawWeather(dt);
     parts = parts.filter((p) => (p.t += dt) < p.life);
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.grav ?? 520) * dt; g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.col;
@@ -1066,6 +1140,7 @@ export function createStage(canvas, opt) {
     // один сбор на поле: info = { dmg, heal, sh, sup, cascade, tokens: {id: n}, special, cols: [[col, id]] }
     strike(info) {
       const hits = info.cascade + 1;
+      if (COS.drone === 'dr_hash' && info.dmg) { const [dx, dy] = droneXY(); fx.push({ k: 'laser', x: dx, y: dy, x2: bossX() - BOSS.x * DB() - BSZ() * .15, y2: ground() - BSZ() * .45, t: -.12, life: .22 }); }
       for (const [c, t] of (info.cols || []).slice(0, 7)) orbs.push({ x: (c + .5) / 7 * W, tk: t, t: 0, life: rnd(.22, .32) });
       const top = Object.entries(info.tokens || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
       // приём: спецфигура → свой; 1 сбор → по значку; каскад: ×2 — подсечка/вертушка/бросок, ×3 — апперкот, ×4+ — шквал KAI (камера ближе)
@@ -1088,6 +1163,7 @@ export function createStage(canvas, opt) {
       if (hits >= 3) { flash = .5; flashCol = '255,255,255'; }
     },
     superMove(dmg) {   // v18: врезка KAI (0,85 с), затемнение, серия, в конце — луч ₿-ядра
+      if (COS.sup === 'sp_orbit') fx.push({ k: 'orbit', t: -1.35, life: .8 }); else if (COS.sup === 'sp_storm') fx.push({ k: 'storm', t: -1.1, life: 1.1 });   // 06.12 Витрина
       KAI.queue.length = 0; play('super2', { dmg, parts: split(dmg, hitsOf('super2')), col: '#FF2BD6', quiet: 1 });
       texts = texts.filter((t) => t.small); moveLbl = null; cutin = { who: 'kai', txt: tx.kaiSup, t: 0, life: .85 }; darkT = 1.9; sfx.zoom?.(true);
       doLater(.85, () => { banner(tx.super, '#FF2BD6', 1, 1); slow = .55; slowT = .7; });
@@ -1129,6 +1205,7 @@ export function createStage(canvas, opt) {
     // удар босса долетел: hit — урон после щита, blocked — сколько снял щит
     bossHit(hit, blocked) {
       if (over) return;
+      if (COS.drone === 'dr_medic' && hit > 0) fx.push({ k: 'mend', t: -.45, life: .8, n: 3 });   // 06.12 Дрон-медик
       KAI.queue.length = 0; bossBackT = .16; BOSS.taunt = hit > 0;
       if (hit > 0) {
         const name = BOSS.lastAtk === 'rug' ? 'flip' : hit >= 18 ? 'down' : 'hurt';

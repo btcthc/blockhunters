@@ -184,6 +184,10 @@ export const BRAND = {
     { id: 'cobalt',   col: '#2F6BFF', how: 'shop', ru: 'Кобальт',    en: 'Cobalt' },
     { id: 'chrome',   col: '#D9E6F2', how: 'shop', ru: 'Хром',       en: 'Chrome' },
     { id: 'city',     col: '#00FFC6', how: 'pass', ru: 'Неон-город', en: 'Neon City' },
+    // 06.12 Витрина (arsenal.js) — за ₿P и редкие токены; в бою свой эффект (fighters.js, SKIN_FX)
+    { id: 'miner',    col: '#FFB02E', how: 'shop', ru: 'Майнер',      en: 'Miner' },
+    { id: 'ninja',    col: '#B0123C', how: 'shop', ru: 'Киберниндзя', en: 'Cyber ninja' },
+    { id: 'whaler',   col: '#1FA8FF', how: 'shop', ru: 'Кит-охотник', en: 'Whale hunter' },
   ],
 
   // сундук: что внутри (w — вес)

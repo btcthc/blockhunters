@@ -30,7 +30,8 @@ export function createBattle(canvas, opt) {
   const SUPK = num(opt.superK, 1) || 1, KMAX = Math.max(1, Math.round(num(opt.kaiMax, 100)));
   const S = {
     bossHp: Math.round(boss.hp * BAL.hp), bossMax: Math.round(boss.hp * BAL.hp), kaiHp: KMAX, kaiMax: KMAX, shield: Math.max(0, num(opt.shield, 0)), superP: Math.min(100, Math.max(0, num(opt.superStart, 0))),
-    moves: 0, toBoss: boss.every, over: null, combo: 0, dealt: 0, popped: {}, made: {},
+    moves: 0, toBoss: boss.every + (opt.extraTurn || 0), dbl: opt.dbl || 0,   // 06.12 витрина: «Лишний ход», «Двойной урон»
+    over: null, combo: 0, dealt: 0, popped: {}, made: {},
     loot: 0, gold: 0, crits: 0, maxCombo: 0,   // 03.12: ₿P за бой (сокровища + комбо), криты, лучший каскад
     // v18 (05.12, владелец: «комбинации кнопками, супер-удар, фаталити»): заряд ⚡ для ударов с пульта ✊/🦵 (копится сборами),
     // ярость босса (0–100, +BSUP за его ход) — на 100 босс бьёт своим супер-ударом; приёмы с пульта и комбо-рецепты — combo.js
@@ -169,6 +170,8 @@ export function createBattle(canvas, opt) {
     if (dmg && Math.random() < LOOT.crit + Math.min(cascade, 4) * 0.05) { crit = true; dmg = Math.round(dmg * LOOT.critMul); S.crits++; }
     // ₿P за бой: сокровища и каскады (×2 = +3, ×3 = +6 …) — копятся в S.loot, начисляются в конце боя
     const loot = gold * LOOT.gold + cascade * LOOT.combo; S.gold += gold; S.loot += loot; S.maxCombo = Math.max(S.maxCombo, cascade + 1);
+    if (dmg && opt.dmgAdd) dmg += opt.dmgAdd;   // 06.12: Дрон-хешер
+    if (dmg && S.dbl > 0) { dmg *= 2; S.dbl--; }   // 06.12: Двойной урон
     if (boss.trick === 'twin' && S.bossHp > S.bossMax * 0.51) dmg = Math.round(dmg * 0.5);   // 51%: пока у близнецов больше половины — урон вдвое меньше
     S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg;
     S.kaiHp = Math.min(S.kaiMax, S.kaiHp + heal); S.shield = Math.min(BAL.shieldMax, S.shield + sh); S.superP = Math.min(100, S.superP + sup);
@@ -301,6 +304,7 @@ export function createBattle(canvas, opt) {
     if (boss.trick === 'margin' && S.kaiHp < S.kaiMax * 0.4) { hit *= 2; opt.onBoss?.('margin'); }   // ликвидатор: маржин-колл — удар ×2 при HP < 40%   // 30.11: «опасный бой» эфира (stream.js) — босс в ярости; в игре S.rage нет
     const blocked = Math.min(S.shield, hit); S.shield -= blocked; hit -= blocked;
     S.kaiHp = Math.max(0, S.kaiHp - hit); flash = 1; opt.onBossHit?.(hit, blocked);
+    if (opt.regen && S.kaiHp > 0) S.kaiHp = Math.min(S.kaiMax, S.kaiHp + opt.regen);   // 06.12: Дрон-медик
     if (boss.trick === 'freeze') {
       const free = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c].ice && !SPECIAL[grid[r][c].t]) free.push([r, c]);
       for (let i = 0; i < 3 && free.length; i++) { const [r, c] = free.splice(rnd(free.length), 1)[0]; grid[r][c].ice = 1; }
@@ -372,7 +376,7 @@ export function createBattle(canvas, opt) {
   // v18: удар с пульта (✊/🦵, combo.js): тратит 1 заряд, ход не тратит; dmg/sup считает пульт (рецепт комбо — больше)
   function padHit(dmg, sup = 4) {
     if (busy || S.over || S.energy < 1) return false;
-    S.energy--; S.padHits++; dmg = Math.max(1, Math.round(dmg));
+    S.energy--; S.padHits++; dmg = Math.max(1, Math.round(dmg)); if (S.dbl > 0) { dmg *= 2; S.dbl--; }
     S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; S.superP = Math.min(100, S.superP + sup * SUPK);
     opt.onState?.(S);
     if (S.bossHp <= 0) { busy = true; (opt.waitStage ? opt.waitStage(2500) : anim(600, () => {})).then(() => { busy = false; if (!S.over) end('win'); }); }
@@ -388,7 +392,7 @@ export function createBattle(canvas, opt) {
   }
   async function superHit() {
     if (busy || S.over || S.superP < 100) return;
-    busy = true; S.superP = 0; const dmg = 70; S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 18; opt.onSuper?.(dmg);
+    busy = true; S.superP = 0; const dmg = Math.round(70 * (opt.superK2 || 1)); S.bossHp = Math.max(0, S.bossHp - dmg); S.dealt += dmg; shake = 18; opt.onSuper?.(dmg);
     opt.onHit?.(dmg, 3);
     await (opt.waitStage ? opt.waitStage(3600) : anim(900, () => {}));   // v18: с врезкой ~2,6 с; v16: суперудар на сцене (~1,9 с) доигрывается целиком
     busy = false; opt.onState?.(S);

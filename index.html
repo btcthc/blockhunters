@@ -9,9 +9,9 @@
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <link rel="preload" href="fonts/tiny5-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=23">
+<link rel="stylesheet" href="app.css?v=24">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=22","./brand.js":"./brand.js?v=23","./market.js":"./market.js?v=23","./tokens.js":"./tokens.js?v=22","./fighters.js":"./fighters.js?v=22","./kaiRig.js":"./kaiRig.js?v=19","./sfx.js":"./sfx.js?v=19","./music.js":"./music.js?v=19","./arenas.js":"./arenas.js?v=19","./kaiPortrait.js":"./kaiPortrait.js?v=19","./stream.js":"./stream.js?v=23","./world.js":"./world.js?v=19","./city.js":"./city.js?v=19","./vault.js":"./vault.js?v=19","./combo.js":"./combo.js?v=19","./story.js":"./story.js?v=19"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=24","./arsenal.js":"./arsenal.js?v=24","./brand.js":"./brand.js?v=24","./market.js":"./market.js?v=23","./tokens.js":"./tokens.js?v=22","./fighters.js":"./fighters.js?v=24","./kaiRig.js":"./kaiRig.js?v=19","./sfx.js":"./sfx.js?v=19","./music.js":"./music.js?v=19","./arenas.js":"./arenas.js?v=19","./kaiPortrait.js":"./kaiPortrait.js?v=19","./stream.js":"./stream.js?v=23","./world.js":"./world.js?v=19","./city.js":"./city.js?v=19","./vault.js":"./vault.js?v=19","./combo.js":"./combo.js?v=19","./story.js":"./story.js?v=19"}}</script>
 </head>
 <body>
 <div id="world"></div>
@@ -36,6 +36,7 @@
     <button class="daystrip hidden" id="bDayS"></button>
   </div>
   <img class="menuHero" src="media/toon/kai-idle.webp" alt="KAI">
+  <i class="menuDrone hidden" id="menuDrone"></i>
   <div class="bottom">
     <button class="btn main big" id="bPlay"><span id="playT"></span><small id="playSub"></small></button>
     <button class="subcta hidden" id="bSub"></button>
@@ -210,7 +211,9 @@
 <section id="store" class="sheet hidden">
   <div class="card">
     <div class="sheethead"><h2 id="mkH"></h2><div class="mkBal" id="mkBal"></div><button class="x" data-close>✕</button></div>
-    <div id="mkBody"></div>
+    <div class="stTabs" id="stTabs"></div>
+    <div id="arBody"></div>
+    <div id="mkBody" class="hidden"></div>
   </div>
 </section>
 <!-- 06.12: пришёл по ссылке друга (startapp=ref_<id>) -->
@@ -262,6 +265,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="app.js?v=24"></script>
 </body>
 </html>
