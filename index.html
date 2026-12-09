@@ -3,278 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>BITCOIN HUNTERS</title>
-<link rel="icon" href="media/toon/icon-192.png"><link rel="apple-touch-icon" href="media/toon/icon-192.png">
-<!-- адрес бэкенда (Cloudflare Worker). Пусто = прогресс в Telegram CloudStorage -->
-<meta name="kai-api" content="">
-<script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+<title>BITCOIN HUNTERS — бой</title>
+<link rel="icon" href="media/toon/icon-192.png">
+<script>
+// 10.12: по основной ссылке — срез «один бой». Ссылки старой игры (покупки, рефералы, квесты, эфир) — в полную игру v26.
+(function () {
+  var q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1)), sp = h.get('tgWebAppStartParam') || q.get('start') || '';
+  var full = /duel\.html$/.test(location.pathname) ? 'index.html' : 'v26.html';
+  if (q.get('full') || q.get('stream') || q.get('qv') || q.get('pv') || q.get('gw') || q.get('dev') || q.get('story') || (sp && !/^(play|duel|fight)/.test(sp)))
+    location.replace(full + location.search + location.hash);
+  window.__FULL = full;
+})();
+</script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preload" href="fonts/tiny5-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=26">
-<!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=26","./arsenal.js":"./arsenal.js?v=24","./brand.js":"./brand.js?v=26","./market.js":"./market.js?v=23","./tokens.js":"./tokens.js?v=26","./fighters.js":"./fighters.js?v=26","./kaiRig.js":"./kaiRig.js?v=26","./sfx.js":"./sfx.js?v=19","./music.js":"./music.js?v=19","./arenas.js":"./arenas.js?v=19","./kaiPortrait.js":"./kaiPortrait.js?v=26","./kaiSprite.js":"./kaiSprite.js?v=26","./stream.js":"./stream.js?v=23","./world.js":"./world.js?v=19","./city.js":"./city.js?v=19","./vault.js":"./vault.js?v=19","./combo.js":"./combo.js?v=19","./story.js":"./story.js?v=19"}}</script>
+<link rel="preload" href="fonts/tiny5-lat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="duel.css?v=1">
 </head>
 <body>
-<div id="world"></div>
-<canvas id="bgfx"></canvas>
-<div id="loading"><div class="logo"><i class="cube"></i><span>BITCOIN<br>HUNTERS</span></div><div class="bar"><i></i></div></div>
-
-<!-- всегда на экране: очки и кнопка назад -->
-<header id="bar">
-  <button id="bBack" class="back hidden" aria-label="back">‹</button>
-  <div id="pts" class="pts"><i>₿P</i><b id="ptsN">0</b><em id="ptsPlus"></em></div>
-  <div class="barR" id="barR"></div>
-</header>
-
-<!-- меню -->
-<section id="menu" class="screen">
-  <div id="menuBg"></div>
-  <div class="top">
-    <div class="sticker" data-t="sticker">// LEGENDARY BITCOIN HUNTER</div>
-    <h1 class="logo"><i class="cube"></i><span>BITCOIN<br>HUNTERS</span></h1>
-    <div class="sndbar"><button class="sndb" id="mSnd" aria-label="sound">🔊</button><button class="sndb" id="mMus" aria-label="music">🎵</button><button class="sndb" id="mStory" aria-label="story">📖</button></div>
-    <p class="tag" data-t="tag" id="mTag"></p>
-    <button class="daystrip hidden" id="bDayS"></button>
+<div id="app">
+  <div id="hud">
+    <div class="side l"><div class="nm"><b>KAI</b></div><div class="bar" id="hpK"><i class="tail"></i><i class="hp"></i></div><div class="pips" id="pipK"><i></i><i></i></div></div>
+    <div><div id="tmr">50</div></div>
+    <div class="side r"><div class="nm" id="bossNm"><b>BRRR</b></div><div class="bar" id="hpB"><i class="tail"></i><i class="hp"></i></div><div class="pips" id="pipB"><i></i><i></i></div></div>
+    <div id="rnd"></div>
   </div>
-  <img class="menuHero" src="media/toon/kai-idle.webp" alt="KAI">
-  <i class="menuDrone hidden" id="menuDrone"></i>
-  <div class="bottom">
-    <button class="btn main big" id="bPlay"><span id="playT"></span><small id="playSub"></small></button>
-    <button class="subcta hidden" id="bSub"></button>
-    <div class="row2">
-      <button class="btn alt bonusb" id="bBonus"><span id="bonusT"></span><small id="bonusSub"></small></button>
-      <button class="btn alt day" id="bDay" data-t="day"></button>
+  <div id="stage"><canvas id="cv"></canvas><div id="flash"></div><div id="memes"></div><div id="big"></div></div>
+  <div id="pad">
+    <div id="sw"></div>
+    <div id="meter"><div class="lb" id="mLb">ULTRA</div><div class="mb"><i id="mFill"></i></div><div id="chain"><i></i><i></i><i></i></div></div>
+    <div id="btns">
+      <button class="bt p" data-b="P"><canvas class="ic" data-ic="P" width="14" height="12"></canvas><span data-t="P"></span><small>×3 = COMBO</small></button>
+      <button class="bt k" data-b="K"><canvas class="ic" data-ic="K" width="14" height="12"></canvas><span data-t="K"></span><small>×3 = COMBO</small></button>
+      <button class="bt g" data-b="G"><canvas class="ic" data-ic="G" width="14" height="12"></canvas><span data-t="G"></span><small data-t="Gs"></small></button>
+      <button class="bt s" data-b="S"><canvas class="ic" data-ic="S" width="14" height="12"></canvas><span data-t="S" id="sLb"></span><small data-t="Ss" id="sSm"></small><i class="cd" id="sCd"></i></button>
     </div>
-    <div class="grid2">
-      <button class="btn alt" id="bQuests"><span data-t="quests"></span><i class="dot hidden" id="qDot"></i></button>
-      <button class="btn alt" id="bColl"><span id="rewT"></span><i class="dot hidden" id="rewDot"></i></button>
-      <button class="btn alt" id="bShop"><span id="shopT"></span><i class="dot hidden" id="shopDot"></i></button>
-      <button class="btn alt" id="bInvite" data-t="invite"></button>
-    </div>
-    <button class="btn alt storeb" id="bStore"><span id="storeT"></span><small id="storeSub"></small><i class="dot hidden" id="storeDot"></i></button>
   </div>
-  <button class="help" id="bHelp" aria-label="help">?</button>
-</section>
-
-<!-- v14: выбор босса — любой, в любом порядке; финал — Станок BRRR после всех -->
-<section id="bosses" class="screen hidden">
-  <div class="bhead"><div class="sticker" id="bossesT"></div><p class="sub" id="bossProg"></p>
-    <!-- 05.12: карта Империи Станка (story.js drawMap): серые острова генералов → неон после победы -->
-    <canvas id="wmap"></canvas><p class="sub wmapS" id="wmapS"></p></div>
-  <div class="bgrid" id="bossGrid"></div>
-</section>
-
-<!-- карта главы -->
-<section id="map" class="screen hidden">
-  <div id="mapBg"></div>
-  <div class="maphead">
-    <div class="sticker" id="chName"></div>
-    <div class="chtabs" id="chTabs"></div>
+</div>
+<div class="scr on" id="start">
+  <div class="logo">BITCOIN<br>HUNTERS<b>ONE FIGHT</b></div>
+  <div id="vs">
+    <div class="f"><canvas id="vsK" width="80" height="128"></canvas><div class="n k">KAI</div><div class="tag" data-t="kaiTag"></div></div>
+    <div class="x">VS</div>
+    <div class="f"><canvas id="vsB" width="150" height="160"></canvas><div class="n b" data-t="boss"></div><div class="tag" data-t="bossTag"></div></div>
   </div>
-  <div id="mapNodes"></div>
-  <div class="mapfoot card thin" id="mapFoot"></div>
-</section>
-
-<!-- забег -->
-<section id="hud" class="screen hidden">
-  <div class="hudbar"><div class="goal" id="hGoal"></div><div class="chip time" id="hTime">60</div></div>
-  <div id="toast"></div>
-  <div id="arrows"></div>
-  <!-- v16: вступление бонус-забега — как управлять -->
-  <div id="vIntro" class="vintro hidden"><i class="vhand">👆</i><b id="vIntroT"></b><span id="vIntroS"></span></div>
-</section>
-
-<!-- итог забега -->
-<section id="over" class="screen hidden">
-  <div class="card">
-    <div class="sticker sm" data-t="result"></div>
-    <div class="stars" id="oStars"></div>
-    <div class="big" id="oScore">0</div>
-    <div class="sub" id="oDetail"></div>
-    <div class="stats" id="oStats"></div>
-    <button class="btn main" id="bNext"></button>
-    <div class="row">
-      <button class="btn alt" id="bAgain" data-t="again"></button>
-      <button class="btn alt" id="bToMap" data-t="map"></button>
-    </div>
-    <!-- v16: билет розыгрыша — одна строка-ссылка внизу, игра не закрывается -->
-    <button class="gwlink" id="bGw"></button>
-  </div>
-</section>
-
-<!-- бой с боссом -->
-<section id="battle" class="screen hidden">
-  <!-- 01.12: сцена файтинга (fighters.js): KAI слева, босс справа, полоски здоровья как в файтинге -->
-  <div class="arena" id="arena">
-    <canvas id="stage"></canvas>
-    <div class="taunt" id="bTaunt"></div>
-    <div class="fhud">
-      <div class="fbar kai"><b class="who">KAI</b><div class="hp kai"><u id="kHpT"></u><i id="kHp"></i><span id="kHpN"></span></div></div>
-      <div class="turn" id="bTurn"></div>
-      <div class="fbar boss"><b class="bname" id="bName"></b><div class="hp boss"><u id="bHpT"></u><i id="bHp"></i><span id="bHpN"></span></div><div class="rage" id="bRageW"><i id="bRage"></i><b id="bRageL"></b></div></div>
-    </div>
-    <!-- v18: добивание «ХАЛВИНГ»: последовательность кнопок за 4 с -->
-    <div class="fatal hidden" id="fatal"><b id="fatalH"></b><div class="fseq" id="fatalSeq"></div><u><i id="fatalT"></i></u></div>
-  </div>
-  <!-- v18: пульт боя — заряд ⚡, кнопки ✊ РУКА / 🦵 НОГА (combo.js), СУПЕР; ниже — фишки комбо-рецептов -->
-  <div class="kaibar">
-    <div class="kstat"><b class="shield" id="kSh">🛡 0</b><b class="energy" id="kEn"></b></div>
-    <button class="padb" id="bP" data-k="p"><em>✊</em><span id="bPL"></span></button>
-    <button class="padb" id="bK" data-k="k"><em>🦵</em><span id="bKL"></span></button>
-    <button class="superb" id="bSuper"><i id="kSup"></i><span data-t="super"></span><small id="kSupP"></small></button>
-    <div class="kside"><button class="superb snd" id="bSnd" aria-label="sound">🔊</button><button class="superb friend hidden" id="bFriend">👥</button></div>
-  </div>
-  <div class="crow" id="cRow"></div>
-  <canvas id="board"></canvas>
-  <div class="brow"><div class="streakc hidden" id="kStreak"></div><div class="btip" id="bTip"></div></div>
-  <div class="bhand" id="bHand">👆</div>
-  <div class="legend" id="bLegend"></div>
-</section>
-
-<!-- итог боя -->
-<section id="bover" class="screen hidden">
-  <div class="card">
-    <div class="sticker sm" id="boKick"></div>
-    <div class="big" id="boTitle"></div>
-    <div class="sub" id="boDetail"></div>
-    <div class="stats" id="boStats"></div>
-    <div class="lootbox" id="boLoot"></div>
-    <div class="rewrow hidden" id="boRew"></div>
-    <div class="chestbox hidden" id="boChest"></div>
-    <div class="cardsbox hidden" id="boCards"></div>
-    <div class="subbox hidden" id="boSub"></div>
-    <!-- v16: главное действие — внизу экрана, всегда на виду -->
-    <div class="boacts"><button class="btn main" id="boMain"></button><button class="btn alt bonusb hidden" id="boBonus"></button></div>
-    <button class="btn alt shareb" id="boShare" data-t="shareWin"></button>
-    <button class="gwlink" id="boGw"></button>
-  </div>
-</section>
-
-<!-- задания -->
-<section id="quiz" class="sheet hidden">
-  <div class="card">
-    <div class="sticker sm" data-t="quizKick"></div>
-    <h2 class="qq" id="qzQ"></h2>
-    <div class="qopts" id="qzO"></div>
-    <p class="sub" id="qzR"></p>
-  </div>
-</section>
-
-<section id="quests" class="sheet hidden">
-  <div class="card">
-    <div class="sheethead"><h2 data-t="questsTitle"></h2><button class="x" data-close>✕</button></div>
-    <div id="qHero"></div>
-    <div id="qList"></div>
-    <p class="sub" id="qNote"></p>
-  </div>
-</section>
-
-<!-- v14: обучение при первом входе (3 шага) -->
-<section id="tut" class="sheet hidden">
-  <div class="card tutcard">
-    <div class="tutvis" id="tutVis"></div>
-    <h2 id="tutH"></h2>
-    <p class="sub" id="tutP"></p>
-    <div class="tutdots" id="tutDots"></div>
-    <button class="btn main" id="tutNext"></button>
-    <button class="btn ghost" id="tutSkip"></button>
-  </div>
-</section>
-
-<!-- v16: «‹» в бою — сдаться? -->
-<section id="winCard" class="sheet hidden">
-  <div class="card">
-    <h2 id="winH"></h2>
-    <img id="winImg" class="wincard" alt="K.O.">
-    <p class="sub" id="winP"></p>
-    <button class="btn main" id="winSend"></button>
-    <a class="btn ghost" id="winSave" download="bitcoin-hunters-ko.png"></a>
-    <button class="btn ghost" data-close>✕</button>
-  </div>
-</section>
-<section id="giveup" class="sheet hidden">
-  <div class="card">
-    <h2 id="giveH"></h2>
-    <p class="sub" id="giveP"></p>
-    <button class="btn main" id="giveNo"></button>
-    <button class="btn ghost" id="giveYes"></button>
-  </div>
-</section>
-
-<!-- v14: награды — ₿P, редкие токены, сундуки, усилители, скины -->
-<section id="rew" class="sheet hidden">
-  <div class="card">
-    <div class="sheethead"><h2 id="rewH"></h2><button class="x" data-close>✕</button></div>
-    <div id="rewBody"></div>
-  </div>
-</section>
-
-<!-- v17: Мастерская KAI — прокачка за ₿P и редкие токены -->
-<section id="shop" class="sheet hidden">
-  <div class="card">
-    <div class="sheethead"><h2 id="shopH"></h2><button class="x" data-close>✕</button></div>
-    <p class="sub" id="shopP"></p>
-    <div id="shopBody"></div>
-  </div>
-</section>
-
-<!-- 06.12: магазин — Ядра, Telegram Stars, пропуск сезона (market.js, shop.json) -->
-<section id="store" class="sheet hidden">
-  <div class="card">
-    <div class="sheethead"><h2 id="mkH"></h2><div class="mkBal" id="mkBal"></div><button class="x" data-close>✕</button></div>
-    <div class="stTabs" id="stTabs"></div>
-    <div id="arBody"></div>
-    <div id="mkBody" class="hidden"></div>
-  </div>
-</section>
-<!-- 06.12: пришёл по ссылке друга (startapp=ref_<id>) -->
-<section id="mkFriend" class="sheet hidden">
-  <div class="card">
-    <div class="sheethead"><h2 id="mkFrH"></h2><button class="x" data-close>✕</button></div>
-    <p id="mkFrT"></p>
-    <button class="btn main" id="mkFrB"></button>
-  </div>
-</section>
-
-<!-- 05.12: сюжет — «Смотреть снова» (story.js menuList) -->
-<section id="storyS" class="sheet hidden">
-  <div class="card">
-    <div class="sheethead"><h2 id="storyH"></h2><button class="x" data-close>✕</button></div>
-    <p class="sub" id="storyP"></p>
-    <div class="slist" id="storyL"></div>
-  </div>
-</section>
-
-<!-- коллекция шариков -->
-<section id="coll" class="sheet hidden">
-  <div class="card">
-    <div class="sheethead"><h2 data-t="collTitle"></h2><button class="x" data-close>✕</button></div>
-    <p class="sub" data-t="collText"></p>
-    <div class="collgrid" id="collGrid"></div>
-  </div>
-</section>
-
-<!-- лидеры -->
-<section id="top" class="sheet hidden">
-  <div class="card">
-    <div class="sheethead"><h2 data-t="topTitle"></h2><button class="x" data-close>✕</button></div>
-    <ol id="topList"></ol>
-    <div class="me" id="topMe"></div>
-  </div>
-</section>
-
-<!-- друг -->
-<section id="invite" class="sheet hidden">
-  <div class="card">
-    <div class="sheethead"><h2 data-t="inviteTitle"></h2><button class="x" data-close>✕</button></div>
-    <p id="inviteText" data-t="inviteText"></p>
-    <div class="link" id="refLink"></div>
-    <button class="btn main" id="bShare" data-t="share"></button>
-    <button class="btn alt" id="bCopy" data-t="copy"></button>
-    <p class="sub" id="refCount"></p>
-    <button class="btn ghost" id="bRefCheck"></button>
-  </div>
-</section>
-
-<script type="module" src="app.js?v=26"></script>
+  <div class="how" id="how"></div>
+  <button class="go" id="goBtn" data-t="go"></button>
+  <div class="row"><a class="lnk" id="fullLnk" href="#" data-t="full"></a><button class="lnk" id="sndBtn"></button></div>
+</div>
+<div class="scr" id="end">
+  <div id="res">REKT</div>
+  <div id="resS"></div>
+  <div id="stats"></div>
+  <video id="clipV" playsinline muted loop></video>
+  <div class="row"><button class="bt2 hl" id="shareBtn" data-t="share"></button><button class="bt2" id="saveBtn" data-t="save"></button></div>
+  <div id="note"></div>
+  <div class="row"><button class="bt2" id="againBtn" data-t="again"></button><a class="lnk" id="fullLnk2" href="#" data-t="full"></a></div>
+</div>
+<script type="module" src="duel.js?v=1"></script>
 </body>
 </html>
