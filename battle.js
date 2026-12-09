@@ -20,12 +20,12 @@ export function createBattle(canvas, opt) {
   const boss = BRAND.bosses[opt.boss];
   // 03.12 баланс: бой должен быть напряжённым — у босса больше здоровья, бьёт сильнее, щит и лечение скромнее (BRAND.balance)
   // v16: каскад ×(1 + 0,3 за ступень), потолок ×2,2 (BRAND.balance); Мастерская KAI — opt.kaiMax / healK / shieldMax / superK (по умолчанию как раньше)
-  const BAL = Object.assign({ hp: 1.35, hit: 1.6, heal: 2, shield: 2, shieldMax: 30, cascade: 0.3, cascadeMax: 2.2 }, BRAND.balance || {});
+  const BAL = Object.assign({ hp: 1.05, hit: 1.6, heal: 2, shield: 2, shieldMax: 30, cascade: 0.3, cascadeMax: 2.2 }, BRAND.balance || {});
   if (opt.healK) BAL.heal *= opt.healK; if (opt.shieldMax) BAL.shieldMax = opt.shieldMax;
   if (opt.bossHpK) BAL.hp *= opt.bossHpK; if (opt.bossHitK) BAL.hit *= opt.bossHitK;   // v16: уровень 2 босса (BRAND.bossStars.lvl2)
   // v16 QA: числа из сохранения (усилители, Мастерская) могут быть строкой/NaN — тогда бой не кончался (щит/HP = NaN). Чиним на входе
   const num = (x, d) => (x != null && x !== '' && Number.isFinite(+x) ? +x : d);
-  for (const k of ['heal', 'shieldMax', 'hp', 'hit']) if (!(BAL[k] > 0)) BAL[k] = ({ heal: 2, shieldMax: 30, hp: 1.35, hit: 1.6 })[k];
+  for (const k of ['heal', 'shieldMax', 'hp', 'hit']) if (!(BAL[k] > 0)) BAL[k] = ({ heal: 2, shieldMax: 30, hp: 1.05, hit: 1.6 })[k];
   const EMAX = 5, BSUP = 34, BSUPK = 1.8;   // v18: заряд пульта, ярость босса за ход, сила его супер-удара
   const SUPK = num(opt.superK, 1) || 1, KMAX = Math.max(1, Math.round(num(opt.kaiMax, 100)));
   const S = {

@@ -9,6 +9,7 @@ import { BRAND } from './brand.js';
 import { tile, PIX, pixBuffer, pixBlit, pixDown, quantize, pixArt } from './tokens.js';
 import { createRig, POSES, POSE_SPR, copyPose, lerpPose } from './kaiRig.js';
 import { sfx } from './sfx.js';
+import { kaiAtlas } from './kaiSprite.js';   // v26: KAI — нарисованные пиксельные кадры
 import { buildArena } from './arenas.js';   // v16: своя арена у каждого босса (отдел арта)   // v16: звуки приёмов в момент попадания (sfx.move/whoosh/bossAtk/bossImpact/ko — если уже есть)
 
 const PI = Math.PI;
@@ -55,15 +56,26 @@ export function createStage(canvas, opt) {
     dpr = Math.min(devicePixelRatio || 1, window.__bhq?.cap || 3); qgen = window.__bhq?.gen || 0;
     W = canvas.clientWidth; H = canvas.clientHeight; if (!W || !H) return;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    if (PIX.px) { pb = pixBuffer(canvas, dpr, PIX.px >= 2 && H < 260 ? 1 : PIX.px); RS = pb.rs; } else { pb = null; RS = dpr; }   // v25: низкая сцена — пиксель 1, чтобы босс 112 px влез
+    if (PIX.px) { pb = pixBuffer(canvas, dpr, H < 260 ? 1 : PIX.px); RS = pb.rs; } else { pb = null; RS = dpr; }
+    pickSet();   // v25: низкая сцена — пиксель 1, чтобы босс 112 px влез
     bg = null; bossSprite = null; bossW = bossR = null;
   }
   const F = () => H * 0.66 * FS;                 // рост бойца
   const ground = () => H * (CY ? .9 : 0.93);
   const heroX = () => W * (CY ? .3 : .25), bossX = () => W * (CY ? .7 : .74);
   // v25: пиксельные спрайты боссов (media/px/boss-*.png, 112×112, палитра ORD32, контур) рисуются 1:1 — размер в буфере ровно 112 px
-  const PXART = /media\/px\//.test(opt.bossImg || ''), PXB = 112;
-  const BSZ = () => (pb && PXART ? PXB / RS : H * (BRAND.art?.cut ? .9 : 1.02) * FS);   // v21: размер спрайта босса
+  // v26 (владелец: «качество лучше»): пиксель мельче (1,33–1,5 css), боссы 160 px с кадрами (дыхание ×4, атака, урон) — лист media/px/boss-<id>-<n>.png;
+  // KAI — атлас кадров того же масштаба (kai-117 к боссам 160, kai-82 к 112). Набор выбирается под высоту сцены.
+  const PXART = /media\/px\//.test(opt.bossImg || '');
+  const BSETS = [[160, 176, 117], [112, 124, 82]]; let BSET = BSETS[0], bossFr = null, bossFW = [], bossFRd = [], KS = null;
+  const sheets = {};
+  const sheetImg = (n) => { if (!sheets[n]) { const im = new Image(); im.onload = () => { bossSprite = null; }; im.src = `media/px/boss-${opt.boss}-${n}.png?v=26`; sheets[n] = im; } return sheets[n]; };
+  function pickSet() {
+    if (!pb || !PXART) return; const T = Math.min(240, H * .72); let bd = 1e9;
+    for (const b of BSETS) { const d = Math.abs(b[0] / RS - T); if (d < bd) { bd = d; BSET = b; } }
+    sheetImg(BSET[0]); KS = kaiAtlas(BSET[2]);
+  }
+  const BSZ = () => (pb && PXART ? BSET[1] / RS : H * (BRAND.art?.cut ? .9 : 1.02) * FS);   // v21: размер спрайта босса
 
   // ---- 03.12 арена «вокс» (референс владельца): чёрная ночь, тёмные кубы с неоновой кромкой циан, оранжевый «Станок» сыплет ₿-монеты.
   // Рисуется один раз в холст; в кадре — только монеты (готовый спрайт, до 18 штук).
@@ -409,7 +421,12 @@ export function createStage(canvas, opt) {
     const S = Math.round(BSZ() * (pb ? RS : dpr)); const c = document.createElement('canvas'); c.width = c.height = S; const b = c.getContext('2d', { willReadFrequently: true });
     b.imageSmoothingQuality = 'high'; if (PXART) b.imageSmoothingEnabled = false;
     if (FACE_R.has(opt.boss) && !PXART) { b.translate(S, 0); b.scale(-1, 1); }   // v19: арт смотрит вправо — отражаем к KAI
-    b.drawImage(bossImg, 0, 0, S, S); b.setTransform(1, 0, 0, 1, 0, 0);
+    const sh = pb && PXART ? sheets[BSET[0]] : null; bossFr = null; bossFW = []; bossFRd = [];
+    if (sh?.naturalWidth) {   // v26: лист кадров — кадр 0 основной, остальные режем в свои холсты
+      b.drawImage(sh, 0, 0, S, S, 0, 0, S, S); bossFr = [];
+      for (let i = 0; i < Math.floor(sh.naturalWidth / S); i++) { const fc = document.createElement('canvas'); fc.width = fc.height = S; fc.getContext('2d').drawImage(sh, i * S, 0, S, S, 0, 0, S, S); bossFr.push(CY === 1 ? rimBake(fc) : fc); }
+    } else b.drawImage(bossImg, 0, 0, S, S);
+    b.setTransform(1, 0, 0, 1, 0, 0);
     try {   // v19: где у этого босса передний (левый) край силуэта на уровне груди — до него и доходит атака
       const y0 = Math.round(S * .3), d = b.getImageData(0, y0, S, Math.round(S * .4)).data, w = S, h = d.length / 4 / w; let mx = w;
       for (let y = 0; y < h; y += 3) for (let x = 0; x < mx; x++) if (d[(y * w + x) * 4 + 3] > 60) { mx = x; break; }
@@ -700,9 +717,20 @@ export function createStage(canvas, opt) {
     const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.globalAlpha = al; g.drawImage(kb, x0, y0, bw / RS, bh / RS); g.globalAlpha = 1; g.imageSmoothingEnabled = sm;
     return o;
   }
+  // v26: KAI — нарисованный кадр атласа (ближайший к позе куклы); кукла считает только точки кулаков (nd)
+  function kaiAt(pose, cx, by, s, ro) {
+    const fr = KS.near(pose), [, , fx, fy, fw, fh, ox, oy] = fr, u = 1 / RS, f = ro.face < 0 ? -1 : 1;
+    const px = Math.round(cx * RS) * u, py = Math.round(by * RS) * u, sm = g.imageSmoothingEnabled;
+    g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = ro.alpha; g.translate(px, py); g.scale(f, 1);
+    if (Math.abs(ro.rot) > .05) { const hy = -fh * u * .45; g.translate(0, hy); g.rotate(ro.rot); g.translate(0, -hy); }
+    g.drawImage(KS.sheet(opt.skin), fx, fy, fw, fh, ox * u, (oy - fh) * u, fw * u, fh * u);
+    g.restore(); g.imageSmoothingEnabled = sm;
+    return RIG.draw(g, pose, cx, by, s, { ...ro, nd: 1 });
+  }
   function drawKai(ghost) {
     if (!RIG) return drawKaiSpr(ghost);
-    const A = ghost || KAI, s = F() * 1.12, by = ground() - A.y * F();
+    const KA = pb && KS?.ready;
+    const A = ghost || KAI, s = KA ? KS.s / RS : F() * 1.12, by = ground() - A.y * F();
     let pose = ghost ? ghost.pose : KAI.pose;
     // v16: KAI не уходит за левый край: на отлёте и лёжа (поворот позы до −1.5) корень сдвигается вправо
     const cx = Math.max(s * (.45 + .45 * Math.min(1, Math.abs(pose.rot || 0) / 1.45) + Math.min(.25, Math.max(0, -(pose.lean || 0) - (Math.abs(A.rot) < 1 ? A.rot : 0)) * .5)), heroX() + A.x * DK());
@@ -712,7 +740,7 @@ export function createStage(canvas, opt) {
     }
     const face = Math.abs(Math.cos(A.tn)) < .12 ? (Math.cos(A.tn) < 0 ? -.12 : .12) : Math.cos(A.tn);
     const ro = { rot: A.rot, face, sx: A.sx, sy: A.sy, alpha: ghost ? ghost.al * A.a : A.a };
-    const o = pb && !ghost ? kaiPx(pose, cx, by, s, ro) : RIG.draw(g, pose, cx, by, s, ro);
+    const o = KA ? kaiAt(pose, cx, by, s, ro) : pb && !ghost ? kaiPx(pose, cx, by, s, ro) : RIG.draw(g, pose, cx, by, s, ro);
     if (!ghost) {
       KAI.chest = [o.chest[0], o.chest[1]];
       const tip = { aF: o.fF, aB: o.fB, lF: o.kF, lB: o.kB }[KAI.sm] || o.fF; KAI.fist = [tip[0], tip[1]];
@@ -759,11 +787,16 @@ export function createStage(canvas, opt) {
     const A = ghost || BOSS, s = BSZ(), cx = bossX() - A.x * DB(), cy = ground() - s * .46 - A.y * F();
     const idle = !A.track && !ghost && !BOSS.dead, low = BOSS.low && !BOSS.dead;
     // дыхание; при низком HP (v17) — чаще и глубже, раз в 2,4 с подкашивается (dip), корпус клонится
-    const bf = low ? 5.5 : 3.2, br = idle ? Math.sin(clock * bf) * (low ? .034 : .022) : 0, sway = idle ? Math.sin(clock * 1.7) * (low ? .05 : .03) : 0;
+    const FRM = !!bossFr && !ghost;   // v26: дыхание и замах — кадрами листа, без растяжения картинки
+    const bf = low ? 5.5 : 3.2, br = idle && !FRM ? Math.sin(clock * bf) * (low ? .034 : .022) : 0, sway = idle && !FRM ? Math.sin(clock * 1.7) * (low ? .05 : .03) : 0;
+    let fi = 0;
+    if (FRM && !BOSS.dead) { if (BOSS.rt > 0 || (A.track && A.x < -.02)) fi = 5; else if (A.track && (A.x > .03 || BOSS.warn > 0)) fi = 4; else if (idle) fi = ((Math.floor(clock * bf / (2 * PI) * 4) % 4) + 4) % 4; }
+    const spr = FRM ? bossFr[fi] || bossSprite : bossSprite;
+    const sW = FRM ? (bossFW[fi] ||= silh(spr, '#FFFFFF')) : bossW, sR = FRM ? (bossFRd[fi] ||= silh(spr, '#FF2850')) : bossR;
     const ph = clock % 2.4, dip = idle && low && ph < .35 ? Math.sin(ph / .35 * PI) : 0;
     const wob = ghost ? 0 : BOSS.wob * Math.sin(rclock * 90) * F() * .025;
     const pc = Math.min(1, Math.max(0, (Math.abs(A.rot) - .5) / .6)), pv = s * .5 * (1 - pc);   // pv: смещение опоры от центра к ногам
-    const tw = ghost || Math.abs(A.rot) > .8 ? 0 : ((A.tw || 0) * .45 + (idle ? Math.sin(clock * bf - .6) * (low ? .05 : .025) + dip * .14 : 0));   // v19: наклон корпуса вдвое мягче
+    const tw = ghost || Math.abs(A.rot) > .8 ? 0 : ((A.tw || 0) * .45 + (idle ? (FRM ? 0 : Math.sin(clock * bf - .6) * (low ? .05 : .025)) + dip * .14 : 0));   // v19: наклон корпуса вдвое мягче
     g.save(); g.globalAlpha = (ghost ? ghost.al : 1) * A.a;
     if (!ghost) {
       g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(cx, ground() + 2, s * .28 / (1 + Math.max(0, A.y)), s * .05 / (1 + Math.max(0, A.y)), 0, 0, PI * 2); g.fill();
@@ -776,9 +809,9 @@ export function createStage(canvas, opt) {
       for (let i = 0; i < n; i++) { const off = (Math.random() - .5) * s * .16 * BOSS.gl; g.drawImage(bossSprite, 0, S0 * i / n, S0, S0 / n, -s / 2 + off, top + s * i / n, s, s / n); }
       g.globalAlpha = .35 * A.a; g.drawImage(bossW, -s / 2 + s * .03 * BOSS.gl, top, s, s); g.globalAlpha = A.a;
     } else if (bossSprite) {
-      blitB(bossSprite, -s / 2 - pv, s, tw, A.a < .99 ? 0 : .06);
+      blitB(spr, -s / 2 - pv, s, tw, A.a < .99 ? 0 : .06);
       if (!ghost && inf > 0) { g.globalAlpha = A.a * Math.min(.6, inf * 1.6); blitB(bossG || (bossG = silh(bossSprite, '#8CFF5A')), -s / 2 - pv, s, tw, 0); g.globalAlpha = A.a; }   // v18 надувается газом
-      if (!ghost && BOSS.heat > 0) { g.globalAlpha = A.a * Math.min(.7, BOSS.heat * (.6 + Math.sin(rclock * 30) * .15)); blitB(bossR, -s / 2 - pv, s, tw, 0); g.globalAlpha = A.a; }   // v18 перегрев Станка
+      if (!ghost && BOSS.heat > 0) { g.globalAlpha = A.a * Math.min(.7, BOSS.heat * (.6 + Math.sin(rclock * 30) * .15)); blitB(sR, -s / 2 - pv, s, tw, 0); g.globalAlpha = A.a; }   // v18 перегрев Станка
       if (!ghost && BOSS.ice > 0) {   // v18 вмёрз в глыбу льда
         const k = Math.min(1, BOSS.ice), x0 = -s * .4, y0 = -s / 2 - pv + s * .1, w0 = s * .8, h0 = s * .9 * k;
         g.globalAlpha = .55 * A.a; g.fillStyle = '#9EEBFF'; g.fillRect(x0, y0 + s * .9 - h0, w0, h0); g.globalAlpha = A.a;
@@ -791,7 +824,7 @@ export function createStage(canvas, opt) {
       }
       if (!ghost && BOSS.rt > 0) {
         const white = BOSS.rt > RT - .04;
-        g.globalAlpha = A.a * (white ? .85 : .45 * BOSS.rt / (RT - .04)); blitB(white ? bossW : bossR, -s / 2 - pv, s, tw, 0);
+        g.globalAlpha = A.a * (white ? .85 : .45 * BOSS.rt / (RT - .04)); blitB(white ? sW : sR, -s / 2 - pv, s, tw, 0);
       }
     } else { g.fillStyle = '#3a1f6e'; g.beginPath(); g.arc(0, -pv, s * .3, 0, PI * 2); g.fill(); }
     g.restore(); g.globalAlpha = 1;

@@ -181,7 +181,7 @@ function comicBall(g, tok, size, opt, cx, cy, R, col) {
 // (таблица 32×32×32 → цвет палитры, лёгкий Bayer-дизеринг), буфер растягивается на экран целым масштабом без сглаживания.
 // ?pix=0 — обычный (гладкий) режим, ?pix=2|3 — размер пикселя, ?pal=ord|nes|p8 — палитра.
 const QS = new URLSearchParams(location.search);
-const PALS = {
+export const PALS = {
   // v25 (06.12) ORD32 — одна палитра на всю игру (стиль пиксельных Ordinals-инскрипций, неон «Неон-города» внутри); та же в media/px/palette.json
   ord32: ['0d0a14', '1b1530', '2e2650', '4a3f78', '7a6fb8', '33364a', '5d6178', '9095aa', 'c8ccda', 'f4f5ff', '6a2808', 'b8520e', 'f7931a', 'ffb547', 'ffe39a',
     '7a0e2a', 'd8203c', 'ff5a7a', 'ff2bd6', '4e6a2a', '0e4628', '1f8a3c', '3cff8a', '8eae4a', '0e2458', '1f58d6', '2aa8ff', '00f0ff', 'baf8ff', '5a3418', '9a6232', 'e2a676'],
@@ -200,7 +200,7 @@ const PALS = {
 };
 const pxQ = QS.get('pix'), palQ = QS.get('pal');
 // q — сводить весь кадр к палитре каждый кадр (?pq=1; дорого: getImageData). По умолчанию палитра применяется один раз к фону, боссу и монетам
-export const PIX = { px: +(pxQ || 2) || 0,   /* v25: единый 8-bit «Ordinals» — 1 пиксель арта = 2 css-пикселя, палитра ORD32; ?pix=0 — гладкий */ pal: PALS[palQ] ? palQ : 'ord32', dith: +(QS.get('dith') ?? 0), q: QS.get('pq') === '1' };
+export const PIX = { px: +(pxQ || 1.4) || 0,   /* v26: пиксель мельче — 1 пиксель арта = 4 точки экрана при плотности 3, 3 при 2 (детальнее бойцы и арена) */   /* v25: единый 8-bit «Ordinals» — 1 пиксель арта = 2 css-пикселя, палитра ORD32; ?pix=0 — гладкий */ pal: PALS[palQ] ? palQ : 'ord32', dith: +(QS.get('dith') ?? 0), q: QS.get('pq') === '1' };
 const LUT = {};
 function lut(name) {
   if (LUT[name]) return LUT[name];

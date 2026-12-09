@@ -1,5 +1,5 @@
 {
- "_": "BITCOIN HUNTERS: магазин (06.12). Читают игра (market.js) и бот (kai/gamebot.py). stars — цена в Telegram Stars (XTR), gems — цена в Ядрах. invoice — ссылки createInvoiceLink (python -m kai.gamebot --shop-links). give — что выдаёт игра.",
+ "_": "BITCOIN HUNTERS: магазин (06.12). Читают игра (market.js) и бот (kai/gamebot.py). stars — цена в Telegram Stars (XTR), gems — цена в Ядрах. invoice — ссылки createInvoiceLink (python -m kai.gamebot --shop-links). give — что выдаёт игра. v26 (09.12, владелец: игра и для младших): сундуков за Stars и за Ядра нет — сундуки только за игру и награды.",
  "currency": {
   "id": "gems",
   "icon": "🔷",
@@ -13,8 +13,8 @@
    "icon": "🔷",
    "ru": "Горсть Ядер",
    "en": "Handful of Cores",
-   "dru": "3 Ядра — на сундук или лишний бой",
-   "den": "3 Cores — for a chest or an extra fight",
+   "dru": "3 Ядра — на лишний бой или билет",
+   "den": "3 Cores — for an extra fight or a ticket",
    "give": {
     "gems": 3
    }
@@ -53,18 +53,6 @@
    "den": "15 Cores",
    "give": {
     "gems": 15
-   }
-  },
-  {
-   "id": "chest3",
-   "stars": 8,
-   "icon": "📦",
-   "ru": "3 сундука",
-   "en": "3 chests",
-   "dru": "₿P, редкие токены, усилители, скин",
-   "den": "₿P, rare tokens, boosters, a skin",
-   "give": {
-    "chests": 3
    }
   },
   {
@@ -140,16 +128,6 @@
    }
   },
   {
-   "id": "g_chest",
-   "gems": 5,
-   "icon": "📦",
-   "ru": "Сундук",
-   "en": "Chest",
-   "give": {
-    "chests": 1
-   }
-  },
-  {
    "id": "g_boost",
    "gems": 6,
    "icon": "⚡",
@@ -218,7 +196,7 @@
     "boost": 1
    },
    {
-    "chests": 1
+    "pts": 150
    },
    {
     "gems": 5
@@ -227,7 +205,7 @@
     "skin": "city"
    },
    {
-    "chests": 2
+    "boost": 1
    },
    {
     "gems": 8
@@ -236,7 +214,7 @@
     "boost": 1
    },
    {
-    "chests": 2
+    "pts": 300
    },
    {
     "gems": 15

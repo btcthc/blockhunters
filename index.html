@@ -9,9 +9,9 @@
 <meta name="kai-api" content="">
 <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
 <link rel="preload" href="fonts/tiny5-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=25">
+<link rel="stylesheet" href="app.css?v=26">
 <!-- 01.12: версии модулей — чтобы Telegram не держал старые файлы боя в кэше -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=24","./arsenal.js":"./arsenal.js?v=24","./brand.js":"./brand.js?v=25","./market.js":"./market.js?v=23","./tokens.js":"./tokens.js?v=25","./fighters.js":"./fighters.js?v=25","./kaiRig.js":"./kaiRig.js?v=19","./sfx.js":"./sfx.js?v=19","./music.js":"./music.js?v=19","./arenas.js":"./arenas.js?v=19","./kaiPortrait.js":"./kaiPortrait.js?v=25","./stream.js":"./stream.js?v=23","./world.js":"./world.js?v=19","./city.js":"./city.js?v=19","./vault.js":"./vault.js?v=19","./combo.js":"./combo.js?v=19","./story.js":"./story.js?v=19"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./battle.js":"./battle.js?v=26","./arsenal.js":"./arsenal.js?v=24","./brand.js":"./brand.js?v=26","./market.js":"./market.js?v=23","./tokens.js":"./tokens.js?v=26","./fighters.js":"./fighters.js?v=26","./kaiRig.js":"./kaiRig.js?v=26","./sfx.js":"./sfx.js?v=19","./music.js":"./music.js?v=19","./arenas.js":"./arenas.js?v=19","./kaiPortrait.js":"./kaiPortrait.js?v=26","./kaiSprite.js":"./kaiSprite.js?v=26","./stream.js":"./stream.js?v=23","./world.js":"./world.js?v=19","./city.js":"./city.js?v=19","./vault.js":"./vault.js?v=19","./combo.js":"./combo.js?v=19","./story.js":"./story.js?v=19"}}</script>
 </head>
 <body>
 <div id="world"></div>
@@ -144,7 +144,7 @@
     <div class="subbox hidden" id="boSub"></div>
     <!-- v16: главное действие — внизу экрана, всегда на виду -->
     <div class="boacts"><button class="btn main" id="boMain"></button><button class="btn alt bonusb hidden" id="boBonus"></button></div>
-    <button class="btn ghost" id="boShare" data-t="shareWin"></button>
+    <button class="btn alt shareb" id="boShare" data-t="shareWin"></button>
     <button class="gwlink" id="boGw"></button>
   </div>
 </section>
@@ -181,6 +181,16 @@
 </section>
 
 <!-- v16: «‹» в бою — сдаться? -->
+<section id="winCard" class="sheet hidden">
+  <div class="card">
+    <h2 id="winH"></h2>
+    <img id="winImg" class="wincard" alt="K.O.">
+    <p class="sub" id="winP"></p>
+    <button class="btn main" id="winSend"></button>
+    <a class="btn ghost" id="winSave" download="bitcoin-hunters-ko.png"></a>
+    <button class="btn ghost" data-close>✕</button>
+  </div>
+</section>
 <section id="giveup" class="sheet hidden">
   <div class="card">
     <h2 id="giveH"></h2>
@@ -265,6 +275,6 @@
   </div>
 </section>
 
-<script type="module" src="app.js?v=25"></script>
+<script type="module" src="app.js?v=26"></script>
 </body>
 </html>

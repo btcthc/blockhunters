@@ -173,13 +173,14 @@ export function createRig(opt = {}) {
   // Возвращает экранные точки кулаков/стоп для искр и следов.
   const out = { fF: [0, 0], fB: [0, 0], kF: [0, 0], kB: [0, 0], chest: [0, 0], head: [0, 0] };
   function draw(g, pose, rootX, footY, s, o = {}) {
-    const u = Math.round(s * (o.res || 2.6)); if (!parts || Math.abs(u - partsU) > partsU * .2) { parts = build(u); partsU = u; }
+    const u = Math.round(s * (o.res || 2.6)); if (!o.nd && (!parts || Math.abs(u - partsU) > partsU * .2)) { parts = build(u); partsU = u; }
     solve(pose);
     const ph = (pose.rot || 0) + (o.rot || 0), c = Math.cos(ph), sn = Math.sin(ph);
     // самая низкая точка — на пол (стопы, колени, кулаки, низ шлема, таз)
     const hb = [J.headC[0], J.headC[1] + R], pts = [J.lF.toe, J.lF.heel, J.lB.toe, J.lB.heel, J.lF.k, J.lB.k, J.aF.fist, J.aB.fist, hb, [0, .04], [-.1, -.2]];
     let low = -9; for (const q of pts) { const y = q[0] * sn + q[1] * c; if (y > low) low = y; }
     const f = o.face ?? 1, sx = o.sx ?? 1, sy = o.sy ?? 1;
+    if (!o.nd) {   // v26: nd — только точки (кадр рисует атлас kaiSprite.js)
     g.save(); g.translate(rootX, footY); g.scale(f * sx * s, sy * s); g.translate(0, -low);
     g.rotate(ph);
     if (o.alpha != null) g.globalAlpha = o.alpha;
@@ -200,6 +201,7 @@ export function createRig(opt = {}) {
     put(J.neck, pose.lean + pose.head, parts.head);
     limb(J.aF, 'F', 0, 1);
     g.restore();
+    }
     // экранные точки
     const scr = (q, dst) => { const r = rot(q, c, sn); dst[0] = rootX + f * sx * s * r[0]; dst[1] = footY + sy * s * (r[1] - low); return dst; };
     scr(J.aF.fist, out.fF); scr(J.aB.fist, out.fB); scr(J.lF.toe, out.kF); scr(J.lB.toe, out.kB);

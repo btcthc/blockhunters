@@ -5,6 +5,8 @@ import { game } from './world.js';
 import { STARS } from './stars.js';   // платежи Stars выключены (STARS.enabled = false)
 import { BRAND, bossArt } from './brand.js';
 import { kaiURL } from './kaiPortrait.js';
+import { kaiAtlas, kaiReady } from './kaiSprite.js';   // v26: пиксельные кадры KAI (портреты и карточка победы)
+await Promise.race([kaiReady, new Promise((r) => setTimeout(r, 1500))]);   // KAI в меню сразу нарисованный, не кукла
 import { createBattle } from './battle.js';
 import { icon, TOKEN_IDS, HERO_IDS, logosReady, PIX, pixArt } from './tokens.js';
 import { createStage } from './fighters.js';
@@ -332,7 +334,7 @@ function back() {
 }
 $('bBack').onclick = back;
 function closeSheets() {
-  const L6 = ['top', 'invite', 'quests', 'coll', 'tut', 'rew', 'giveup', 'quiz', 'shop', 'storyS'];   // 05.12: + Сюжет   // v17: + Мастерская   // v16 (QA): и викторина
+  const L6 = ['top', 'invite', 'quests', 'coll', 'tut', 'rew', 'giveup', 'quiz', 'shop', 'storyS', 'winCard'];   // 05.12: + Сюжет   // v17: + Мастерская   // v16 (QA): и викторина
   const open = L6.some((s) => !$(s).classList.contains('hidden'));
   L6.forEach((s) => show(s, false)); document.body.classList.remove('sheeton'); return open;
 }
@@ -474,7 +476,7 @@ function startBattle(ch, pre = {}) {
   if (!pre.asked && !ch.test && me.quizDay !== today()) return askQuiz((shield) => { me.quizDay = today(); save(); startBattle(ch, { asked: 1, shield }); });
   if (story.open) story.close(true);   // проверки и эфир: бой поверх заставки — заставку убираем
   storyFight?.stop(); storyFight = null;
-  clearTimeout(endT); fightCh = ch; go('battle'); supWas = false; firstFight = !!pre.first; handN = 0;
+  clearTimeout(endT); fightCh = ch; go('battle'); supWas = false; firstFight = !!pre.first || !Object.keys(beat() || {}).length; handN = 0; lootWas = 0; fightT0 = performance.now();   // v26: новичок — рука-подсказка сразу
   const b = BRAND.bosses[ch.boss];
   const bombs = Math.min(BRAND.charge.max, me.bombs + Math.floor(me.charge / BRAND.charge.per));
   $('bName').textContent = L(b).toUpperCase() + (ch.lvl2 ? ' · ' + T3.lv2 : ''); $('bTip').textContent = L(b.tip); bossTip = L(b.tip);
@@ -484,7 +486,7 @@ function startBattle(ch, pre = {}) {
   $('kHpT').style.width = $('bHpT').style.width = '100%';
   const cv = $('board');
   battle?.stop(); stage?.stop();
-  stage = createStage($('stage'), { boss: ch.boss, bossImg: `${bossArt(ch.boss)}`, lang, skin: skinCol(), cos: ch.id === 'live' ? {} : arsenal?.cos() || {}, onImpact: (big, crit) => { if (crit) sfx.critLayer?.(); if (big || crit) bigShake(); } });   // v16: удар звучит из fighters (sfx.move), тряска — в момент удара
+  stage = createStage($('stage'), { boss: ch.boss, bossImg: `${bossArt(ch.boss)}`, lang, skin: skinCol(), cos: ch.id === 'live' ? {} : arsenal?.cos() || {}, onImpact: (big, crit) => { if (crit) sfx.critLayer?.(); if (big || crit) { bigShake(); ouch(); } } });   // v16: удар звучит из fighters (sfx.move), тряска — в момент удара
   sfx.setBoss?.(ch.boss); music.start?.('fight', ch.boss);
   const boost = me.boost || {};
   taunt(b, 0);
@@ -519,7 +521,25 @@ function startBattle(ch, pre = {}) {
   $('bFriend').onclick = () => { if (battle?.S.assisted) return; battle?.assist(20 + 5 * Math.min(fr, 6)); $('bFriend').classList.add('used'); toastMsg(lang === 'ru' ? '👥 Друг пришёл на помощь!' : '👥 Your friend jumps in!'); haptic('heavy'); };
 }
 // 03.12: фраза босса — облачко над ним (в начале боя и когда бьёт)
-let tauntT = 0;
+let tauntT = 0, ouchT = 0;
+// v26: мемная реакция босса на сильный удар / крит — не чаще раза в 4 с
+const OUCH = { ru: ['Ауч! Это был мой стоп-лосс.', 'Не по фьючерсам!', 'Скам! Требую возврат!', 'Ладно, это было больно.', 'Я просто похолжу…', 'Лаги! Это лаги!', 'Ой. Ой-ой.', 'Нерф KAI, разрабы!'],
+  en: ['Ouch! That was my stop-loss.', 'Not the futures!', 'Scam! Refund please!', 'Ok, that hurt.', "I'll just HODL…", "Lag! It's lag!", 'Oof. Oof-oof.', 'Devs, nerf KAI!'] };
+function ouch() {
+  const n = performance.now(); if (n - ouchT < 4000 || Math.random() > .5) return; ouchT = n;
+  const el = $('bTaunt'), l = OUCH[lang === 'ru' ? 'ru' : 'en']; if (!el) return;
+  el.textContent = l[Math.floor(Math.random() * l.length)];
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(tauntT); tauntT = setTimeout(() => el.classList.remove('on'), 1500);
+}
+// v26: награда видна каждые несколько секунд — «+N ₿P» вылетает из плашки очков, когда растёт добыча боя
+let lootWas = 0;
+function lootPop(n) {
+  const p = $('ptsN')?.getBoundingClientRect(); if (!p || !p.width) return;
+  const d = document.createElement('div'); d.className = 'lootpop'; d.textContent = `+${n} ₿P`;
+  d.style.left = Math.round(p.left + p.width / 2) + 'px'; d.style.top = Math.round(p.bottom + 4) + 'px';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 1000);
+  const pill = $('ptsN').parentElement; pill?.classList.remove('bump'); void pill?.offsetWidth; pill?.classList.add('bump');
+}
 function taunt(b, i) {
   const t = b.say?.[lang === 'ru' ? 'ru' : 'en']; const el = $('bTaunt'); if (!t || !el) return;
   el.textContent = i ? t[1 + Math.floor(Math.random() * (t.length - 1))] || t[0] : t[0];
@@ -540,15 +560,16 @@ function renderBattle(S) {
   // v22: одна понятная подсказка «что нажать сейчас» (рецепты комбо скрыты — комбо выходят сами из РУКА/НОГА)
   $('bTip').textContent = S.over ? bossTip : sup ? T3.adv.sup : (S.energy || 0) > 0 ? T3.adv.hit : S.kaiHp <= S.kaiMax * 0.35 ? T3.adv.heal : S.toBoss <= 1 ? T3.adv.strike : S.moves > 0 ? T3.adv.match : bossTip;
   $('bTurn').textContent = T.bossTurn(S.toBoss); $('bTurn').classList.toggle('warn', S.toBoss <= 1);
+  if ((S.loot || 0) > lootWas) lootPop(S.loot - lootWas); lootWas = S.loot || 0;
   live = S.loot || 0; renderPts();   // 03.12: добыча боя видна в плашке очков сразу
   void b;
-  if (firstFight && !S.over) handLater(2500);
+  if (firstFight && !S.over) handLater(S.moves ? 2500 : 700);
 }
 // v16: рука-подсказка в первом бою — ведёт от шарика к соседу (ход из battle.options())
-let supWas = false, firstFight = false, bossTip = '', handT = 0, handN = 0;
+let supWas = false, firstFight = false, bossTip = '', handT = 0, handN = 0, fightT0 = 0;
 function handOff() { clearTimeout(handT); $('bHand').classList.remove('on'); }
 function handLater(ms) {
-  clearTimeout(handT); if (handN >= 3) return;
+  clearTimeout(handT); if (handN >= 5) return;
   handT = setTimeout(() => {
     if (!battle || battle.busy || battle.S?.over || screen !== 'battle') return handLater(800);
     const mv = battle.options?.()?.[0]?.m; if (!mv) return;
@@ -657,7 +678,7 @@ function endBattle(kind, S, ex = {}) {
   for (const [t, n] of Object.entries(S.popped)) me.coll[t] = (me.coll[t] || 0) + n;
   for (const [t, n] of Object.entries(S.made)) me.coll[t] = (me.coll[t] || 0) + n;
   const st = fightCh.daily ? {} : chState(fightCh.id); const b = BRAND.bosses[fightCh.boss];
-  const wasBeat = !!beat()[fightCh.boss];
+  const wasBeat = !!beat()[fightCh.boss], secs = Math.max(1, Math.round((performance.now() - fightT0) / 1000));
   // v16 (QA): награды и экран итога готовим сразу (экран скрыт), а через 2,6–2,9 с (добивание и K.O.) только показываем.
   // Ушёл «‹» до таймера — clearTimeout(endT): итог не всплывёт поверх нового экрана, а награды уже начислены.
   const fill = () => {
@@ -689,7 +710,7 @@ function endBattle(kind, S, ex = {}) {
         const d = (me.day ||= { date: today(), fights: 0, won: 0 }); const firstWin = !d.won; d.won = 1; if (firstWin) award(rw(BRAND.daily.win), 'daily-boss');
         if (firstWin && counts) fx.daily = dayBossWin(fightCh.boss);   // v17: сундук, ★★★ и серия Босса дня
         $('boMain').textContent = T.fight; $('boMain').onclick = () => openDay(); $('boDetail').textContent += firstWin ? ' · ' + T.dayWin(BRAND.daily.win) : '';
-        show('boShare', true); $('boShare').onclick = () => shareLink(T.shareWinText(L(b))); renderBossSub(true); haptic('ok'); afterFight(true, false, fx); save(); return;
+        show('boShare', true); $('boShare').onclick = () => shareWin(b, S, fx.stars, secs); renderBossSub(true); haptic('ok'); afterFight(true, false, fx); save(); return;
       }
       // 03.12 v12: награда за каждого босса; глава пройдена — когда побеждены все её боссы (сундук + очки главы)
       const id = fightCh.boss, first = !beat()[id]; beat()[id] = 1;
@@ -709,7 +730,7 @@ function endBattle(kind, S, ex = {}) {
     if (!win || fightCh.daily) show('boChest', false);
     renderBossSub(win);
     show('boShare', win); $('boGw').textContent = Q.get('gw') ? T.gwClaim : T.gwOffer;
-    $('boShare').onclick = () => shareLink(T.shareWinText(L(b)));
+    $('boShare').onclick = () => shareWin(b, S, fx.stars, secs);
     afterFight(win, win && !wasBeat && !fightCh.daily, fx);
     save();
   };
@@ -877,6 +898,52 @@ function openTop() {
 }
 // 06.12: ссылка друга сразу открывает игру (Main Mini App): startapp=ref_<id>; подарок другу и счёт — через бота (market.js)
 function refLink() { const id = tgUser?.id || devUser?.id || 0; return `https://t.me/${BOT}?startapp=ref_${id}`; }
+// v26 (владелец: «кнопка поделиться победой с картинкой»): пиксельная карточка K.O. — KAI в позе победы, побитый босс, время, комбо, звёзды.
+// Есть системное «Поделиться» с файлами — отправляем картинку и ссылку; нет — показываем карточку (сохранить) и кнопку «Отправить другу».
+async function winCard(b, S, stars, secs) {
+  const w = 240, h = 300, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#0d0a14'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1b1530'; for (let i = 0; i < 40; i++) g.fillRect((i * 53) % w, (i * 37) % 150, 1, 1);
+  g.strokeStyle = '#1f58d6'; g.lineWidth = 1;   // неоновый пол
+  for (let y = 205, k = 1; y < h; y += k, k += 2) { g.beginPath(); g.moveTo(0, y + .5); g.lineTo(w, y + .5); g.stroke(); }
+  for (let i = -6; i <= 6; i++) { g.beginPath(); g.moveTo(w / 2 + i * 8, 205); g.lineTo(w / 2 + i * 60, h); g.stroke(); }
+  g.fillStyle = '#ff2bd6'; g.fillRect(0, 204, w, 1);
+  const im = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  const bs = await im(`media/px/boss-${fightCh.boss}-112.png?v=26`);
+  if (bs) g.drawImage(bs, 124 * 5, 0, 124, 124, 112, 84, 124, 124);
+  const A = kaiAtlas(82); await A.p;
+  if (A.ready) { const f = A.by.win || A.by.idle0; g.drawImage(A.sheet(skinCol()), f[2], f[3], f[4], f[5], 62 - f[4] / 2, 206 - f[5], f[4], f[5]); }
+  const txt = (s, x, y, size, col, al = 'center') => { g.font = `${size}px Unbounded`; g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillStyle = '#0d0a14'; g.fillText(s, x + 1, y + 1); g.fillText(s, x + 2, y + 2); g.fillStyle = col; g.fillText(s, x, y); };
+  await document.fonts?.load?.('24px Unbounded').catch(() => {});
+  txt('K.O.!', w / 2, 46, 40, '#ffe39a');
+  txt((lang === 'ru' ? 'ПОБЕДА НАД: ' : 'DEFEATED: ') + L(b).toUpperCase(), w / 2, 66, 8, '#00f0ff');
+  const STAR = ['....#....', '...###...', '...###...', '#########', '.#######.', '..#####..', '..##.##..', '.##...##.', '##.....##'];   // пиксельная звезда 9×9
+  for (let i = 0; i < 3; i++) { const x = w / 2 - 34 + i * 24, y = 72, on = i < stars;
+    STAR.forEach((r, yy) => [...r].forEach((ch, xx) => { if (ch !== '#') return; g.fillStyle = '#0d0a14'; g.fillRect(x + xx * 2 + 1, y + yy * 2 + 1, 2, 2); }));
+    STAR.forEach((r, yy) => [...r].forEach((ch, xx) => { if (ch !== '#') return; g.fillStyle = !on ? '#33364a' : yy < 4 ? '#ffe39a' : '#ffb547'; g.fillRect(x + xx * 2, y + yy * 2, 2, 2); })); }
+  const mm = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  const row = lang === 'ru' ? [`ВРЕМЯ ${mm}`, `КОМБО x${S.maxCombo || 1}`, `УРОН ${S.dealt || 0}`] : [`TIME ${mm}`, `COMBO x${S.maxCombo || 1}`, `DMG ${S.dealt || 0}`];
+  g.fillStyle = '#2e2650'; g.fillRect(8, 222, w - 16, 26); g.fillStyle = '#ff2bd6'; g.fillRect(8, 248, w - 16, 2);
+  row.forEach((s, i) => txt(s, 8 + (w - 16) * (i + .5) / 3, 239, 8, '#f4f5ff'));
+  txt('BITCOIN HUNTERS', w / 2, 272, 16, '#f7931a');
+  txt(lang === 'ru' ? 'ПОБЕЙ МОЙ РЕКОРД · @' + BOT : 'BEAT MY TIME · @' + BOT, w / 2, 290, 8, '#9095aa');
+  pixArt(g, w, h, false);
+  const o = document.createElement('canvas'); o.width = w * 3; o.height = h * 3; const q = o.getContext('2d'); q.imageSmoothingEnabled = false; q.drawImage(c, 0, 0, w * 3, h * 3);
+  return o;
+}
+async function shareWin(b, S, stars, secs) {
+  haptic('light'); const text = T.shareWinText(L(b));
+  let c = null; try { c = await winCard(b, S, stars, secs); } catch { return shareLink(text); }
+  try {
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png')), file = new File([blob], 'bitcoin-hunters-ko.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: text + ' ' + refLink() }); return; }
+  } catch (e) { if (e?.name === 'AbortError') return; }
+  const u = c.toDataURL('image/png'); $('winImg').src = u; $('winSave').href = u;
+  $('winH').textContent = lang === 'ru' ? 'Твоя победа' : 'Your win'; $('winP').textContent = lang === 'ru' ? 'Удержи картинку, чтобы сохранить, и отправь другу' : 'Long-press the picture to save it, then send it to a friend';
+  $('winSend').textContent = lang === 'ru' ? '📣 Отправить другу' : '📣 Send to a friend'; $('winSave').textContent = lang === 'ru' ? '💾 Сохранить' : '💾 Save';
+  $('winSend').onclick = () => shareLink(text); sheet('winCard');
+}
+window.__winCard = (sec = 47) => winCard(BRAND.bosses[fightCh?.boss || 'bear'], window.__battle?.S || { maxCombo: 5, dealt: 420 }, 3, sec).then((c) => c.toDataURL());   // для проверки карточки
 function shareLink(text) {
   const url = `https://t.me/share/url?url=${encodeURIComponent(refLink())}&text=${encodeURIComponent(text)}`;
   if (tg?.openTelegramLink) tg.openTelegramLink(url); else open(url, '_blank');

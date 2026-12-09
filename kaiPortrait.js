@@ -10,7 +10,8 @@
 //   kaiSprites(256, skin) → { idle, run, hit }                     // забег (THREE.TextureLoader понимает dataURL)
 // Позы: любые ключи POSES из kaiRig.js + синонимы guard→block, hit→hurt, punch→jab, kick→kick.
 import { createRig, POSES } from './kaiRig.js';
-import { PIX, pixArt } from './tokens.js';   // v25: KAI вне боя — тоже пиксель-арт ORD32 с контуром
+import { PIX, pixArt } from './tokens.js';
+import { kaiAtlas } from './kaiSprite.js';   // v26: нарисованные пиксельные кадры KAI (как в бою)   // v25: KAI вне боя — тоже пиксель-арт ORD32 с контуром
 
 const ALIAS = { guard: 'block', hit: 'hurt', punch: 'jab', special: 'charge' };
 const rigs = new Map(), cache = new Map();
@@ -19,8 +20,19 @@ const rigOf = (skin) => { const k = skin || ''; if (!rigs.has(k)) rigs.set(k, cr
 export function kaiCanvas({ size = 256, w, h, pose = 'idle', skin = null, face = 1, pad = 0.04 } = {}) {
   w = Math.round(w || size); h = Math.round(h || size);
   const pn = POSES[pose] ? pose : POSES[ALIAS[pose]] ? ALIAS[pose] : 'idle';
-  const key = [pn, w, h, skin || '', face, pad].join('|');
+  const AT = PIX.px ? kaiAtlas(82) : null, AR = !!AT?.ready;
+  const key = [pn, w, h, skin || '', face, pad, AR ? 'a' : ''].join('|');
   if (cache.has(key)) return cache.get(key);
+  if (AR) {   // v26: кадр из атласа, целое увеличение без сглаживания
+    const f = AT.by[pn === 'idle' ? 'idle0' : pn] || AT.by.idle0, [, , fx, fy, fw, fh] = f;
+    // масштаб целый: холст уменьшаем так, чтобы фигура занимала ту же долю, что просили (картинку дальше тянет CSS, pixelated)
+    const ks = Math.min(w * (1 - pad * 2) / fw, h * (1 - pad * 2) / fh), k = Math.max(1, Math.round(ks)); w = Math.round(w * k / ks); h = Math.round(h * k / ks);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    const dw = fw * k, dh = fh * k;
+    g.save(); if (face < 0) { g.translate(w, 0); g.scale(-1, 1); }
+    g.drawImage(AT.sheet(skin), fx, fy, fw, fh, Math.round((w - dw) / 2), Math.round(h - dh - h * pad * .5), dw, dh); g.restore();
+    cache.set(key, c); return c;
+  }
   // 1) рисуем с запасом на черновой холст, 2) находим рамку по прозрачности, 3) вписываем в итог
   const S = Math.min(1024, Math.max(w, h) * 2), d = document.createElement('canvas'); d.width = d.height = S;
   const q = d.getContext('2d');
