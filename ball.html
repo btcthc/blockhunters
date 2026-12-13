@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>BITCOIN HUNTERS — бой</title>
+<link rel="icon" href="media/toon/icon-192.png">
+<script>
+// 14.12: по основной ссылке — бой шариками v2 (отзыв владельца 13.12: «драться, шарики двигать, а не на кнопки жать»).
+// Ссылки полной игры (покупки за Stars, рефералы, квесты, эфир) уходят в v26.html, как и раньше.
+(function () {
+  var q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1)), sp = h.get('tgWebAppStartParam') || q.get('start') || '';
+  var full = 'v26.html';
+  if (q.get('full') || q.get('stream') || q.get('qv') || q.get('pv') || q.get('gw') || q.get('dev') || q.get('story') || (sp && !/^(play|duel|fight|ball)/.test(sp)))
+    location.replace(full + location.search + location.hash);
+  window.__FULL = full;
+})();
+</script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preload" href="fonts/tiny5-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/tiny5-lat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="ball.css?v=2">
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="side l"><div class="nm"><b>KAI</b></div><div class="bar" id="hpK"><i class="tail"></i><i class="hp"></i></div><div class="pips" id="pipK"><i></i><i></i></div></div>
+    <div><div id="tmr">60</div></div>
+    <div class="side r"><div class="nm" id="bossNm"><b>BRRR</b></div><div class="bar" id="hpB"><i class="tail"></i><i class="hp"></i></div><div class="pips" id="pipB"><i></i><i></i></div></div>
+  </div>
+  <div id="stage"><canvas id="cv"></canvas><div id="flash"></div><div id="big"></div></div>
+  <div id="strip">
+    <div id="shields"><i></i><i></i><i></i></div>
+    <div id="combo"></div>
+    <div id="meter"><canvas id="mIc" width="10" height="10"></canvas><div class="mb"><i id="mFill"></i></div></div>
+  </div>
+  <div id="pad"><canvas id="bd"></canvas></div>
+</div>
+<div class="scr on" id="start">
+  <div class="logo">BITCOIN<br>HUNTERS</div>
+  <div id="vs">
+    <div class="f"><canvas id="vsK" width="80" height="128"></canvas><div class="n k">KAI</div></div>
+    <div class="x">VS</div>
+    <div class="f"><canvas id="vsB" width="150" height="160"></canvas><div class="n b" data-t="boss"></div></div>
+  </div>
+  <canvas id="demoCv" width="168" height="96"></canvas>
+  <div class="how1" data-t="how1"></div>
+  <div class="legend" id="legend"></div>
+  <button class="go" id="goBtn" data-t="go"></button>
+  <div class="row"><a class="lnk" id="fullLnk" href="#" data-t="full"></a><button class="lnk" id="sndBtn"></button></div>
+</div>
+<div class="scr" id="end">
+  <div id="res">REKT</div>
+  <div id="resS"></div>
+  <div id="stats"></div>
+  <video id="clipV" playsinline muted loop></video>
+  <div class="row"><button class="bt2 hl" id="shareBtn" data-t="share"></button><button class="bt2" id="saveBtn" data-t="save"></button></div>
+  <div id="note"></div>
+  <div class="row"><button class="bt2" id="againBtn" data-t="again"></button><a class="lnk" id="fullLnk2" href="#" data-t="full"></a></div>
+</div>
+<script type="module" src="ball.js?v=2"></script>
+</body>
+</html>
