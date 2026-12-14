@@ -25,7 +25,7 @@ const pick = (a) => a[(rnd() * a.length) | 0];
 
 // ---------------- тексты ----------------
 const TXT = {
-  ru: { how1: 'Тяни шарик пальцем на соседний — собери 3 в ряд, и KAI бьёт', leg: ['РУКА', 'НОГА', 'ЩИТ', 'ЗАРЯД', 'ЖИЗНЬ'], go: 'В БОЙ', full: 'Вся игра ›', share: 'Поделиться', save: 'Скачать клип',
+  ru: { how1: 'Тяни монету пальцем на соседнюю — собери 3 в ряд, и KAI бьёт', leg: ['РУКА', 'НОГА', 'ЩИТ', 'ЗАРЯД', 'ЖИЗНЬ'], go: 'В БОЙ', full: 'Вся игра ›', share: 'Поделиться', save: 'Скачать клип',
     again: 'Реванш', boss: 'ПЕЧАТНЫЙ СТАНОК', bossTag: 'печатает деньги из воздуха', kaiTag: 'охотник за биткоином', bossShort: 'СТАНОК',
     round: (n) => (n === 3 ? 'РЕШАЮЩИЙ' : 'РАУНД ' + n), fight: 'ПОГНАЛИ!', time: 'ВРЕМЯ!', ko: 'K.O.', rWin: 'РАУНД ЗА KAI', rLose: 'РАУНД ЗА СТАНКОМ',
     finish: 'ДОБЕЙ!', ultra: 'УЛЬТРА', rekt: 'REKT', win: 'ПОБЕДА', lose: 'REKT… ТЕБЯ', snd: (on) => (on ? 'Звук: вкл' : 'Звук: выкл'),
@@ -35,7 +35,7 @@ const TXT = {
     resW: 'Станок рассыпался на сатоши', resK: 'Станок остановлен', resL: 'Станок напечатал тебе проблем',
     shareTxt: 'Я разнёс Печатный Станок в BITCOIN HUNTERS 💥 Попробуй сам:', noClip: 'Клип не записался на этом телефоне — делимся ссылкой',
     clipOk: 'Клип 9:16 готов: лучший момент + добивание', saved: 'Клип сохранён' },
-  en: { how1: 'Drag a ball onto its neighbour — line up 3 and KAI strikes', leg: ['PUNCH', 'KICK', 'SHIELD', 'CHARGE', 'LIFE'], go: 'FIGHT', full: 'Full game ›', share: 'Share', save: 'Save clip',
+  en: { how1: 'Drag a coin onto its neighbour — line up 3 and KAI strikes', leg: ['PUNCH', 'KICK', 'SHIELD', 'CHARGE', 'LIFE'], go: 'FIGHT', full: 'Full game ›', share: 'Share', save: 'Save clip',
     again: 'Rematch', boss: 'MONEY PRINTER', bossTag: 'prints money out of thin air', kaiTag: 'bitcoin hunter', bossShort: 'PRINTER',
     round: (n) => (n === 3 ? 'FINAL ROUND' : 'ROUND ' + n), fight: "LET'S GO!", time: 'TIME!', ko: 'K.O.', rWin: 'KAI TAKES IT', rLose: 'PRINTER TAKES IT',
     finish: 'FINISH!', ultra: 'ULTRA', rekt: 'REKT', win: 'VICTORY', lose: 'YOU GOT REKT', snd: (on) => (on ? 'Sound: on' : 'Sound: off'),
@@ -811,6 +811,63 @@ const BALL = {
   H: { base: '#2fd46f', lt: '#9dffc4', dk: '#138a43', ic: '#fff', icon: ['.XX...XX.', 'XXXX.XXXX', 'XXXXXXXXX', 'XXXXXXXXX', '.XXXXXXX.', '..XXXXX..', '...XXX...', '....X....'] },
   U: { base: '#ffe39a', lt: '#fff6d0', dk: '#f7931a', ic: '#0d0a14', icon: ['...X.X...', '.XXXXXX..', '.XX...XX.', '.XX...XX.', '.XXXXXX..', '.XX...XX.', '.XX...XX.', '.XXXXXX..', '...X.X...'] },
 };
+// 15.12 (отзыв владельца 14.12): обычные шарики — монеты экосистемы Trac, как значки на биржах, в пикселях (рисуем сами, по мотивам).
+// Тикер на монете + маленькая метка удара в правом нижнем углу. Механика та же: P рука, K нога, G щит, E заряд, H жизнь.
+// Откат на шарики-значки (перчатка, ботинок…): COIN_STYLE = false.
+const COIN_STYLE = true;
+const COIN = {
+  P: { name: 'TAP', base: '#f2f2f6', lt: '#ffffff', dk: '#a9a6ba', ink: '#14101f', rim2: '#f7931a', mark: '#ffb547' },
+  K: { name: 'TRAC', base: '#6a3cff', lt: '#a98cff', dk: '#3a1fa0', ink: '#ffffff', rim2: '#c6adff', mark: '#c6adff' },
+  G: { name: 'NAT', base: '#13b8cc', lt: '#8ff3ff', dk: '#0b6478', ink: '#ffffff', rim2: '#ffe39a', mark: '#9ff8ff' },
+  E: { name: '₿', base: '#f7931a', lt: '#ffc46b', dk: '#a8500c', ink: '#ffffff', rim2: '#ffd28a', mark: '#ffe39a' },
+  H: { name: 'GIB', base: '#25c766', lt: '#8dffb9', dk: '#0f7a3b', ink: '#ffffff', rim2: '#d6ffe6', mark: '#ff5a7a' },
+};
+const FONT3 = {   // 3×5 (N — 4×5)
+  T: ['XXX', '.X.', '.X.', '.X.', '.X.'], A: ['.X.', 'X.X', 'XXX', 'X.X', 'X.X'], P: ['XX.', 'X.X', 'XX.', 'X..', 'X..'],
+  R: ['XX.', 'X.X', 'XX.', 'X.X', 'X.X'], C: ['.XX', 'X..', 'X..', 'X..', '.XX'], N: ['X..X', 'XX.X', 'X.XX', 'X..X', 'X..X'],
+  G: ['.XX', 'X..', 'X.X', 'X.X', '.XX'], I: ['XXX', '.X.', '.X.', '.X.', 'XXX'], B: ['XX.', 'X.X', 'XX.', 'X.X', 'XX.'],
+};
+const BTC_GLYPH = ['.X.X.', 'XXXX.', '.X..X', '.XXX.', '.X..X', 'XXXX.', '.X.X.'];   // ₿ 5×7
+const MARK = {   // метка удара 5×5
+  P: ['XXXX.', 'XXXXX', 'XXXXX', '.XXX.', '.XXX.'],   // перчатка
+  K: ['.XX..', '.XX..', '.XXX.', 'XXXXX', 'XXXXX'],   // ботинок
+  G: ['XXXXX', 'XXXXX', 'XXXXX', '.XXX.', '..X..'],   // щит
+  E: ['..XX.', '.XX..', 'XXXXX', '..XX.', '.XX..'],   // молния
+  H: ['XX.XX', 'XXXXX', 'XXXXX', '.XXX.', '..X..'],   // сердце
+};
+function coinSprite(t, sz = 24) {
+  const B = COIN[t], c = document.createElement('canvas'); c.width = sz; c.height = sz; const q = c.getContext('2d');
+  const m = (sz - 1) / 2, r = sz / 2 - .2;
+  for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+    const dx = x - m, dy = y - m, d = Math.hypot(dx, dy); if (d > r) continue;
+    let col = B.base; const dot = (-dx * .6 - dy * .8) / r;
+    if (d > r - 1.3) col = '#0d0a14';
+    else if (d > r - 2.3) col = dot > .1 ? B.lt : B.dk;            // ребро монеты
+    else if (d > r - 3.2) col = B.rim2;                             // внутренний ободок, как у биржевых значков
+    else if (dot > .62 && d < r - 4) col = B.lt;
+    q.fillStyle = col; q.fillRect(x, y, 1, 1);
+  }
+  const put = (px, py, col) => { q.fillStyle = col; q.fillRect(px, py, 1, 1); };
+  const shadow = B.ink === '#ffffff' ? 'rgba(13,10,20,.5)' : 'rgba(255,255,255,.0)';
+  const stamp = (rows, ox, oy) => { rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') put(ox + x + 1, oy + y + 1, shadow); })); rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') put(ox + x, oy + y, B.ink); })); };
+  if (B.name === '₿') stamp(BTC_GLYPH, Math.floor((sz - 5) / 2) - 1, Math.floor((sz - 7) / 2) - 1);
+  else {
+    const gl = [...B.name].map((ch) => FONT3[ch]), w = gl.reduce((s, g) => s + g[0].length, 0) + gl.length - 1;
+    let ox = Math.floor((sz - w) / 2); const oy = Math.floor((sz - 5) / 2) - 1;
+    for (const g of gl) { stamp(g, ox, oy); ox += g[0].length + 1; }
+  }
+  // метка удара: тёмный кружок в правом нижнем углу, значок цвета удара
+  const mk = MARK[t], bx = sz - 8, by = sz - 8;
+  for (let y = -1; y < 8; y++) for (let x = -1; x < 8; x++) { if (Math.hypot(x - 3, y - 3) <= 4.1) put(bx + x, by + y, '#0d0a14'); }
+  mk.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') put(bx + 1 + x, by + 1 + y, B.mark); }));
+  return c;
+}
+function markSprite(t) {   // крупная метка удара — всплывает при сборе ряда
+  const mk = MARK[t], c = document.createElement('canvas'); c.width = 9; c.height = 9; const q = c.getContext('2d');
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) if (Math.hypot(x - 4, y - 4) <= 4.4) { q.fillStyle = '#0d0a14'; q.fillRect(x, y, 1, 1); }
+  mk.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') { q.fillStyle = COIN[t].mark; q.fillRect(2 + x, 2 + y, 1, 1); } }));
+  return c;
+}
 const HAND = ['...WW......', '...WW......', '...WW......', '...WWWWW...', '...WWWWWWW.', 'WW.WWWWWWWW', 'WWWWWWWWWWW', '.WWWWWWWWWW', '..WWWWWWWW.', '...WWWWWWW.', '...WWWWWW..'];
 const SPR = {};
 function ballSprite(t, sz = 20) {
@@ -837,10 +894,10 @@ function handSprite() {
   }
   return c;
 }
-function buildSprites() { for (const t of [...TYPES, 'U']) SPR[t] = ballSprite(t); SPR.R = ballSprite('U', 40); SPR.hand = handSprite(); }
+function buildSprites() { for (const t of [...TYPES, 'U']) SPR[t] = COIN_STYLE && COIN[t] ? coinSprite(t) : ballSprite(t); if (COIN_STYLE) for (const t of TYPES) SPR['m' + t] = markSprite(t); SPR.R = ballSprite('U', 40); SPR.hand = handSprite(); }
 
 const bd = $('bd'), bq = bd.getContext('2d');
-const BD = { grid: [], cell: 56, w: 0, h: 0, busy: false, drag: null, sel: null, idleT: 0, fx: [], hint: null, hintT: 0, shake: 0, rekt: null, bot: null, moves: 0, first: true };
+const BD = { marks: [], grid: [], cell: 56, w: 0, h: 0, busy: false, drag: null, sel: null, idleT: 0, fx: [], hint: null, hintT: 0, shake: 0, rekt: null, bot: null, moves: 0, first: true };
 let ballId = 0;
 const mkBall = (t, r, c, y) => ({ t, x: c, y: y ?? r, vy: 0, pop: 0, id: ballId++, born: 0 });
 function bdResize() {
@@ -890,7 +947,11 @@ function fillBoard() {
 }
 const bwait = (ms) => new Promise((r) => setTimeout(r, ms));
 const settled = () => new Promise((ok) => { const f = () => { if (BD.grid.every((row, r) => row.every((b, c) => !b || (Math.abs(b.y - r) < .01 && Math.abs(b.x - c) < .01)))) ok(); else setTimeout(f, 16); }; f(); });
-function bdPop(cells, col) {
+function bdPop(cells, col, t) {
+  if (t && COIN_STYLE && SPR['m' + t]) {   // вспышка удара: метка всплывает из середины собранного ряда
+    const cy = cells.reduce((s, [r]) => s + r, 0) / cells.length, cx = cells.reduce((s, [, c]) => s + c, 0) / cells.length;
+    BD.marks.push({ t, x: cx + .5, y: cy + .5, k: 0 });
+  }
   for (const [r, c] of cells) {
     const b = BD.grid[r][c]; if (!b) continue; b.pop = .001;
     for (let i = 0; i < 7; i++) { const a = rnd() * Math.PI * 2, v = 2 + rnd() * 5; BD.fx.push({ x: c + .5, y: r + .5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, t: 0, life: .45 + rnd() * .25, c: rnd() < .4 ? '#fff' : col }); }
@@ -904,7 +965,7 @@ async function resolve() {
     const seen = new Set();
     for (const run of rs) {
       run.cells = run.cells.filter(([r, c]) => !seen.has(r * 9 + c) || true); run.cells.forEach(([r, c]) => seen.add(r * 9 + c));
-      onMatch(run.t, run.cells.length, cascade); bdPop(run.cells, BALL[run.t].base);
+      onMatch(run.t, run.cells.length, cascade); bdPop(run.cells, (COIN_STYLE && COIN[run.t] ? COIN[run.t] : BALL[run.t]).base, run.t);
     }
     sfx.pop(cascade - 1); if (cascade >= 2) sfx.combo?.(cascade);
     comboPop();
@@ -1004,6 +1065,7 @@ function bdTick(dt) {
   }
   for (const p of BD.fx) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 14 * dt; }
   BD.fx = BD.fx.filter((p) => p.t < p.life);
+  for (const m of BD.marks) m.k += dt / .55; BD.marks = BD.marks.filter((m) => m.k < 1);
   BD.shake = Math.max(0, BD.shake - dt);
   if (ST.phase === 'fight' && !BD.busy && !BD.drag) {
     BD.idleT += dt; spawnUltraBall();
@@ -1065,6 +1127,11 @@ function bdRender(now) {
   // искры
   for (const p of BD.fx) { q.fillStyle = p.c; q.globalAlpha = 1 - p.t / p.life; q.fillRect(Math.round(p.x * C) - 2, Math.round(p.y * C) - 2, 4, 4); }
   q.globalAlpha = 1;
+  for (const m of BD.marks) {   // метка удара при сборе: растёт и поднимается, потом гаснет
+    const S = SPR['m' + m.t], e = Math.min(1, m.k * 4), s2 = Math.round(C * (.5 + .35 * e)), yy = m.y * C - m.k * C * .6;
+    q.globalAlpha = m.k > .7 ? (1 - m.k) / .3 : 1; q.drawImage(S, Math.round(m.x * C - s2 / 2), Math.round(yy - s2 / 2), s2, s2);
+  }
+  q.globalAlpha = 1;
   // подсказка жестом: рука тянет шарик к соседу, оба шарика подсвечены
   const H = BD.hint;
   if (H && ST.phase === 'fight' && !BD.drag) {
@@ -1110,7 +1177,8 @@ function updHud(instant) {
 }
 function drawIcons() {
   const c = $('mIc').getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(SPR.E, 0, 0, 10, 10);
-  $('legend').innerHTML = TYPES.map((t, i) => `<div><canvas data-b="${t}" width="20" height="20"></canvas><div>${TXT.leg[i]}</div></div>`).join('');
+  const coinNm = (t) => (t === 'G' ? 'DMT-NAT' : t === 'E' ? 'BTC' : COIN[t].name);
+  $('legend').innerHTML = TYPES.map((t, i) => { const S = SPR[t]; return `<div><canvas data-b="${t}" width="${S.width}" height="${S.height}"></canvas>${COIN_STYLE ? `<div class="cn">${coinNm(t)}</div>` : ''}<div>${TXT.leg[i]}</div></div>`; }).join('');
   for (const cv2 of document.querySelectorAll('#legend canvas')) cv2.getContext('2d').drawImage(SPR[cv2.dataset.b], 0, 0);
 }
 // стартовый экран: живая подсказка жестом — рука тянет шарик, собирается ряд, KAI бьёт
